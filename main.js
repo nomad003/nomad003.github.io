@@ -70,7 +70,7 @@
 
   function spy() {
     if (!sections.length) return;
-    var line = 120;
+    var line = window.matchMedia("(max-width: 800px)").matches ? 120 : 128;
     var current = sections[0];
     for (var i = 0; i < sections.length; i++) {
       if (sections[i].getBoundingClientRect().top <= line) current = sections[i];

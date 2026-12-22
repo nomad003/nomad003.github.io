@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Nomad，上海。游戏后端，内核与 Linux，Agent。GitHub：nomad003。">
+  <meta name="description" content="Nomad，上海。游戏后端，内核与 Linux。笔记分四栏：数学、大模型原理、大模型推理、Agent。GitHub：nomad003。">
   <meta name="theme-color" content="#FBFBFA">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="Nomad">
-  <meta property="og:description" content="Nomad，上海。游戏后端，内核与 Linux，Agent。">
+  <meta property="og:description" content="Nomad，上海。游戏后端，内核与 Linux。笔记：数学、大模型原理、大模型推理、Agent。">
   <meta property="og:type" content="profile">
   <meta property="og:url" content="https://nomad003.github.io/">
   <meta property="og:locale" content="zh_CN">
@@ -68,9 +68,9 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.2" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.4 13.2c.7-2.2 2.3-3.3 4.6-3.3s3.9 1.1 4.6 3.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
         <span>关于</span>
       </a>
-      <a class="ni" href="#focus">
+      <a class="ni" href="#notes">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13.4 4.6 8 7.4 2.6 4.6 8 1.8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.6 8 8 10.8 13.4 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.6 11.2 8 14 13.4 11.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>方向</span>
+        <span>分栏</span>
         <span class="c">4</span>
       </a>
       <a class="ni" href="#projects">
@@ -97,7 +97,7 @@
             <a rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
           </p>
           <h1>Nomad</h1>
-          <p class="lede">游戏后端。内核、Linux，以及 Agent。 <span class="en" lang="en">Game backend, kernels, and agents.</span></p>
+          <p class="lede">游戏后端。内核、Linux，以及 Agent。笔记按四栏整理。 <span class="en" lang="en">Game backend, kernels, and agents.</span></p>
         </div>
         <div class="ph-act">
           <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
@@ -108,10 +108,10 @@
         </div>
       </div>
       <div class="kpis">
-        <a class="kpi focus" href="#focus">
-          <div class="kpi-k">方向</div>
+        <a class="kpi focus" href="#notes">
+          <div class="kpi-k">分栏</div>
           <div class="kpi-n">4</div>
-          <div class="kpi-s">游戏 · 内核 · Agent · 工具</div>
+          <div class="kpi-s">数学 · 原理 · 推理 · Agent</div>
         </a>
         <a class="kpi" href="#projects">
           <div class="kpi-k">公开仓库</div>
@@ -144,7 +144,7 @@
               <a class="box-m" rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
             </div>
             <div class="box-b prose">
-              <p>在上海做游戏服务器。也看操作系统内核和 Linux。最近在看 Agent 的运行时和代码助手。</p>
+              <p>在上海做游戏服务器。也看操作系统内核和 Linux。最近在看大模型和 Agent。</p>
               <p><a href="#projects">n-workspace</a> 是自己用的面板，vanilla JavaScript。这个主页用的是同一套字体和颜色。</p>
             </div>
           </article>
@@ -157,7 +157,7 @@
               <div class="row"><span class="k">所在</span><span class="v">上海</span></div>
               <div class="row"><span class="k">工作</span><span class="v">游戏后端</span></div>
               <div class="row"><span class="k">内核</span><span class="v">Linux</span></div>
-              <div class="row"><span class="k">Agent</span><span class="v">运行时、代码助手</span></div>
+              <a class="row" href="#notes"><span class="k">笔记</span><span class="v">四栏</span></a>
               <a class="row" rel="noreferrer" href="https://github.com/nomad003"><span class="k">GitHub</span><span class="v">nomad003</span></a>
               <a class="row" href="#projects"><span class="k">公开仓库</span><span class="v">3</span></a>
             </div>
@@ -165,52 +165,73 @@
         </div>
       </section>
 
-      <section id="focus">
+      <section id="notes">
         <div class="sstrip">
-          <b>方向</b>
-          <span lang="en">Focus</span>
+          <b>分栏</b>
+          <span lang="en">Notes</span>
           <span class="muted">4</span>
         </div>
-        <div class="tgrid">
-          <article class="box focus">
+        <div class="cols">
+          <!-- 以后往对应栏的 .notes 里加条目：
+          <a class="note" href="文章地址">
+            <span class="note-t">标题</span>
+            <span class="note-s">一句说明</span>
+          </a>
+          -->
+          <article class="box col" id="math">
             <div class="box-h">
-              <h2>游戏后端</h2>
-              <span class="box-m" lang="en">Game backend</span>
+              <h2>数学</h2>
+              <span class="box-m" lang="en">Math</span>
             </div>
             <div class="box-b">
-              <p>游戏服务器。房间、状态同步，以及负载上来之后才会碰到的问题。</p>
+              <p>线性代数、概率，以及读模型时会碰到的推导。</p>
             </div>
-            <div class="box-f">服务器</div>
+            <div class="notes">
+              <p class="note-empty">整理中</p>
+            </div>
+            <div class="box-f">笔记</div>
           </article>
-          <article class="box">
+          <article class="box col" id="llm-principles">
             <div class="box-h">
-              <h2>内核与 Linux</h2>
-              <span class="box-m" lang="en">Kernels</span>
+              <h2>大模型原理</h2>
+              <span class="box-m" lang="en">Principles</span>
             </div>
             <div class="box-b">
-              <p>操作系统内核和 Linux。调度、内存、可观察性。</p>
+              <p>Transformer 的结构，以及训练时在优化什么。</p>
             </div>
-            <div class="box-f">内核 · Linux</div>
+            <div class="notes">
+              <p class="note-empty">整理中</p>
+            </div>
+            <div class="box-f">笔记</div>
           </article>
-          <article class="box">
+          <article class="box col" id="llm-inference">
+            <div class="box-h">
+              <h2>大模型推理</h2>
+              <span class="box-m" lang="en">Inference</span>
+            </div>
+            <div class="box-b">
+              <p>生成时的解码、缓存和吞吐。</p>
+            </div>
+            <div class="notes">
+              <p class="note-empty">整理中</p>
+            </div>
+            <div class="box-f">笔记</div>
+          </article>
+          <article class="box col focus" id="agent">
             <div class="box-h">
               <h2>Agent</h2>
               <span class="box-m" lang="en">Agents</span>
             </div>
             <div class="box-b">
-              <p>运行时、代码助手、知识库。工具调用和上下文。</p>
+              <p>运行时、工具调用和上下文。</p>
             </div>
-            <div class="box-f">运行时</div>
-          </article>
-          <article class="box">
-            <div class="box-h">
-              <h2>个人工具</h2>
-              <span class="box-m" lang="en">Tooling</span>
+            <div class="notes">
+              <a class="note" rel="noreferrer" href="https://pi-analysis-apv.pages.dev">
+                <span class="note-t">图解 Pi Agent</span>
+                <span class="note-s">earendil-works/pi 的架构图解</span>
+              </a>
             </div>
-            <div class="box-b">
-              <p>自己用的面板和静态页面。Vanilla JS。</p>
-            </div>
-            <div class="box-f"><a href="#projects">n-workspace</a></div>
+            <div class="box-f"><a rel="noreferrer" href="https://pi-analysis-apv.pages.dev">pi-analysis-apv.pages.dev</a></div>
           </article>
         </div>
       </section>
@@ -247,7 +268,7 @@
               </div>
               <div class="box-b">
                 <p>开源项目 earendil-works/pi 的架构图解。中英双语、手工 SVG 和幻灯片，静态页面可离线阅读。</p>
-                <p><a rel="noreferrer" href="https://pi-analysis.pages.dev/">pi-analysis.pages.dev</a></p>
+                <p><a rel="noreferrer" href="https://pi-analysis-apv.pages.dev">pi-analysis-apv.pages.dev</a></p>
               </div>
               <div class="box-f">HTML · 最近更新 10/15</div>
             </article>
