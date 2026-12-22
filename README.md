@@ -1,8 +1,6 @@
 # nomad003.github.io
 
-[Nomad](https://nomad003.github.io) 的公开主页。游戏后端，也看内核、Linux 和 Agent。静态 HTML / CSS / JS，无构建，无统计。
-
-视觉与 [n-workspace](https://github.com/nomad003/n-workspace) 相同：中性色、靛蓝 `#5B63D3`、字号 12/14/17/26、间距 4/8/16/24/32、明暗主题。
+[Nomad](https://nomad003.github.io) 的公开主页。游戏后端，也看内核、Linux。学习笔记分成四栏：数学、大模型原理、大模型推理、Agent。静态 HTML / CSS / JS，无构建，无统计。
 
 ## 预览
 
@@ -11,6 +9,28 @@ python3 -m http.server 4173
 ```
 
 打开 <http://127.0.0.1:4173>。`?theme=light` 或 `?theme=dark` 只影响这一次打开。页头按钮会把选择记在 `localStorage`。
+
+## 增加学习条目
+
+栏目和条目都在 [`learning.js`](learning.js)。页面会按这个文件渲染，不必改 HTML。
+
+在对应栏目的 `items` 里追加一项：
+
+```js
+{
+  title: "条目名称",
+  href: "https://example.com/note",
+  note: "一句说明。",
+  kind: "笔记"
+}
+```
+
+- `title` 必填。
+- `href`、`note`、`kind` 可省略。没有链接时只显示文字。
+- 栏目还是空的就保持 `items: []`，页面显示「持续整理中」。
+- 不要为还没写好的内容编造标题、日期或链接。
+
+四个栏目的 `id` 是 `math`、`llm`、`infer`、`agent`。页上的筛选按钮按这些 `id` 工作。
 
 ## GitHub Pages
 

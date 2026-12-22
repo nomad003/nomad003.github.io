@@ -24,7 +24,7 @@
       btn.setAttribute("aria-label", toDark ? "切换到深色" : "切换到浅色");
     }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#111113" : "#FBFBFA");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#101012" : "#F7F6F3");
   }
 
   var params = new URLSearchParams(location.search);
@@ -63,23 +63,89 @@
     today.textContent = (d.getMonth() + 1) + "月" + d.getDate() + "日 " + weeks[d.getDay()];
   }
 
-  var links = Array.prototype.slice.call(document.querySelectorAll(".side a.ni"));
-  var sections = links.map(function (a) {
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderNotes(topic) {
+    var items = topic.items || [];
+    if (!items.length) {
+      return '<p class="empty">持续整理中</p>';
+    }
+    var html = '<ul class="notes">';
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i] || {};
+      var title = esc(item.title || "");
+      var note = item.note ? '<p class="note-n">' + esc(item.note) + "</p>" : "";
+      var kind = item.kind ? '<span class="note-k">' + esc(item.kind) + "</span>" : "";
+      var inner = kind + '<span class="note-t">' + title + "</span>" + note;
+      if (item.href) {
+        var extra = /^https?:/i.test(item.href) ? ' rel="noreferrer"' : "";
+        html += '<li><a class="note" href="' + esc(item.href) + '"' + extra + ">" + inner + "</a></li>";
+      } else {
+        html += '<li><div class="note">' + inner + "</div></li>";
+      }
+    }
+    html += "</ul>";
+    return html;
+  }
+
+  function renderLearning(filter) {
+    var grid = document.getElementById("learn-grid");
+    var data = window.LEARNING;
+    if (!grid || !data || !data.length) return;
+    var topic = filter || "all";
+    grid.classList.toggle("is-filtered", topic !== "all");
+    var html = "";
+    for (var i = 0; i < data.length; i++) {
+      var col = data[i];
+      if (topic !== "all" && col.id !== topic) continue;
+      html += '<article class="note-col" id="learn-' + esc(col.id) + '">';
+      html += '<header class="note-h"><h3>' + esc(col.title) + "</h3><span>" + esc(col.en || "") + "</span></header>";
+      if (col.blurb) html += '<p class="note-blurb">' + esc(col.blurb) + "</p>";
+      html += renderNotes(col);
+      html += "</article>";
+    }
+    grid.innerHTML = html;
+  }
+
+  var filters = document.getElementById("learn-filters");
+  if (filters) {
+    filters.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-topic]");
+      if (!button) return;
+      var topic = button.getAttribute("data-topic");
+      var tabs = filters.querySelectorAll("[data-topic]");
+      for (var i = 0; i < tabs.length; i++) {
+        var on = tabs[i] === button;
+        tabs[i].classList.toggle("on", on);
+        tabs[i].setAttribute("aria-selected", on ? "true" : "false");
+      }
+      renderLearning(topic);
+    });
+  }
+
+  renderLearning("all");
+
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll(".top-nav a"));
+  var sections = navLinks.map(function (a) {
     return document.querySelector(a.getAttribute("href"));
   }).filter(Boolean);
 
   function spy() {
     if (!sections.length) return;
-    var line = 120;
+    var line = 96;
     var current = sections[0];
     for (var i = 0; i < sections.length; i++) {
       if (sections[i].getBoundingClientRect().top <= line) current = sections[i];
     }
-    links.forEach(function (a) {
+    navLinks.forEach(function (a) {
       var on = current && a.getAttribute("href") === "#" + current.id;
       a.classList.toggle("on", on);
-      if (on) a.setAttribute("aria-current", "true");
-      else a.removeAttribute("aria-current");
     });
   }
 
