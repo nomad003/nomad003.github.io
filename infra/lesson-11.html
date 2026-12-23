@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="按层切开 KV 传输，并与 prefill / decode 重叠，藏掉第一到第二字的等待。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="让 KV 传输和计算重叠">
+  <meta property="og:description" content="按层切开 KV 传输，并与 prefill / decode 重叠，藏掉第一到第二字的等待。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-11.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>让 KV 传输和计算重叠 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-11.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 11 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 11 课</span>
+      </p>
+      <h1>让 KV 传输和计算重叠</h1>
+      <p class="deck">第 10 课把 prefill 和 decode 拆到了不同实例上，老请求的字间隔稳住了；但新请求从第一个字到第二个字，多出了一次完整的 KV 传输。今天要把这段等待，藏进已经在发生的计算里。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-多出来的那段等待-从哪来">多出来的那段等待，从哪来？</a></li>
+        <li><a href="#2-三种重叠-分别藏的是谁的时间">三种重叠，分别藏的是谁的时间？</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-多出来的那段等待-从哪来">1. 多出来的那段等待，从哪来？</h2>
+
+<p>沿用第 10 课的设定：P 负责 prefill，并直接返回第一个生成 token（TTFT 主要仍是 prefill）；D 负责后续 decode。D 要开始第二个字，手里必须有提示词对应的 KV。</p>
+<p>若采用「prefill 全部结束 → 一次性把整份 KV 送过去 → D 再做一步 decode」，第一到第二字的间隔就是：</p>
+<p>传输时间 + 一步 decode</p>
+<p>在第 10 课的例子里，约 21.47 ms + 7 ms = <strong>28.47 ms</strong>，比 D 上其他请求平常的约 7 ms 字间隔长了一截。分离并没有消灭传输，只是把它从「和别人抢同一个调度步」变成了「跨实例搬数据」。</p>
+<p>关键观察：<strong>KV 不必一次性到齐。</strong> Transformer 按层往前算：P 算完第 i 层，这一层的 KV 就已经就绪；D 做第 i 层注意力时，也只需要第 i 层的 KV。传输可以按层切开，并与计算并行。</p>
+
+<h2 id="2-三种重叠-分别藏的是谁的时间">2. 三种重叠，分别藏的是谁的时间？</h2>
+
+<ul>
+<li><strong>与 prefill 重叠（最重要）</strong>：P 算完第 i 层就发出这一层的 KV，同时接着算第 i+1 层。只要「单层计算」长于「单层传输」，除最后一层以外的传输都可以藏进还没结束的 prefill。</li>
+<li><strong>与本次 decode 重叠</strong>：D 不必等整份 KV 到齐。第 1 层 KV 一到就可以开始第 1 层 decode，同时接收第 2 层。这能再藏掉「prefill 结束后还剩的那一小段传输」。</li>
+<li><strong>与其他请求的 decode 重叠</strong>：D 在收 KV 的同时，可以继续为已经在跑的请求做步进（拷贝会争用带宽，但不等于必须停机）。这保护的是老请求的字间隔，并不自动缩短新请求自己等传输的时间。</li>
+</ul>
+<p>可以记成：要把「第一到第二字」压回去，主要靠把传输藏进<strong>这段请求自己的 prefill</strong>；只跟它自己那一步 decode 重叠，能藏的时间往往不够长。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某条互连的实测）：</strong></p>
+<ul>
+<li>沿用前几课：7B，线性层按每参数每 token 2 个 FLOP；示例 GPU 峰值 300 TFLOP/s、带宽 2 TB/s；权重 FP16 = 14×10⁹ 字节</li>
+<li>32 层，标准 MHA，每 token 的 KV 仍为 <strong>512 KiB</strong>；假设每层计算量和每层 KV 都均匀</li>
+<li>P 到 D 的传输带宽仍为 <strong>50 GB/s</strong>（50×10⁹ B/s），传输可与 P 上的计算并行（例如 DMA），本例先不计争用、打包、同步开销</li>
+<li>提示词 2048 token，P 返回第一个生成 token；D 上另有 8 路 decode，一步仍是带宽瓶颈，约 <strong>7 ms</strong></li>
+<li>只计线性层时间下界，不计注意力和其他开销</li>
+</ul>
+<p>先把总量算出来（与第 10 课相同）：</p>
+<ul>
+<li>Prefill：2 × 7×10⁹ × 2048 / 300×10¹² ≈ <strong>95.57 ms</strong>（算力瓶颈）</li>
+<li>KV：2048 × 512 KiB = <strong>1,073,741,824 字节（1 GiB）</strong>，整份传输 ≈ <strong>21.47 ms</strong></li>
+<li>一步 decode ≈ <strong>7.00 ms</strong></li>
+</ul>
+<p>再按 32 层切开：</p>
+<ul>
+<li>单层 prefill ≈ 95.57 / 32 ≈ <strong>2.99 ms</strong></li>
+<li>单层传输 ≈ 21.47 / 32 ≈ <strong>0.67 ms</strong></li>
+<li>单层 decode ≈ 7.00 / 32 ≈ <strong>0.22 ms</strong></li>
+</ul>
+<p>单层 prefill（2.99 ms）明显长于单层传输（0.67 ms）。于是：</p>
+<p><strong>方案 A（第 10 课：传完再算）</strong> 第一到第二字 ≈ 21.47 + 7.00 = <strong>28.47 ms</strong></p>
+<p><strong>方案 B（按层与 prefill 重叠，结束后再做完整一步 decode）</strong> 前 31 层 KV 在后续层的 prefill 期间就已经送走；prefill 结束时，只剩最后一层约 0.67 ms。再加一步 decode：</p>
+<p>0.67 + 7.00 = <strong>7.67 ms</strong></p>
+<p><strong>方案 C（与 prefill 重叠，并且 D 立刻开始 decode）</strong> prefill 结束时，第 1–31 层 KV 已在 D 上，第 32 层还在路上（0.67 ms）。D 马上从第 1 层开始算，前 31 层约 31 × 0.22 = 6.78 ms，早已超过 0.67 ms。等算到第 32 层，最后一份 KV 已经到了。第一到第二字回到约 <strong>7.00 ms</strong>——和 D 上其他请求的一步时间同一量级，多出来的那段等待被藏住了。</p>
+<p>如果<strong>不</strong>和 prefill 重叠，只在 prefill 结束后按层边传边做本次 decode：传输仍要约 21.47 ms（链路是串行的），只能与这次 decode 的前 31 层重叠，大约只省下 6.78 ms，间隔仍约 <strong>21.69 ms</strong>。可见：短的是 decode，长的是整份 KV 传输；不把传输提前叠进 prefill，第一到第二字仍然明显偏长。</p>
+<p>粒度也会留下残差。若把 32 层捆成 4 段再传，每段传输约 21.47 / 4 ≈ 5.37 ms，仍短于每段 prefill，但结束后的残差就变成 5.37 ms，而不是 0.67 ms。切得更细，理论上残差更小，但同步和启动次数会增加——这是工程上常见的取舍。互连更慢时，单层传输可能反超单层 prefill，prefill 结束时会留下更大一截残差，今天的练习里会碰到这种情况。</p>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设。请先算 50 GB/s、按 32 层流水的残差，再看两个变化：互连降到 10 GB/s（10×10⁹ B/s），以及带宽仍是 50 GB/s 但只按 4 段传输。</p>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>PEAK_FLOP = 300e12
+PARAMS = 7e9
+WEIGHT_BYTES = 14e9
+BW = 2e12
+KV_PER_TOKEN = 512 * 1024
+TOKENS = 2048
+
+def t_prefill():
+    return 2 * PARAMS * TOKENS / PEAK_FLOP
+
+def t_dec():
+    return WEIGHT_BYTES / BW  # 8 路时仍是带宽瓶颈
+
+def t_xfer(xfer_bw):
+    return TOKENS * KV_PER_TOKEN / xfer_bw
+
+def residual(xfer_bw, stages):
+    """prefill 期间按阶段流水发送，结束后还剩多久传输。"""
+    tp, tx = t_prefill(), t_xfer(xfer_bw)
+    tp_s, tx_s = tp / stages, tx / stages
+    if tx_s &lt;= tp_s:
+        # 下一段还没算完，上一段已经传完，链路会空一截；残差只剩最后一段
+        r = tx_s
+    else:
+        # 从第一段算完起，链路一直忙到全部传完
+        r = tp_s + tx - tp
+    return max(0.0, r), tp_s, tx_s
+
+for name, bw, stages in [
+    ("50 GB/s, 32 层", 50e9, 32),
+    ("10 GB/s, 32 层", 10e9, 32),
+    ("50 GB/s, 4 段", 50e9, 4),
+]:
+    r, tp_s, tx_s = residual(bw, stages)
+    print(f"{name}: 单段计算 {tp_s*1e3:.2f} ms, 单段传输 {tx_s*1e3:.2f} ms")
+    print(f"  残差 {r*1e3:.2f} ms; 残差+一步 decode {(r + t_dec())*1e3:.2f} ms")
+    print(f"  方案 A（整份传完再算）{(t_xfer(bw) + t_dec())*1e3:.2f} ms")
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>50 GB/s、32 层时：prefill 结束后的传输残差，以及「残差 + 一步 decode」的间隔（方案 B）？</li>
+<li>互连改为 10 GB/s、仍按 32 层：残差变成多少？为什么不再是「只剩最后一层」？</li>
+<li>50 GB/s 但只切成 4 段：残差是多少？和切成 32 层相比，说明了什么？</li>
+</ol>
+<p>自检：约 0.67 ms 与 7.67 ms；约 14.79 ms（单层传输已长于单层 prefill，链路从第 1 层结束起一直忙，来不及在 prefill 期间传完）；约 5.37 ms（残差等于一段传输，粒度变粗，藏不住的那截就变长）。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「反正 D 一边收 KV 一边就可以 decode，21 ms 的传输一定会被藏掉，按不做层间切分、等 prefill 全部结束再开始传也没关系。」你同意吗？试着用「这段请求自己的 prefill」「它自己那一步 decode 有多长」和「第一到第二字」来说明理由。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-10.html"><span class="dir">上一课</span><span class="ttl">Prefill-Decode 分离——把两种瓶颈拆到不同实例上</span></a>
+      <a class="next" href="lesson-12.html"><span class="dir">下一课</span><span class="ttl">推理中的张量并行——把同一层拆到多张 GPU</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

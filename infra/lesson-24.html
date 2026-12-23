@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="集合通信原语——all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么">
+  <meta property="og:description" content="all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-24.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>集合通信原语——all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-24.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 24 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 24 课</span>
+      </p>
+      <h1>集合通信原语——all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么</h1>
+      <p class="deck">前几课反复出现了几个通信名字：第 12 课 TP 每层做激活 all-reduce，第 18、19 课 ZeRO 用 reduce-scatter 和 all-gather，第 13、23 课 PP 在阶段边界做点对点传输。当时只把它们当成时间公式里的一项。今天把这些原语本身拆开：开始时数据在谁手里，结束时数据在谁手里，每张卡要发出多少字节，以及为什么同样一次通信，有时卡在带宽上，有时卡在延迟上。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-先分清-交给谁-和-最后谁有结果">先分清「交给谁」和「最后谁有结果」</a></li>
+        <li><a href="#2-环上的字节数-以及带宽项和延迟项">环上的字节数，以及带宽项和延迟项</a></li>
+        <li><a href="#3-谁用哪一种">谁用哪一种</a></li>
+        <li><a href="#4-一个标注了假设的例子">一个标注了假设的例子</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-先分清-交给谁-和-最后谁有结果">1. 先分清「交给谁」和「最后谁有结果」</h2>
+
+<p>点对点（point-to-point）是一张卡发给另一张卡，PP 的阶段边界就是这种。集合通信（collective）则是一组卡一起参加，按「结果落在哪里」分成几类：</p>
+<ul>
+<li><strong>broadcast</strong>：一张卡的数据，复制给组里所有卡。</li>
+<li><strong>reduce</strong>：每张卡各有一份数据，按元素求和（或其他归约）后，结果只落在一张卡上。</li>
+<li><strong>all-reduce</strong>：和 reduce 一样求和，但<strong>每张卡</strong>最后都拿到完整的求和结果。</li>
+<li><strong>reduce-scatter</strong>：求和之后<strong>切开</strong>，每张卡只拿到结果的 1/N。</li>
+<li><strong>all-gather</strong>：每张卡各有一个分片，结束后<strong>每张卡</strong>都拼出完整数据。它不做求和，只是拼接。</li>
+<li><strong>all-to-all</strong>：每张卡把自己的数据切成 N 块，第 j 块发给第 j 张卡。每张卡发出去的总量和收到的总量相当，但每一块的去向都不同。它既不求和，也不复制。</li>
+</ul>
+<p>关键关系只有一条：</p>
+<pre><code>all-reduce = reduce-scatter + all-gather
+</code></pre>
+<p>先把求和做完并切开，每张卡拿到结果的一段；再把这 N 段拼起来，每张卡就都有完整结果。所以 all-reduce 的通信量大约是一次 reduce-scatter 的两倍。第 18 课说过 ZeRO-1/2 的通信量和普通数据并行相当，「梯度 all-reduce」和「reduce-scatter 加参数 all-gather」就是这层等价。</p>
+
+<h2 id="2-环上的字节数-以及带宽项和延迟项">2. 环上的字节数，以及带宽项和延迟项</h2>
+
+<p>沿用第 12、19 课的环算法模型。N 张卡首尾相接，数据切成 N 块，每一步每张卡只把一块发给下一张：</p>
+<pre><code>t_RS = t_AG = (N − 1) × α + (N − 1)/N × M / B
+t_AR         = 2(N − 1) × α + 2(N − 1)/N × M / B
+</code></pre>
+<p>M 是完整张量的字节数，B 是链路带宽，α 是每一步的延迟。</p>
+<ul>
+<li><strong>每张卡发出的字节</strong>：reduce-scatter 或 all-gather 是 (N − 1)/N × M，all-reduce 是它的两倍。N 越大，这个系数越接近 1，但不会超过 1（all-reduce 不超过 2）。所以大消息的通信量不会随卡数线性增长。</li>
+<li><strong>步数</strong>：reduce-scatter 要 N − 1 步，all-reduce 要 2(N − 1) 步。消息很小时，带宽项几乎为零，时间由步数 × α 决定，会随 N 增加。</li>
+</ul>
+<p>这就把前几课见过的两种情形连起来了：训练时同步整网梯度，M 是 GB 级，卡在带宽；推理 decode 时 TP 同步一根隐向量，M 只有 KB 级，卡在延迟和同步次数。</p>
+
+<h2 id="3-谁用哪一种">3. 谁用哪一种</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>场景</th><th>原语</th><th>搬的是什么</th></tr></thead>
+<tbody>
+<tr><td>普通数据并行</td><td>梯度 all-reduce</td><td>整网梯度，每张卡最后都有完整梯度</td></tr>
+<tr><td>ZeRO-2</td><td>梯度 reduce-scatter，更新后再 all-gather 参数</td><td>每张卡只留自己那段梯度</td></tr>
+<tr><td>ZeRO-3</td><td>前向、反向各一次权重 all-gather，反向后梯度 reduce-scatter</td><td>参数和梯度的分片</td></tr>
+<tr><td>TP（推理或训练）</td><td>激活 all-reduce</td><td>切开算出的部分激活，合成完整隐状态给下一层</td></tr>
+<tr><td>PP</td><td>点对点</td><td>阶段边界的激活</td></tr>
+<tr><td>MoE 专家并行</td><td>all-to-all（分发一次、收回一次）</td><td>按路由结果把 token 送到持有对应专家的卡，算完再送回</td></tr>
+</tbody></table></div>
+<p>MoE 这一行今天只建立对应关系，专家并行本身以后再展开。</p>
+
+<h2 id="4-一个标注了假设的例子">4. 一个标注了假设的例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个通信库或某条互联的实测：</strong></p>
+<ul>
+<li>沿用前几课：7B，FP16 梯度 2 字节/参数，整网梯度 <strong>M = 14 GB</strong>。N = 8。</li>
+<li>环算法公式如上。快链路 <strong>300 GB/s，α = 5 μs</strong>；慢链路 <strong>50 GB/s，α = 20 μs</strong>。</li>
+<li>ZeRO-3 按整网算：前向 all-gather 权重 14 GB、反向 all-gather 权重 14 GB、梯度 reduce-scatter 14 GB，共 3 次，不考虑分桶和重叠。</li>
+<li>小消息对照沿用第 12 课：decode、batch = 1 时一次 TP all-reduce 的消息是 <strong>8,192 字节</strong>；prefill 2,048 个 token 时是 <strong>16 MiB</strong>。</li>
+</ul>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th></th><th>每张卡发出</th><th>快链路</th><th>慢链路</th></tr></thead>
+<tbody>
+<tr><td>梯度 all-reduce（普通 DP）</td><td>2 × 7/8 × 14 = 24.5 GB</td><td>81.74 ms</td><td>490.28 ms</td></tr>
+<tr><td>梯度 reduce-scatter（或一次 all-gather）</td><td>7/8 × 14 = 12.25 GB</td><td>40.87 ms</td><td>245.14 ms</td></tr>
+<tr><td>ZeRO-3：2 次 all-gather + 1 次 reduce-scatter</td><td>3 × 12.25 = 36.75 GB</td><td>122.60 ms</td><td>735.42 ms</td></tr>
+<tr><td>decode 8 KiB 激活 all-reduce</td><td>约 14 KiB</td><td>0.070 ms</td><td>0.280 ms</td></tr>
+<tr><td>prefill 16 MiB 激活 all-reduce</td><td>约 28 MiB</td><td>0.168 ms</td><td>0.867 ms</td></tr>
+</tbody></table></div>
+<p>怎么读这张表：</p>
+<ul>
+<li><strong>ZeRO-3 的 122.60 ms 是 81.74 ms 的 1.5 倍</strong>，正好对上第 18、19 课说的「通信量约多 50%」。省的是显存，不是通信。</li>
+<li><strong>大消息几乎全是带宽项。</strong> 81.74 ms 里延迟项只有 0.07 ms。这时 N 从 8 再加大，每张卡发出的字节只从 1.75M 慢慢逼近 2M，单次通信时间不会按卡数涨。</li>
+<li><strong>decode 的 8 KiB 几乎全是延迟项。</strong> 快链路上 0.070 ms 就是 14 步 × 5 μs。这也是第 12 课里 TP 加大后延迟项把收益吃掉的原因。</li>
+<li><strong>prefill 的 16 MiB 在两者之间</strong>：快链路上带宽项约 0.098 ms，和 0.07 ms 的延迟项同一量级。</li>
+<li>如果换成步数更少的树形算法，小消息可以少走几步；大消息则更看重每张卡发出的字节接近最优。真实通信库会按消息大小和拓扑选算法，这里不展开。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>N = 8
+GRAD = 14e9
+
+def rs(n, M, B, a):
+    return (n - 1) * a + (n - 1) / n * M / B
+
+def ar(n, M, B, a):
+    return 2 * rs(n, M, B, a)
+
+for name, B, a in (("快", 300e9, 5e-6), ("慢", 50e9, 20e-6)):
+    t_ar = ar(N, GRAD, B, a)
+    t_rs = rs(N, GRAD, B, a)
+    print(name, "AR", round(t_ar * 1e3, 2),
+          "RS", round(t_rs * 1e3, 2),
+          "ZeRO-3", round(3 * t_rs * 1e3, 2))
+    for M, lab in ((8192, "decode 8KiB"), (2048 * 4096 * 2, "prefill 16MiB")):
+        t = ar(N, M, B, a)
+        lat = 2 * (N - 1) * a
+        print("  ", lab, round(t * 1e3, 3), "其中延迟", round(lat * 1e3, 3))
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>N = 8 时，一次梯度 all-reduce 和一次梯度 reduce-scatter，每张卡各发出多少 GB？两者是什么关系？</li>
+<li>快链路和慢链路上，普通 DP 的梯度 all-reduce、以及 ZeRO-3 的 2 次 all-gather 加 1 次 reduce-scatter，各约多少毫秒？ZeRO-3 是前者的几倍？</li>
+<li>把 N 改成 64，梯度仍是 14 GB。all-reduce 时每张卡发出的字节，相对 N = 8 变了多少？步数从多少变成多少？这对 GB 级梯度和 8 KiB 激活分别意味着什么？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「all-reduce、reduce-scatter、all-gather 都是让所有卡交换数据，所以通信量差不多；ZeRO 既然省显存，通信也应该更少。」你同意吗？试着从三点说明：每种原语结束时结果落在哪里；all-reduce 和 reduce-scatter 的字节数差多少；ZeRO-3 为什么通信量反而更多。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-23.html"><span class="dir">上一课</span><span class="ttl">交错式 1F1B——把每张卡的层拆成几块，用更多通信换更小的空泡</span></a>
+      <a class="next" href="lesson-25.html"><span class="dir">下一课</span><span class="ttl">跨节点的集合通信怎么分层——节点内先在快链路上合并，跨节点只交换分片</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

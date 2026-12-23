@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="训练账单多出梯度、优化器状态，以及必须留给反向的激活值。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="训练时，显存账单为什么和推理不一样">
+  <meta property="og:description" content="训练账单多出梯度、优化器状态，以及必须留给反向的激活值。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-16.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>训练时，显存账单为什么和推理不一样 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-16.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 16 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 16 课</span>
+      </p>
+      <h1>训练时，显存账单为什么和推理不一样</h1>
+      <p class="deck">第 15 课把同一组 4 张卡在推理里的三种切法比过了。推理的显存主账，从第 1 课起就是权重、KV cache，加上一层用完即可丢掉的临时激活。今天换一条线：同一个 7B，一旦进入训练（或全参数微调），账单里为什么会多出梯度、优化器状态，以及必须为反向传播留下来的激活值。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-推理可以丢掉的-训练必须留下来">推理可以丢掉的，训练必须留下来</a></li>
+        <li><a href="#2-模型状态-常见的-每参数-16-字节">模型状态：常见的「每参数 16 字节」</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-推理可以丢掉的-训练必须留下来">1. 推理可以丢掉的，训练必须留下来</h2>
+
+<p>第 1 课的推理显存，大致是四块：权重、KV cache、激活与工作区、框架开销。其中激活多半是「算完这一层就释放」，KV 才是随长度和并发涨起来的那一项。训练不是逐 token 生成，而是像一次很长的 prefill：整段序列一起前向，再反向算梯度、用优化器改权重。于是有三笔新账：</p>
+<ul>
+<li><strong>梯度</strong>：每个被训练的参数都要有一份与权重同形状的梯度。全参数训练里，它和权重一样大。</li>
+<li><strong>优化器状态</strong>：Adam / AdamW 除了梯度，还要为每个参数保存一阶动量 m 和二阶动量 v，而且通常用 FP32 来累加，以免小更新被抹掉。混合精度里，往往还另存一份 FP32 的主权重（master weights），真正的更新发生在这份更高精度的副本上，再写回用于前向的 FP16 / BF16 权重。</li>
+<li><strong>激活值</strong>：反向传播计算某一层的梯度时，需要用到该层前向的中间结果。若不做重计算，这些张量要从前向一直留到对应的反向，不能像推理那样用完即丢。</li>
+</ul>
+<p>KV cache 不再是这条主账的核心：训练一般不按 decode 去「追加历史」，注意力在整段序列上一次算完。前向里出现的 K、V，计入激活值，而不是推理服务里那份跨步常驻的 cache。</p>
+<p>还要注意：这三笔里，梯度和优化器状态跟 <strong>batch、序列长度几乎无关</strong>——只要在训练全量参数，它们就按参数量固定存在。激活值才随微批次和长度涨。所以「把 batch 降到 1，显存就会回到推理那个量级」通常不成立。</p>
+
+<h2 id="2-模型状态-常见的-每参数-16-字节">2. 模型状态：常见的「每参数 16 字节」</h2>
+
+<p>把权重、梯度、优化器状态合称<strong>模型状态</strong>。在「FP16/BF16 混合精度 + Adam」这一常见记账下（每参数字节数）：</p>
+<ul>
+<li>用于前向/反向的权重（FP16）：2</li>
+<li>梯度（FP16）：2</li>
+<li>主权重（FP32）：4</li>
+<li>动量 m（FP32）：4</li>
+<li>方差 v（FP32）：4</li>
+<li><strong>合计：16 字节/参数</strong></li>
+</ul>
+<p>同一个 7B：推理只放 FP16 权重，约 <strong>14 GB</strong>；训练仅模型状态就是 <code>7×10⁹ × 16 = 112×10⁹</code> 字节，约 <strong>112 GB</strong>。第 13 课起用的「每卡 24 GB 可用」连模型状态都装不下；即便是 80 GB 的卡，112 GB 也仍然超了。这还没算激活值和框架开销。</p>
+<p>工程上的几条杠杆，先记方向，不必一次用完：</p>
+<ul>
+<li><strong>换优化器</strong>：SGD 没有 m、v，若仍保留 FP32 主权重，大约是 8 字节/参数（约 56 GB），账单能砍半，但收敛行为不同，不是免费的。</li>
+<li><strong>减小微批次、用梯度累积凑有效 batch</strong>：能压的是激活值，<strong>压不掉</strong>这 112 GB。</li>
+<li><strong>激活值重计算（gradient checkpointing）</strong>：每层只保留少量张量（例如层输入），反向时把该层前向再跑一遍。用大约一次额外前向，换掉大部分中间激活。</li>
+<li>112 GB 本身要再切开，需要把模型状态分片到多卡（ZeRO 一类），那是后面的课。</li>
+</ul>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某张卡上的实测占用）：</strong></p>
+<ul>
+<li>沿用前几课：7B、32 层、隐大小 <strong>4096</strong>、FP16；权重 <strong>14×10⁹ 字节</strong></li>
+<li>优化器按上一节的混合精度 Adam 记账，模型状态 <strong>16 字节/参数</strong>；不计框架和 CUDA 上下文</li>
+<li>激活值用线性近似：每层保留层输入（<code>b×s×h</code>）、QKV（<code>b×s×3h</code>）、FFN 中间激活（宽度按 <strong>4h</strong> 计）。每值 2 字节，即每层 <code>16 × b × s × h</code> 字节。<strong>暂不计入</strong>注意力分数矩阵（<code>b × 头数 × s × s</code>）和 dropout 掩码</li>
+<li>微批次 b = 2，序列长度 s = 2048（与前几课的提示词长度对齐）；头数 32</li>
+<li>重计算方案：每层只保留层输入，其余在反向时重算，即每层 <code>2 × b × s × h</code> 字节</li>
+</ul>
+<p>模型状态：<strong>112 GB</strong>，与 b、s 无关。</p>
+<p>线性激活：<code>16 × 2 × 2048 × 4096 × 32 = 8.59×10⁹</code> 字节，约 <strong>8.59 GB</strong>。相对 112 GB，这时大头是模型状态，不是激活值。把 b 改成 1，激活值减半约 <strong>4.29 GB</strong>，模型状态仍是 112 GB。</p>
+<p>若做重计算，激活值降到 <code>2 × 2 × 2048 × 4096 × 32 = 1.07×10⁹</code> 字节，约 <strong>1.07 GB</strong>。若不去掉中间激活，却把每头一张 <code>s×s</code> 的注意力分数算上：<code>2 × 2 × 32 × 2048 × 2048 × 32 ≈ 17.18×10⁹</code> 字节，约 <strong>17.18 GB</strong>，已经超过今天的线性激活项。序列再翻倍，这一项按 s² 涨，会更快变成激活账单的主导——这也是长上下文训练特别吃显存的原因之一。</p>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设。可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>PARAMS = 7e9
+H, L, HEADS = 4096, 32, 32
+BYTES_ADAM = 16  # mixed-precision Adam: 2+2+4+4+4
+
+def model_states():
+    return PARAMS * BYTES_ADAM
+
+def act_linear(b, s):
+    # 16 = 2 bytes * (1 + 3 + 4) for input, QKV, FFN inner
+    return 16 * b * s * H * L
+
+def act_ckpt(b, s):
+    return 2 * b * s * H * L
+
+def act_attn_scores(b, s):
+    return 2 * b * HEADS * s * s * L
+
+def gb(x):
+    return x / 1e9
+
+print("模型状态 GB", gb(model_states()))
+print("线性激活 b=2,s=2048", gb(act_linear(2, 2048)))
+print("线性激活 b=1,s=2048", gb(act_linear(1, 2048)))
+print("重计算 b=2,s=2048", gb(act_ckpt(2, 2048)))
+print("注意力分数 b=2,s=2048", gb(act_attn_scores(2, 2048)))
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>7B、混合精度 Adam：模型状态一共多少 GB？在「每卡可用 24 GB」的假设下，只装模型状态够不够？</li>
+<li>b = 2、s = 2048 时，线性激活值是多少？和模型状态相比谁是大头？把 b 改成 1，模型状态会不会明显变小？</li>
+<li>同样 b = 2、s = 2048：每层只保留层输入做重计算，激活值变成多少？若不用重计算，但把注意力分数也算上，这一项是多少？它说明了什么？</li>
+</ol>
+<p>自检：112 GB，24 GB 不够；约 8.59 GB，模型状态是大头，b = 1 时激活约 4.29 GB，模型状态仍是 112 GB；重计算约 1.07 GB，注意力分数约 17.18 GB（已超过线性激活，长序列时 s² 会更明显）。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「训练时只要把 batch 降到 1，显存就会接近推理时那 14 GB 权重，24 GB 的卡也就够把这个 7B 训起来。」你同意吗？试着用「哪几项随 batch 变、哪几项按参数量固定」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-15.html"><span class="dir">上一课</span><span class="ttl">同一组 4 张卡——复制、张量并行、流水线怎么选</span></a>
+      <a class="next" href="lesson-17.html"><span class="dir">下一课</span><span class="ttl">激活值重计算，还是减小微批次再累积梯度？</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

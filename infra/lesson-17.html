@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="激活值重计算和减小微批次再累积，各自在付什么账。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="激活值重计算，还是减小微批次再累积梯度？">
+  <meta property="og:description" content="激活值重计算和减小微批次再累积，各自在付什么账。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-17.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>激活值重计算，还是减小微批次再累积梯度？ · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-17.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 17 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 17 课</span>
+      </p>
+      <h1>激活值重计算，还是减小微批次再累积梯度？</h1>
+      <p class="deck">第 16 课把训练显存拆成了两块：按参数量固定的模型状态（混合精度 Adam 下约 16 字节/参数，7B 就是 112 GB），以及随微批次、序列长度涨的激活值。当时点过两根压激活值的杠杆：激活值重计算（gradient checkpointing），以及减小微批次再用梯度累积凑有效 batch。今天把它们展开，看各自怎样工作、各自在付什么账。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-反向需要的中间结果-不一定都得存下来">反向需要的中间结果，不一定都得存下来</a></li>
+        <li><a href="#2-各自在换什么">各自在换什么</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。两根杠杆都<strong>动不了</strong>那 112 GB 模型状态——那是后面分片才要解决的问题。今天只盯激活值。</p>
+
+<h2 id="1-反向需要的中间结果-不一定都得存下来">1. 反向需要的中间结果，不一定都得存下来</h2>
+
+<p>反向传播要算某一层的梯度，就需要该层前向的中间结果。不做处理时，这些张量从前向一直留到对应的反向：32 层就近似叠 32 份。第 16 课的线性近似是每层 <code>16 × b × s × h</code> 字节（层输入 + QKV + 4h 的 FFN 中间），b = 2、s = 2048 时约 8.59 GB；若再物化每头一张 <code>s×s</code> 的注意力分数，还有约 17.18 GB。</p>
+<p><strong>重计算</strong>改的是「留什么」：前向时每层只留下少量检查点（今天按最常见的做法，只留<strong>层输入</strong>），其余中间结果丢掉。轮到某一层反向时，从该层输入把这一层前向再跑一遍，用完即释放，再去处理更前面的层。于是：</p>
+<ul>
+<li>常驻的是 L 份层输入：每层 <code>2 × b × s × h</code> 字节，b = 2、s = 2048 时约 <strong>1.07 GB</strong></li>
+<li>峰值还要加上<strong>正在重算的那一层</strong>的中间结果，不是只有检查点</li>
+<li>代价是大约多做一次前向</li>
+</ul>
+<p>计算量可以这样记账（仍只计线性层，与前几课的 prefill 下界同一套）：一次前向计 1，反向通常约 2 倍前向（既要回传到输入，也要累加权重梯度）。不做重计算是 1 次前向 + 1 次反向 ≈ <strong>3 倍前向</strong>；按层重计算再加约 1 倍前向，变成 ≈ <strong>4 倍前向</strong>，也就是多约 <strong>33%</strong> 的计算。不是「再跑一遍前向，所以时间翻倍」——分母里本来就有更重的反向。</p>
+<p><strong>减小微批次 + 梯度累积</strong>改的是「一次进多少样本」：显存装不下有效 batch <code>B</code> 时，改用更小的微批次 <code>b</code>，连续做 <code>B/b</code> 次前向+反向，把梯度<strong>加总</strong>后再更新一次权重。激活值随 <code>b</code> 近似线性下降，有效 batch 仍是 <code>B</code>。代价不是多出那 33% 的 FLOP——同样的 token 量，下界计算量与一次做满 <code>B</code> 相近——而是：<code>b</code> 最小是 1，再小就没了；长度 <code>s</code> 也不会因为它变短；微批次过小或序列较短时，还更容易掉到带宽瓶颈，并多出步间开销。</p>
+<p>两根杠杆可以叠用。它们解决的是激活值，不是模型状态。</p>
+
+<h2 id="2-各自在换什么">2. 各自在换什么</h2>
+
+<ul>
+<li>重计算：激活值往往能降一个数量级（尤其是可重算或不物化的 <code>s²</code> 注意力分数）；付出的是约 33% 的额外计算；微批次可以保持较大，算力更好吃满。</li>
+<li>减小微批次再累积：激活值按 <code>b</code> 成比例降，FLOP 下界几乎不增加；但到 <code>b = 1</code> 就到底，对「长序列把注意力分数撑起来」这种账单，减 batch 远远不够。</li>
+<li>若墙是 112 GB 的模型状态，两根都不解决问题。</li>
+</ul>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某张卡上的实测占用与耗时）：</strong></p>
+<ul>
+<li>沿用前几课：7B、32 层、隐大小 <strong>4096</strong>、32 头、FP16；示例 GPU 峰值 <strong>300 TFLOP/s</strong>，仍只计线性层下界，忽略注意力计算、kernel 启动和框架开销</li>
+<li>激活值公式与第 16 课相同：线性项每层 <code>16 × b × s × h</code> 字节；重计算常驻每层只留层输入 <code>2 × b × s × h</code>；注意力分数 <code>2 × b × 头数 × s × s × L</code>（若物化）</li>
+<li>按层重计算的峰值 = 全部层输入 + <strong>一层</strong>的其余线性中间（<code>14 × b × s × h</code>）+ 该层注意力分数（若计入）</li>
+<li>有效 batch 固定为 <strong>2</strong>，s = <strong>2048</strong>。方案 A：b = 2，不做重计算；方案 B：b = 2，按层重计算；方案 C：b = 1，累积 2 步，不做重计算</li>
+<li>前向时间与第 12 课同一下界：b = 1、s = 2048 约为 <strong>95.57 ms</strong>，与 batch 成正比；一步训练时间按 3 倍（不做重计算）或 4 倍（做重计算）前向计，通信与重叠暂不计</li>
+</ul>
+<p>方案 A（b = 2，不重计算）：线性激活约 <strong>8.59 GB</strong>；若物化注意力分数，再加约 <strong>17.18 GB</strong>，合计约 <strong>25.77 GB</strong>。步时下界约 <strong>573 ms</strong>。</p>
+<p>方案 B（b = 2，按层重计算）：常驻检查点约 <strong>1.07 GB</strong>；一层其余线性中间约 <strong>0.235 GB</strong>，一层注意力分数约 <strong>0.537 GB</strong>。峰值约 <strong>1.31 GB</strong>（不计分数）或约 <strong>1.85 GB</strong>（计入分数）。步时下界约 <strong>765 ms</strong>，比方案 A 多约 <strong>33%</strong>。</p>
+<p>方案 C（b = 1，累积 2 步，不重计算）：线性激活约 <strong>4.29 GB</strong>，若计入分数约 <strong>8.59 GB</strong>，合计约 <strong>12.88 GB</strong>——大约只是方案 A 的一半，仍明显高于方案 B。有效 batch 仍是 2，步时下界约 <strong>573 ms</strong>，与方案 A 相同。在今天的长度下，b = 1 的线性层仍是算力瓶颈，下界看不出利用率损失；但激活值已经不能再靠减 batch 往下降。</p>
+<p>同一组数也说明：若问题是长序列下的 <code>s²</code> 项，把 b 降到 1 只是线性地砍一刀；重计算（或不物化注意力分数）才是对付这一项的主杠杆。</p>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设。可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>PARAMS = 7e9
+H, L, HEADS = 4096, 32, 32
+TFLOPS = 300e12
+FLOP_PER_TOKEN = 2 * PARAMS  # 线性层下界，与前几课 prefill 相同
+
+def act_linear(b, s):
+    return 16 * b * s * H * L
+
+def act_ckpt(b, s):
+    return 2 * b * s * H * L
+
+def act_attn_scores(b, s):
+    return 2 * b * HEADS * s * s * L
+
+def one_layer_rest(b, s, include_attn=True):
+    linear_rest = 14 * b * s * H  # QKV + FFN，不含已计入检查点的层输入
+    attn = (2 * b * HEADS * s * s) if include_attn else 0
+    return linear_rest + attn
+
+def peak_ckpt(b, s, include_attn=True):
+    return act_ckpt(b, s) + one_layer_rest(b, s, include_attn)
+
+def t_forward_ms(b, s):
+    return (FLOP_PER_TOKEN * b * s / TFLOPS) * 1000
+
+def gb(x):
+    return x / 1e9
+
+for name, b, s in [("A/B b=2,s=2048", 2, 2048), ("C b=1,s=2048", 1, 2048), ("s=8192,b=1", 1, 8192)]:
+    print(name)
+    print("  线性", gb(act_linear(b, s)))
+    print("  注意力分数", gb(act_attn_scores(b, s)))
+    print("  不重计算合计", gb(act_linear(b, s) + act_attn_scores(b, s)))
+    print("  检查点", gb(act_ckpt(b, s)))
+    print("  重计算峰值 不含/含分数", gb(peak_ckpt(b, s, False)), gb(peak_ckpt(b, s, True)))
+    print("  前向/3倍/4倍 ms", t_forward_ms(b, s), 3 * t_forward_ms(b, s), 4 * t_forward_ms(b, s))
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>有效 batch = 2、s = 2048：方案 A、B、C 的激活值分别是多少（线性项，以及若物化则含注意力分数的合计或峰值）？步时下界呢？</li>
+<li>有人希望激活值降到和方案 B 相近，又不做重计算，只靠减 b 再累积。b = 1 做得到吗？</li>
+<li>若把序列加长到 s = 8192、只看 b = 1、物化注意力分数：这一项大约多少 GB？按层重计算的峰值大约多少？这说明减微批次和重计算，谁在对付长序列？</li>
+</ol>
+<p>自检：A 为约 8.59 GB / 合计 25.77 GB，约 573 ms；B 为检查点约 1.07 GB，峰值约 1.31 / 1.85 GB，约 765 ms；C 为约 4.29 GB / 合计 12.88 GB，约 573 ms。b = 1 只大约减半，到不了方案 B。s = 8192 时注意力分数约 137.44 GB，重计算峰值约 6.91 GB；b 已经是 1，减微批次到底了，重计算（或不物化）才是对付 <code>s²</code> 的主杠杆。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「重计算不过是把前向又跑了一遍，训练一步会慢一倍；所以不如把微批次从 2 降到 1 再累积两步，激活值能降到和重计算差不多，有效 batch 不变，时间还不用多付。」你同意吗？试着用「一步训练的计算量按几倍前向计」以及「减 b 最多能把激活值降到哪」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-16.html"><span class="dir">上一课</span><span class="ttl">训练时，显存账单为什么和推理不一样</span></a>
+      <a class="next" href="lesson-18.html"><span class="dir">下一课</span><span class="ttl">ZeRO——把模型状态分片到多张卡上</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

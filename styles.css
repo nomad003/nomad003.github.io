@@ -604,11 +604,13 @@ main {
 /* Math and model notes: overview and article pages. Same paper, type, and indigo. */
 
 .math-main,
-.llm-main {
+.llm-main,
+.infra-main {
   max-width: 760px;
 }
 .math-main.wide,
-.llm-main.wide {
+.llm-main.wide,
+.infra-main.wide {
   max-width: var(--page);
 }
 
@@ -630,18 +632,26 @@ main {
 .crumb .here { color: var(--text-2); }
 
 .math-hero,
-.llm-hero {
+.llm-hero,
+.infra-hero {
   padding: 18px 0 8px;
 }
 .math-hero h1,
-.llm-hero h1 {
+.llm-hero h1,
+.infra-hero h1 {
   margin: 0;
   font-size: clamp(28px, 5vw, 36px);
   font-weight: 650;
 }
 .math-hero .lede,
-.llm-hero .lede {
+.llm-hero .lede,
+.infra-hero .lede {
   max-width: 40rem;
+}
+.infra-count {
+  margin: 14px 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-2);
 }
 
 .pillar-grid {
@@ -835,6 +845,47 @@ main {
 .math-table tr:last-child td { border-bottom: 0; }
 .math-table .num { font-variant-numeric: tabular-nums; text-align: right; }
 
+.article code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: var(--n-50);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.05em 0.35em;
+}
+.article pre {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: var(--n-50);
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.article pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+.article blockquote {
+  margin: 0 0 16px;
+  padding: 4px 0 4px 14px;
+  border-left: 3px solid var(--accent);
+  color: var(--text-2);
+}
+.callout ul,
+.callout ol,
+.note-box ul,
+.note-box ol {
+  margin-bottom: 10px;
+}
+.callout pre,
+.note-box pre {
+  margin-bottom: 12px;
+}
+
 .ai-link {
   margin-top: 36px;
   padding: 18px 18px 8px;
@@ -899,7 +950,8 @@ main {
 
 @media (max-width: 720px) {
   .math-hero,
-  .llm-hero { padding-top: 8px; }
+  .llm-hero,
+  .infra-hero { padding-top: 8px; }
   .article .deck { font-size: var(--fs-3); }
   .pager { grid-template-columns: 1fr; }
   .pager .next { text-align: left; }

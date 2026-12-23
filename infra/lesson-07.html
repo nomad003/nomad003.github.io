@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PagedAttention 把 KV cache 做成逻辑连续、物理可分页的块。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="PagedAttention——把 KV cache 做成「分页内存」">
+  <meta property="og:description" content="PagedAttention 把 KV cache 做成逻辑连续、物理可分页的块。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-07.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>PagedAttention——把 KV cache 做成「分页内存」 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-07.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 7 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 7 课</span>
+      </p>
+      <h1>PagedAttention——把 KV cache 做成「分页内存」</h1>
+      <p class="deck">第 4 课里，连续 batch 的好处，建立在「有空位就能接下一条请求」之上。可如果每条请求都按最大长度预先占住一块连续显存，空位往往只是账面上的：实际没用到的格子，别人也拿不走。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-预留一整块-会浪费在哪里">预留一整块，会浪费在哪里？</a></li>
+        <li><a href="#2-分页-逻辑连续-物理可以不连续">分页：逻辑连续，物理可以不连续</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-工程上怎么看">工程上怎么看？</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课分别从量化（每值多少比特）和 GQA/MQA（缓存多少头）去缩小「每个 token 的 KV」。今天换一个角度：不改每个 token 有多大，而是改这些 cache <strong>怎么分配、怎么排布</strong>。前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-预留一整块-会浪费在哪里">1. 预留一整块，会浪费在哪里？</h2>
+
+<p>常见的朴素做法是：一条请求进来，就按它允许的最大长度（例如 2,048），在显存里划出一块<strong>连续</strong>的 KV 缓冲区。这样 decode 时不用反复扩容、搬家，实现简单。</p>
+<p>代价有三层：</p>
+<ul>
+<li><strong>预留浪费</strong>：请求此刻可能只有几百个 token，却已经按上限占住了全部格子。这些空格子在它结束之前，接不进新请求。</li>
+<li><strong>外部碎片</strong>：即便按当前长度精确分配连续块，请求来来去去、长短不一，显存里会留下不规则的空洞。两块各 100 个空位，加起来够，却放不进一条需要 150 的新序列。</li>
+<li><strong>扩容搬家</strong>：若不愿预留、又要求连续，序列每长一截就要申请更大的连续块并拷贝旧 KV，延迟和碎片都会更糟。</li>
+</ul>
+<p>第 4 课说的连续 batch，每一步都可能有请求结束、有新请求要进来。上面这种分配方式，会把「显存还没用满，却无法接纳新请求」变成常态。</p>
+
+<h2 id="2-分页-逻辑连续-物理可以不连续">2. 分页：逻辑连续，物理可以不连续</h2>
+
+<p>PagedAttention 借用操作系统里虚拟内存的思路：把 KV cache 切成固定大小的 <strong>块（block / page）</strong>，例如每块 16 个 token。每条序列有一张块表，记录「逻辑上第几段历史，实际存在哪块物理页」。</p>
+<p>于是：</p>
+<ul>
+<li>只在序列真正变长时，才从空闲池里领一块；结束就把块还回去。</li>
+<li>一条序列的 KV 在物理上可以东一块、西一块，只要块表能拼回逻辑顺序。</li>
+<li>外部碎片基本消失：空闲块大小相同，谁需要就领谁。</li>
+<li>内部碎片只剩<strong>最后一块里没用完的格子</strong>，平均大约半块，而不是整段预留。</li>
+</ul>
+<p>注意力核因此更复杂：它不能假定历史 KV 是一整段连续张量，而要按块表去取。这是用一点寻址开销，换来高得多的显存利用率。Decode 往往已经是带宽瓶颈，多几次索引通常远小于「多塞进几条请求、把权重读取再摊薄」的收益。</p>
+<p>注意：分页<strong>并不减小</strong>一个已占用 token 的 K/V 字节数。GQA 和量化才是把「每个 token」变小；分页是把「还没写到的预留」和「放不下的空洞」收回来。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p>沿用前几课：7B、MHA、FP16，每 token 的 KV 仍是 <strong>512 KiB</strong>（524,288 字节）。24 GB 卡、固定开销 1 GB、权重 14 GB，KV 预算 <strong>9 GB</strong>（按 9×10⁹ 字节，与第 5、6 课相同）。这只是机制估算，不代表某套框架的实测。</p>
+<p>若每条请求都预留最大长度 2,048：</p>
+<ul>
+<li>一条预留 2,048 × 524,288 = 1,073,741,824 字节</li>
+<li>预算里最多同时放下 <strong>8</strong> 条（向下取整），与第 6 课 MHA 的容量一致</li>
+</ul>
+<p>现在看一个连续 batch 中的瞬间：已经有 8 条请求在跑，但当前长度都只有 <strong>256</strong>。</p>
+<ul>
+<li>真正写了的 KV：8 × 256 × 524,288 = <strong>1.074 GB</strong>（正好 1 GiB）</li>
+<li>预留占用：8 × 2,048 格 = <strong>8.59 GB</strong>（8 GiB）</li>
+<li>利用率只有 <strong>12.5%</strong>（256/2048）。预算几乎被占满，第 9 条请求进不来，尽管大部分格子是空的。</li>
+</ul>
+<p>改成分页，假设块大小 <strong>16</strong> 个 token（下面的练习也用这个假设）：</p>
+<ul>
+<li>一块 = 16 × 524,288 = 8,388,608 字节</li>
+<li>9 GB 预算能放下 <strong>1,072</strong> 块，合计 <strong>17,152</strong> 个 token 格子</li>
+<li>8 条长度为 256 的序列：每条正好 16 块，共用 128 块，还剩 <strong>944</strong> 块</li>
+<li>同样长度 256 的新请求，每条再领 16 块，还能再进 <strong>59</strong> 条，总共 <strong>67</strong> 条</li>
+</ul>
+<p>若后来这些序列都长到 2,048：每条需要 128 块，1,072 ÷ 128 = 8.375，仍然最多 <strong>8</strong> 条——和预留上限时一样。分页没有在「人人都顶到上限」时变出更多显存，它的好处是：在还没顶到之前，连续 batch 能把空格子借给新人。</p>
+<p>也正因为如此，调度不能只看当前用量就来者不拒：若 67 条后来一起涨到 2,048，会装不下。工程上要为增长留余量，或准备好抢占、换出。这是用分页换吞吐时，新出现的取舍。</p>
+<p>块大小本身也是取舍：块越大，最后一块的内部浪费越多，核更好写、块表更小；块越小，浪费越少，但块表更长、寻址更碎。</p>
+
+<h2 id="4-工程上怎么看">4. 工程上怎么看？</h2>
+
+<ul>
+<li>若服务里请求长短不一、不断进出（第 4 课的连续 batch），分页几乎是标配：它解决的是「分配方式」，不是「每个 token 多大」。</li>
+<li>若所有请求都又长又齐、几乎顶满上限，分页省不下多少容量；这时还是要靠 GQA、KV 量化，或加显存。</li>
+<li>块表让「共享前缀」成为可能（多条请求复用同一段 system prompt 的物理块），那是下一节的话题。今天只要记住：先有分页，才好做共享。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设（预算 9×10⁹ 字节，每 token 524,288 字节，预留上限 2,048，块大小 16）。请计算：</p>
+<ol>
+<li>预留分配下，最多同时多少条？若 8 条当前长度都是 256，实际写了多少字节、预留了多少字节、利用率是多少？</li>
+<li>分页下，预算里有多少物理块、多少 token 格子？这 8 条（长度 256）用了多少块？还能再接纳多少条同样 256 长的新请求？</li>
+<li>若所有序列都长到 2,048，分页最多能同时放下多少条？和预留相比呢？</li>
+<li>一条长度为 257 的序列，块大小分别是 16 和 256 时，最后一块浪费了多少个 token 格子？</li>
+</ol>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>BUDGET = 9e9
+PER = 512 * 1024  # 524288
+MAX_L = 2048
+P = 16
+
+reserved_one = MAX_L * PER
+n_reserved = int(BUDGET // reserved_one)
+print(f"预留最多 {n_reserved} 条, 每条预留 {reserved_one} 字节")
+
+used = 8 * 256 * PER
+reserved = 8 * reserved_one
+print(f"8 条×256: 实际 {used} 字节, 预留 {reserved} 字节, 利用率 {used/reserved:.1%}")
+
+block = P * PER
+n_blocks = int(BUDGET // block)
+print(f"{n_blocks} 块, {n_blocks * P} 个格子")
+
+used_blocks = 8 * (256 // P)  # 256 能整除 16
+free = n_blocks - used_blocks
+print(f"已用 {used_blocks} 块, 还可再进 {free // (256 // P)} 条, 共 {n_blocks // (256 // P)} 条")
+
+blocks_2048 = (MAX_L + P - 1) // P
+print(f"都到 2048: 最多 {n_blocks // blocks_2048} 条")
+
+for p in (16, 256):
+    need = (257 + p - 1) // p
+    waste = need * p - 257
+    print(f"L=257, 块={p}: 占 {need} 块, 浪费 {waste} 格")
+</code></pre>
+<p>自检：8 条；实际 1,073,741,824、预留 8,589,934,592，利用率 12.5%；1,072 块 / 17,152 格，已用 128 块，再进 59 条（共 67）；最多仍是 8 条，与预留相同；浪费 15 格、255 格。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「PagedAttention 也是在节省 KV 显存，所以它和 GQA、KV 量化差不多，都是把每条请求的 cache 变小。」你同意吗？试着用「每个 token 占多少字节」「预留与碎片」「人人都顶到最大长度时还能不能多塞请求」来说明理由。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-06.html"><span class="dir">上一课</span><span class="ttl">GQA 与 MQA——从结构上缩小 KV cache</span></a>
+      <a class="next" href="lesson-08.html"><span class="dir">下一课</span><span class="ttl">前缀缓存——让相同的 KV 块只存一份</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

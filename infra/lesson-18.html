@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ZeRO 把权重、梯度、优化器状态分片到多张卡，切到哪一级引入什么通信。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="ZeRO——把模型状态分片到多张卡上">
+  <meta property="og:description" content="ZeRO 把权重、梯度、优化器状态分片到多张卡，切到哪一级引入什么通信。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-18.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>ZeRO——把模型状态分片到多张卡上 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-18.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 18 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 18 课</span>
+      </p>
+      <h1>ZeRO——把模型状态分片到多张卡上</h1>
+      <p class="deck">第 16、17 课把训练显存拆成了两块：112 GB 的模型状态（混合精度 Adam 下每参数 16 字节），以及随微批次和长度涨的激活值。重计算和减小微批次只能压后者。今天看前者：在数据并行的多张卡之间，怎样把权重、梯度、优化器状态分片（ZeRO 这一类做法），以及切到哪一级会引入什么通信。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-普通数据并行里-模型状态是-每张卡一份完整拷贝">普通数据并行里，模型状态是「每张卡一份完整拷贝」</a></li>
+        <li><a href="#2-显存能降多少-通信要多付多少">显存能降多少，通信要多付多少</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。今天仍然只盯模型状态——分片本身并不自动减小激活值。</p>
+
+<h2 id="1-普通数据并行里-模型状态是-每张卡一份完整拷贝">1. 普通数据并行里，模型状态是「每张卡一份完整拷贝」</h2>
+
+<p>训练里最常见的多卡方式，是数据并行：每张卡拿不同的微批次，用<strong>同一份完整模型</strong>做前向和反向，再把梯度求和（或取平均）后各自更新。于是第 16 课的 16 字节/参数，会在每张卡上各留一份。卡数增加，总 batch 可以变大，但<strong>单卡上的 112 GB 不会因此变小</strong>。这和推理里的复制很像：多副本提高吞吐，并不减少「一份模型」的体积。</p>
+<p>ZeRO（Zero Redundancy Optimizer）的切入点正是这份冗余：既然更新前要同步的是全局梯度，优化器状态就不必每张卡都存全量；再往前走，梯度、甚至权重也可以只留 1/N，用的时候再临时收集。DeepSpeed 把它分成三级，后一级包含前一级：</p>
+<ul>
+<li><strong>ZeRO-1</strong>：只分片优化器状态（FP32 主权重、动量 m、方差 v，共 12 字节/参数）。每张卡仍保留完整的 FP16 权重和梯度。每张卡只更新自己那一份分片。</li>
+<li><strong>ZeRO-2</strong>：再把梯度也按同样的切法分片。反向结束时用 reduce-scatter，每张卡只留下自己负责的那一段梯度，与本地优化器分片对齐。</li>
+<li><strong>ZeRO-3</strong>：再把 FP16 权重也分片。单张卡不再常驻完整模型。算某一层前向或反向时，先 all-gather 收集这一层（或一个通信桶）的权重，算完再丢掉；梯度则 reduce-scatter 回各自分片。</li>
+</ul>
+<p>前两级做完，每张卡在逐步时仍然「看得到完整权重」，计算粒度和普通数据并行相同。到了第三级，才真正变成「用哪一层，收集哪一层」。PyTorch 的 FSDP 在思路上接近 ZeRO-3，今天不展开实现差异。</p>
+
+<h2 id="2-显存能降多少-通信要多付多少">2. 显存能降多少，通信要多付多少</h2>
+
+<p>按第 16 课的 16 字节记账，N 张卡、参数量 Ψ 时，单卡模型状态是：</p>
+<ul>
+<li>普通数据并行：<code>16Ψ</code>（与 N 无关）</li>
+<li>ZeRO-1：<code>4Ψ + 12Ψ/N</code>（未切的是 2+2 的权重和梯度）</li>
+<li>ZeRO-2：<code>2Ψ + 14Ψ/N</code>（未切的是完整 FP16 权重）</li>
+<li>ZeRO-3：<code>16Ψ/N</code>（三项都切）</li>
+</ul>
+<p>常被引用的「4 倍、8 倍、随 N 线性下降」，指的是 <strong>N 足够大、分母上的那一项可以忽略时的上限</strong>：ZeRO-1 的渐近下限是 4 字节/参数，ZeRO-2 是 2 字节/参数（一份完整 FP16 权重），只有 ZeRO-3 才能再往下切。有限的 N 往往到不了这个倍数——不要用 <code>112/N</code> 去套 ZeRO-1 或 ZeRO-2。</p>
+<p>通信方面：ZeRO-1 和 ZeRO-2 的通信量与标准数据并行相当（梯度的 all-reduce，或等价的 reduce-scatter 再加上参数 all-gather）；ZeRO-3 因为前向、反向都要再收集权重，通信量大约多 <strong>50%</strong>。它换来的是线性的显存下降，不是更少的通信。另外，ZeRO-3 的峰值也不是账面上的 <code>16Ψ/N</code>：还要加上当前（以及可能预取的）那一层或一个桶的完整权重。激活值仍要另算，分片解决不了第 17 课那一笔。</p>
+<p>（三级定义见 DeepSpeed 的 <a href="https://www.deepspeed.ai/tutorials/zero/" rel="noreferrer">ZeRO 教程</a>；「4 倍 / 8 倍 / 随 N 线性」以及 ZeRO-3 通信量约多 50%，见<a href="https://www.microsoft.com/en-us/research/blog/zero-deepspeed-new-system-optimizations-enable-training-models-with-over-100-billion-parameters/" rel="noreferrer">微软研究院介绍</a>。）</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某张卡上的实测占用）：</strong></p>
+<ul>
+<li>沿用前几课：7B、混合精度 Adam，模型状态 16 字节/参数，合计 <strong>112 GB</strong>；公式如上，不计激活值、框架开销，也不计 ZeRO-3 临时 all-gather 的那一层权重</li>
+<li>数据并行度数 N = 2、4、8</li>
+<li>每卡可用显存沿用第 13 课起的 <strong>24 GB</strong>；对照第 16 课提过的 <strong>80 GB</strong> 卡，只看模型状态是否放得下</li>
+</ul>
+<p>N = 2：ZeRO-1 / 2 / 3 分别为 <strong>70 GB、63 GB、56 GB</strong>。</p>
+<p>N = 4：分别为 <strong>49 GB、38.5 GB、28 GB</strong>。</p>
+<p>N = 8：分别为 <strong>38.5 GB、26.25 GB、14 GB</strong>。</p>
+<p>渐近下限（N→∞）：ZeRO-1 为 <strong>28 GB</strong>，ZeRO-2 为 <strong>14 GB</strong>；ZeRO-3 账面上趋向 0，实际仍受「一层或一个桶的完整权重」限制。</p>
+<p>在 24 GB 假设下：N = 4 时三级的模型状态都仍超标（ZeRO-3 的 28 GB 已经超过）；N = 8 时只有 ZeRO-3 的 14 GB 低于 24 GB，ZeRO-2 的 26.25 GB 仍不够。ZeRO-1 的下限就是 28 GB，<strong>无论加多少张卡，单靠它都进不了 24 GB</strong>。若换成 80 GB 的卡，只看模型状态，N = 2 时三级都能放下（70 / 63 / 56 GB），余量再留给激活值。</p>
+<p>同一组数也说明：把 112 GB 除以卡数，只对 ZeRO-3 成立；对 ZeRO-2，N = 8 并不是 14 GB，而是 26.25 GB。</p>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设。可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>PARAMS = 7e9  # Ψ
+
+def model_states(stage, n):
+    if stage == 0:  # 普通数据并行
+        return 16 * PARAMS
+    if stage == 1:
+        return 4 * PARAMS + 12 * PARAMS / n
+    if stage == 2:
+        return 2 * PARAMS + 14 * PARAMS / n
+    if stage == 3:
+        return 16 * PARAMS / n
+    raise ValueError(stage)
+
+def gb(x):
+    return x / 1e9
+
+print("普通 DP", gb(model_states(0, 1)))
+for n in (2, 4, 8):
+    print(f"N={n}", [gb(model_states(s, n)) for s in (1, 2, 3)])
+print("下限 Z1/Z2", gb(4 * PARAMS), gb(2 * PARAMS))
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>普通数据并行的单卡模型状态是多少？N = 4 和 N = 8 时，ZeRO-1、ZeRO-2、ZeRO-3 各是多少？</li>
+<li>每卡可用 24 GB：N = 4 时三级够不够只装模型状态？N = 8 呢？ZeRO-1 在 N 趋于无穷时的下限是多少，24 GB 的卡单靠它行不行？</li>
+<li>有人用「112÷8 = 14」来估计 N = 8 的 ZeRO-2。这个数差了多少？这种除法对哪一级才是对的？</li>
+</ol>
+<p>自检：普通 DP 始终是 112 GB。N = 4 为 49 / 38.5 / 28 GB，N = 8 为 38.5 / 26.25 / 14 GB。24 GB 下，N = 4 三级都不够；N = 8 只有 ZeRO-3 的 14 GB 够（尚未计激活值）。ZeRO-1 下限 28 GB，单靠它进不了 24 GB。「112÷8 = 14」少算了 12.25 GB，这个算法只对 ZeRO-3 成立。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「8 张 24 GB 的卡，ZeRO-2 是 8 倍显存节省，112÷8 = 14 GB，再加激活值也够了。」你同意吗？试着用「8 倍是上限还是有限 N 下的实际倍数」以及「ZeRO-2 还留下哪一项没切」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-17.html"><span class="dir">上一课</span><span class="ttl">激活值重计算，还是减小微批次再累积梯度？</span></a>
+      <a class="next" href="lesson-19.html"><span class="dir">下一课</span><span class="ttl">ZeRO-3 的按层日程——峰值为什么不是 16Ψ/N</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

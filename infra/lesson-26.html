@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MoE 专家并行用 all-to-all 把 token 送到专家所在的卡，再送回来。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="MoE 专家并行的 all-to-all——token 按路由被送到专家所在的卡，再送回来">
+  <meta property="og:description" content="MoE 专家并行用 all-to-all 把 token 送到专家所在的卡，再送回来。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-26.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>MoE 专家并行的 all-to-all——token 按路由被送到专家所在的卡，再送回来 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-26.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 26 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 26 课</span>
+      </p>
+      <h1>MoE 专家并行的 all-to-all——token 按路由被送到专家所在的卡，再送回来</h1>
+      <p class="deck">第 24 课列过一张对应表，最后一行是「MoE 专家并行 → all-to-all（分发一次、收回一次）」，当时只建立了名字上的对应。第 25 课看了跨节点的分层 all-reduce：先在节点内求和、切开，跨节点只交换分片，所以跨节点搬的字节变少。今天把 all-to-all 展开：专家并行里 token 怎样被送走、怎样被送回，每张卡发出多少字节，以及为什么第 25 课那种「先缩小再跨节点」的办法，在这里基本用不上。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-专家并行切的是-哪个专家在哪张卡上">专家并行切的是「哪个专家在哪张卡上」</a></li>
+        <li><a href="#2-每张卡发出多少字节">每张卡发出多少字节</a></li>
+        <li><a href="#3-跨节点时-为什么不能像分层-all-reduce-那样先缩小">跨节点时，为什么不能像分层 all-reduce 那样先缩小</a></li>
+        <li><a href="#4-一个标注了假设的例子">一个标注了假设的例子</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-专家并行切的是-哪个专家在哪张卡上">1. 专家并行切的是「哪个专家在哪张卡上」</h2>
+
+<p>稠密模型每一层的前馈网络，每个 token 都要完整算一遍。MoE 把这一层换成很多个专家（expert），再加一个路由器（router）：每个 token 只被送到其中 k 个专家，算完后按路由权重加权求和。总参数可以很大，但每个 token 实际激活的参数少。</p>
+<p>专家并行（expert parallelism，EP）就是把这些专家分到不同的卡上。注意力和路由仍在 token 当前所在的卡上算。路由一旦决定「这个 token 去哪几个专家」，token 的隐向量就得被送到持有那些专家的卡；专家算完，结果还得送回 token 原来的卡，才能做加权合并，并交给下一层。</p>
+<p>这两次搬运就是 all-to-all：</p>
+<pre><code>1. 分发（dispatch）
+   每张卡按路由结果，把自己的 token 隐向量发给持有对应专家的卡
+   一个 token 选了 k 个专家，就要准备 k 份去向（去向可以是同一张卡，也可以是不同的卡）
+
+2. 专家计算
+   每张卡只算落在自己专家上的那些 token
+
+3. 收回（combine）
+   专家输出按原路送回 token 出发的那张卡，再按路由权重合并
+</code></pre>
+<p>和第 24 课的 all-reduce 对比，差别在「有没有合并」：</p>
+<ul>
+<li><strong>all-reduce</strong> 把各卡的数据按元素求和，结束时每张卡都有完整的和。</li>
+<li><strong>all-to-all</strong> 不求和，也不复制给所有人。每张卡把自己的数据切成若干块，第 j 块只发给第 j 张卡。发出去的是 token 本身，收件人由路由决定。</li>
+</ul>
+
+<h2 id="2-每张卡发出多少字节">2. 每张卡发出多少字节</h2>
+
+<p>沿用前面的设定：隐大小 4096，FP16，一个 token 的隐向量是 4096 × 2 = 8 KiB。设 EP = N，每张卡在这一层开始时持有 T 个 token，每个 token 选 k 个专家，路由均匀，专家在 N 张卡上平均分配。</p>
+<p>一个 token 的 k 个专家里，落在本卡的比例约为 1/N，要发到别的卡的比例约为 (N − 1)/N。于是分发阶段，一张卡发出的字节约为：</p>
+<pre><code>V_dispatch ≈ T × k × 8 KiB × (N − 1) / N
+</code></pre>
+<p>收回阶段把专家输出送回原卡，字节数与分发同量级。一层 MoE 的 all-to-all，一张卡发出的总量约为 2 × V_dispatch。</p>
+<p>这里有三点容易混：</p>
+<ul>
+<li><strong>k 直接乘在通信量上。</strong> top-1 和 top-2 差一倍。专家算得少，不代表搬得少：每个被选中的专家都要收到一份隐向量。</li>
+<li><strong>N 变大，(N − 1)/N 只会更接近 1。</strong> 专家摊到更多卡上，留在本卡的 token 更少，几乎每个被选中的专家都在别的卡上。卡数增加不会让这张卡发出的字节变少。</li>
+<li><strong>路由不均匀时，最忙的那张卡决定这一步。</strong> 上面按均匀路由估。如果某些专家被选中得特别多，持有它们的卡会收到更多 token，既多算，也多收。all-to-all 要等最慢的参与者，所以负载不均会拖住整组。</li>
+</ul>
+
+<h2 id="3-跨节点时-为什么不能像分层-all-reduce-那样先缩小">3. 跨节点时，为什么不能像分层 all-reduce 那样先缩小</h2>
+
+<p>第 25 课的分层 all-reduce 能省跨节点字节，是因为 reduce-scatter 先把数据求和并切开：跨节点时每张卡只拿着完整张量的一份。求和是「多份数据合成一份」。</p>
+<p>all-to-all 没有这一步。每个 token 的隐向量都要原样到达它的专家，不能和别的 token 加成一个更小的东西。所以：</p>
+<ul>
+<li>专家并行如果跨了节点，落在另一个节点上的那些 token，字节基本都要走过跨节点链路。</li>
+<li>能省的只是「重复」：同一个 token 如果在同一个远端节点上选中了多个专家，可以先把这一份隐向量送到那个节点，再在节点内复制给那几个专家。这减少的是重复发送，不是把数据合并变小。top-1 时没有这种重复。</li>
+<li>因此，第 21、25 课的放置原则在这里更直接：通信量大、而且缩不了的 all-to-all，更适合尽量留在节点内的快链路上。专家并行的度数如果必须跨节点，跨节点流量会接近「发往其他节点的 token 份数 × 8 KiB」，不会像分层 all-reduce 那样先降到 1/L。</li>
+</ul>
+
+<h2 id="4-一个标注了假设的例子">4. 一个标注了假设的例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个框架或某条互联的实测：</strong></p>
+<ul>
+<li>沿用第 21、25 课：8 张卡 = 2 个节点 × 每节点 4 张卡，EP = 8。节点内 300 GB/s，跨节点 50 GB/s。</li>
+<li>每张卡 T = 2048 个 token，隐向量 8 KiB，所以本卡 token 共 2048 × 8 KiB = 16 MiB。路由均匀。</li>
+<li>时间只按「这张卡发出的字节 ÷ 对应链路带宽」估，忽略 α，也忽略多张卡争用同一条上行链路。跨节点部分和节点内部分如果走不同链路，下面分开列出；若实现里两者不能重叠，总时间接近两者之和。</li>
+<li>对照用第 24、25 课的 16 MiB 激活 all-reduce：8 张卡都在快链路约 0.168 ms，整段按慢链路约 0.867 ms，分层约 0.238 ms。</li>
+</ul>
+<p>均匀路由下，一张卡在一层里发出的字节（分发 + 收回）：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>每个 token 选几个专家</th><th>发往其他卡的总量</th><th>其中跨节点（去往另一节点的 4 张卡）</th><th>其中节点内其他 3 张卡</th></tr></thead>
+<tbody>
+<tr><td>k = 1</td><td>28 MiB</td><td>16 MiB</td><td>12 MiB</td></tr>
+<tr><td>k = 2</td><td>56 MiB</td><td>32 MiB</td><td>24 MiB</td></tr>
+</tbody></table></div>
+<p>算法：发往其他卡的比例是 7/8，其中跨节点是 4/8，节点内其他卡是 3/8。k = 1 时，分发发出 16 MiB × 7/8 = 14 MiB，加上收回共 28 MiB；跨节点部分是 16 MiB × 4/8 × 2 = 16 MiB。</p>
+<p>按带宽折成时间：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>情形</th><th>k = 1</th><th>k = 2</th></tr></thead>
+<tbody>
+<tr><td>跨节点 16 MiB 或 32 MiB ÷ 50 GB/s</td><td>0.336 ms</td><td>0.671 ms</td></tr>
+<tr><td>节点内 12 MiB 或 24 MiB ÷ 300 GB/s</td><td>0.042 ms</td><td>0.084 ms</td></tr>
+<tr><td>若 8 张卡都在节点内快链路，28 MiB 或 56 MiB ÷ 300 GB/s</td><td>0.098 ms</td><td>0.196 ms</td></tr>
+<tr><td>若把全部远端流量都按慢链路算</td><td>0.587 ms</td><td>1.174 ms</td></tr>
+</tbody></table></div>
+<p>怎么读：</p>
+<ul>
+<li><strong>跨节点是大头。</strong> k = 1 时，跨节点 0.336 ms，节点内远端只有 0.042 ms。决定这一步的是那 16 MiB 跨节点流量。</li>
+<li><strong>和 all-reduce 比，跨节点的 all-to-all 更贵。</strong> 同样是 16 MiB 量级的激活，分层 all-reduce 约 0.238 ms；k = 1 的专家并行 all-to-all，仅跨节点部分就约 0.336 ms，而且这还没算节点内那一段。原因就是第 3 节：all-reduce 跨节点前先缩小到 1/4，all-to-all 的 token 要原样过去。</li>
+<li><strong>如果 EP = 8 能放进一个节点，</strong> k = 1 的远端流量约 0.098 ms，比跨节点情形小得多。</li>
+<li><strong>k 从 1 到 2，字节和时间都翻倍。</strong></li>
+<li>decode 时每张卡的 token 很少，字节很小，时间会更多被每次通信的固定开销和等待最慢的卡主导。上面的带宽模型主要适合 prefill 这种每张卡有很多 token 的情形。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>MiB = 2**20
+tok = 4096 * 2          # 8 KiB
+T = 2048
+local = T * tok         # 16 MiB
+
+for k in (1, 2):
+    remote = local * k * 7/8 * 2      # 分发 + 收回，发往其他卡
+    cross = local * k * 4/8 * 2
+    intra = local * k * 3/8 * 2
+    print("k", k,
+          "远端 MiB", remote / MiB,
+          "跨节点 MiB", cross / MiB,
+          "节点内其他卡 MiB", intra / MiB)
+    print("  跨节点 ms", round(cross / 50e9 * 1e3, 3),
+          "节点内 ms", round(intra / 300e9 * 1e3, 3),
+          "全在快链路 ms", round(remote / 300e9 * 1e3, 3))
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>k = 1、T = 2048 时，一张卡分发加收回，发往其他卡的总量是多少 MiB？其中跨节点多少 MiB？</li>
+<li>把 k 改成 2，这两个数各变成多少？跨节点部分按 50 GB/s 约多少毫秒？</li>
+<li>若这 8 张卡都在同一个节点、走 300 GB/s，k = 1 的远端流量约多少毫秒？和跨节点的 0.336 ms 比，差多少？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「MoE 每个 token 只激活少数专家，所以专家并行的通信量应该比稠密模型的 all-reduce 更小；跨节点时也可以像分层 all-reduce 那样，先在节点内把数据合并缩小。」你同意吗？试着从三点说明：all-to-all 搬的是不是可以求和的数据；k 和卡数 N 怎样影响每张卡发出的字节；跨节点时能省下的只是哪一种重复。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-25.html"><span class="dir">上一课</span><span class="ttl">跨节点的集合通信怎么分层——节点内先在快链路上合并，跨节点只交换分片</span></a>
+      <a class="next" href="lesson-27.html"><span class="dir">下一课</span><span class="ttl">集群调度的放置——空闲卡的数量够，不等于形状对</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

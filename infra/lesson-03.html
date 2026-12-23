@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="一次推理拆成 prefill 与 decode，看 KV cache 在两段里分别做什么。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="Prefill 与 Decode，以及 KV cache 的角色">
+  <meta property="og:description" content="一次推理拆成 prefill 与 decode，看 KV cache 在两段里分别做什么。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-03.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>Prefill 与 Decode，以及 KV cache 的角色 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-03.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 3 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 3 课</span>
+      </p>
+      <h1>Prefill 与 Decode，以及 KV cache 的角色</h1>
+      <p class="deck">生成一段回复，并不是从头到尾同一种计算。 上两节分别看了显存构成和算力/带宽天花板；今天把一次推理拆成两段，看 KV cache 在每一段里具体做什么。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-一次推理的两段">一次推理的两段</a></li>
+        <li><a href="#2-kv-cache-在两段里分别做什么">KV cache 在两段里分别做什么</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-工程上怎么取舍">工程上怎么取舍？</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        </ol>
+      </nav>
+<h2 id="1-一次推理的两段">1. 一次推理的两段</h2>
+
+<p>用户的输入（提示词）和模型随后逐个写出的词，走的不是同一条路径：</p>
+<ul>
+<li><strong>Prefill（预填充）</strong>：一次吃进整段提示词，各 token 可并行算完。这一步结束时，得到提示词对应的 Key/Value，并产出<strong>第一个生成 token</strong>。用户感知到的「首字延迟」（TTFT）主要发生在这里。</li>
+<li><strong>Decode（解码）</strong>：之后每一步只吃进<strong>上一个新 token</strong>，产出下一个 token，如此循环。用户感知到的「每个字之间的间隔」主要发生在这里。</li>
+</ul>
+<p>所以「这段话生成了 200 个字」通常意味着：1 次 prefill，加上约 199 次 decode（第一个字在 prefill 末尾就出来了）。计数以实现为准，概念上就是「先并行处理提示词，再逐步生成」。</p>
+
+<h2 id="2-kv-cache-在两段里分别做什么">2. KV cache 在两段里分别做什么</h2>
+
+<p>注意力需要每个位置的 Query 去和<strong>已经出现过的</strong> Key/Value 做计算。若每生成一个新词都把整段历史重算一遍，算量会随历史长度迅速堆积。</p>
+<p>KV cache 的作用是：<strong>把已经算过的 Key 和 Value 存下来，下一步只算新 token 的 Q/K/V，再去读历史缓存。</strong></p>
+<ul>
+<li><strong>Prefill</strong>：为提示词里每个 token 计算 K 和 V，<strong>写入</strong> cache。这是在「建立」缓存。因为提示词内部也要做因果注意力（后面的 token 可以看到前面的），这一段的注意力规模大致随提示词长度的平方增长。</li>
+<li><strong>Decode</strong>：只为<strong>当前这一个</strong>新 token 计算 Q、K、V；K/V <strong>追加</strong>进 cache；Q 去和缓存里全部历史 K/V 做注意力。每一步的注意力规模大致随已有长度线性增长，而不是把整段历史重算。</li>
+</ul>
+<p>可以记成一句话：<strong>Prefill 写满历史，Decode 读历史、再追加一项。</strong></p>
+<p>没有 cache 时，decode 每一步都接近一次「对当前整个前缀做 prefill」——算力暴涨，第 2 课里「decode 往往是带宽瓶颈」的判断也会变，因为你又在大量复用权重了。这正是用显存换计算。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p>沿用前两课的 7B 模型假设，便于对照，不代表某个具体部署：</p>
+<ul>
+<li>权重 FP16，7×10⁹ 参数；32 层，标准 MHA，32 头，每头维度 128；KV 亦为 FP16</li>
+<li>每条序列、每个 token 的 KV 仍为 <strong>512 KiB</strong></li>
+<li>提示词长度 P = 2,048，随后再生成 N = 256 个 token，batch = 1</li>
+<li>线性层按「每参数、每 token 一次乘加 = 2 个 FLOP」估算，与第 2 课一致；本例先不计注意力和其他开销</li>
+</ul>
+<p>Prefill 结束时，cache 里有 2,048 个 token 的 KV：</p>
+<p>2,048 × 512 KiB = <strong>1 GiB</strong></p>
+<p>全部生成结束时，长度为 2,048 + 256 = 2,304：</p>
+<p>2,304 × 512 KiB = <strong>1.125 GiB</strong></p>
+<p>可见 decode 阶段 cache 在继续涨，但这一段生成里只多了 0.125 GiB——容量压力主要仍来自提示词和后续更长的对话，这和第 1 课一致。</p>
+<p>再看线性层算量。有 cache 时，每个 token 的投影只算一次：</p>
+<p>2 × 7×10⁹ × (2,048 + 256) = <strong>3.23×10¹³</strong> FLOP</p>
+<p>若关闭 cache，prefill 仍算 2,048 个 token；但之后第 i 个生成步都要重算长度为 2,048+i 的整段前缀。生成 256 步的「token 人次」为：</p>
+<p>256 × (2,049 + 2,304) / 2 = 557,184</p>
+<p>加上 prefill 的 2,048，共 559,232 人次，算量约为 <strong>7.83×10¹⁵</strong> FLOP，大约是有 cache 时的 <strong>243 倍</strong>。</p>
+<p>这就是 cache 换来的东西：显存多占用约 1 GiB 量级，却避免了两个数量级的重复计算。</p>
+
+<h2 id="4-工程上怎么取舍">4. 工程上怎么取舍？</h2>
+
+<ul>
+<li><strong>看延迟时要拆开</strong>：首字慢，优先查 prefill（提示词是否过长、是否在做重复的系统提示词计算）；后续每个字慢，优先查 decode（权重/KV 的带宽，以及第 2 课说的 batch 是否太小或太大）。</li>
+<li><strong>共享前缀可以少做 prefill</strong>：多条请求若有相同的系统提示词，其 KV 可以复用（prefix cache），用空间换掉重复的 prefill。这是「写一次、读多次」在请求之间的延伸。</li>
+<li><strong>Cache 不是免费的</strong>：预分配到最大上下文会浪费显存、降低并发；按需增长又可能带来拷贝与碎片。怎么组织 cache（连续大块还是分页）会在后面讲 batching 时展开。</li>
+<li>提醒一句：第 1 课提到的 GQA 会减少 KV 头数，既缩小 cache，也减少 decode 时读 KV 的流量。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设，可用计算器或下面这段 Python（只需普通电脑）：</p>
+<pre><code>params = 7e9
+kv_per_token = 512 * 1024  # bytes
+P, N = 2048, 256
+
+kv_prefill = P * kv_per_token
+kv_final = (P + N) * kv_per_token
+
+flops_with = 2 * params * (P + N)
+# 无 cache：prefill P，再加上生成步 1..N 各重算 (P+i) 个 token
+token_steps_without = P + N * (P + 1 + P + N) / 2
+flops_without = 2 * params * token_steps_without
+
+print(f"prefill 后 KV {kv_prefill/1024**3:.3f} GiB")
+print(f"生成后 KV {kv_final/1024**3:.3f} GiB")
+print(f"有 cache: {flops_with:.3e} FLOP")
+print(f"无 cache: {flops_without:.3e} FLOP")
+print(f"比值 {flops_without/flops_with:.1f}")
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>Prefill 结束时 KV cache 约占多少 GiB？全部 256 个 token 生成结束后呢？</li>
+<li>只计线性层，有 KV cache 时整段推理约多少 FLOP？</li>
+<li>关闭 cache、每步重算整个前缀时约多少 FLOP？约为有 cache 时的多少倍？</li>
+</ol>
+<p>自检：1 GiB 与 1.125 GiB；约 3.23×10¹³ FLOP；约 7.83×10¹⁵ FLOP，约 243 倍。</p>
+<p><strong>思考题：如果关掉 KV cache，decode 还会像第 2 课说的那样，常常是带宽瓶颈吗？为什么？这对「首字延迟」和「每个字的间隔」又意味着什么？</strong></p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-02.html"><span class="dir">上一课</span><span class="ttl">算力瓶颈，还是带宽瓶颈？</span></a>
+      <a class="next" href="lesson-04.html"><span class="dir">下一课</span><span class="ttl">静态 Batch 与连续 Batch</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

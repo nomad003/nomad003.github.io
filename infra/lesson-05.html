@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="权重量化主要换延迟和显存，KV 量化主要换容量。两者解决的压力不同。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="权重量化与 KV 量化">
+  <meta property="og:description" content="权重量化主要换延迟和显存，KV 量化主要换容量。两者解决的压力不同。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-05.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>权重量化与 KV 量化 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-05.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 5 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 5 课</span>
+      </p>
+      <h1>权重量化与 KV 量化</h1>
+      <p class="deck">把数字用更少的比特存下来，不只是为了把模型塞进显卡；在带宽受限的 decode 里，少搬一次字节，往往就少等一段时间。但「压权重」和「压 KV」解决的主要矛盾并不一样。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-量化在压什么">量化在压什么？</a></li>
+        <li><a href="#2-对-带宽受限的-decode-谁更影响一步的时间">对「带宽受限的 decode」，谁更影响一步的时间？</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-工程上要交换什么">工程上要交换什么？</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>第 2 课里，decode 常常撞上显存带宽，而不是算力；第 4 课里，并发又经常被 KV cache 的显存墙挡住。今天把量化拆成两件事来看：权重量化，以及 KV cache 量化。前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-量化在压什么">1. 量化在压什么？</h2>
+
+<p>量化，是把原来较高精度的数值（今天沿用 FP16，每值 2 字节）改存成更少比特，例如 INT8（1 字节）或 INT4（0.5 字节），计算时再按需要还原，或用低比特算子直接算。</p>
+<p>推理里最常被分开处理的是两块：</p>
+<ul>
+<li><strong>权重量化</strong>：压缩那份几乎不变的模型参数。7B 的 FP16 权重约 14 GB；到 INT8 约 7 GB，到 INT4 约 3.5 GB（下面忽略分组 scale、zero-point 等附加存储，通常只有一百兆字节量级，不改变今天的判断）。</li>
+<li><strong>KV cache 量化</strong>：压缩每条序列、每个历史 token 的 Key/Value。沿用第 1 课的 MHA 设定，FP16 时每 token <strong>512 KiB</strong>；若线性压到 INT8，大约 <strong>256 KiB</strong>，INT4 则约 <strong>128 KiB</strong>。它随并发和长度增长，所以「能同时服务多少人、能撑多长上下文」经常先撞上它。</li>
+</ul>
+<p>还有一种是把激活也一并量化，实现和精度都更难，今天先不展开。只压权重、激活仍用 FP16，是推理里很常见的做法：decode 每一步里，权重是那块最大、被反复搬运的矩阵，激活只是一条短向量。</p>
+
+<h2 id="2-对-带宽受限的-decode-谁更影响一步的时间">2. 对「带宽受限的 decode」，谁更影响一步的时间？</h2>
+
+<p>decode 每一步大致要：</p>
+<ol>
+<li>把<strong>全部权重</strong>从显存读一遍</li>
+<li>按当前长度，把这批序列的<strong>历史 KV</strong>读出来做注意力</li>
+<li>再写入本步新产生的那一小段 K/V</li>
+</ol>
+<p>第 2 课已经看到：只看权重时，batch = 1 的算术强度大约是 1 FLOP/Byte，远低于示例 GPU 的拐点 150，一步的时间下界约 7 ms，其中计算本身只有约 0.047 ms。权重量化并不改变「每参数一次乘加 = 2 个 FLOP」这个算法量，但把要搬的字节变少了，强度会上升——INT8 变成 2 FLOP/Byte，INT4 变成 4 FLOP/Byte，对这张卡仍然远低于 150，<strong>decode 往往还是带宽瓶颈</strong>。于是，权重体积减半，一步的时间下界也接近减半。</p>
+<p>KV 量化减少的是第 2 项流量。它重不重要，取决于历史 KV 能不能跟权重流量平起平坐。短上下文、小 batch 时，KV 往往只是权重旁边的一小截；长上下文或高并发时，它会变成可观的一部分，甚至反超。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某颗芯片的实测）：</strong></p>
+<ul>
+<li>沿用前几课：7B，线性层按每参数每 token 2 个 FLOP；示例 GPU 峰值 300 TFLOP/s、带宽 2 TB/s</li>
+<li>权重：FP16 = 14×10⁹ 字节，INT8 = 7×10⁹，INT4 = 3.5×10⁹</li>
+<li>KV：FP16 每 token 512 KiB（= 524,288 字节），INT8 减半；注意力按「每步读完当前全部历史 KV」估计</li>
+<li>忽略 kernel 启动、反量化开销、scale 存储，以及写回新 K/V 的少量流量</li>
+<li>先看 <strong>batch = 1、当前长度 2,048</strong></li>
+</ul>
+<p>每步要搬的权重和 KV，以及只按带宽估计的时间下界：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>配置</th><th>权重</th><th>KV（约）</th><th>合计</th><th>时间下界</th></tr></thead>
+<tbody>
+<tr><td>FP16 权重 + FP16 KV</td><td>14.00 GB</td><td>1.07 GB</td><td>15.07 GB</td><td><strong>7.54 ms</strong></td></tr>
+<tr><td>INT8 权重 + FP16 KV</td><td>7.00 GB</td><td>1.07 GB</td><td>8.07 GB</td><td><strong>4.04 ms</strong></td></tr>
+<tr><td>FP16 权重 + INT8 KV</td><td>14.00 GB</td><td>0.54 GB</td><td>14.54 GB</td><td><strong>7.27 ms</strong></td></tr>
+<tr><td>INT8 权重 + INT8 KV</td><td>7.00 GB</td><td>0.54 GB</td><td>7.54 GB</td><td><strong>3.77 ms</strong></td></tr>
+</tbody></table></div>
+<p>只把权重压到 INT8，一步从 7.54 ms 降到 4.04 ms，接近快一倍；只压 KV，则从 7.54 ms 到 7.27 ms，几乎没动。原因很直接：这时候 14 GB 的权重仍占流量的大头，KV 只有大约 1 GB。</p>
+<p>把并发抬起来，故事会变。若 <strong>batch = 8、长度仍是 2,048</strong>，FP16 的 KV 每步就要读约 8.59 GB：</p>
+<ul>
+<li>FP16 权重 + FP16 KV：22.59 GB，约 <strong>11.3 ms</strong></li>
+<li>只压权重到 INT8：15.59 GB，约 <strong>7.8 ms</strong></li>
+<li>只压 KV 到 INT8：18.29 GB，约 <strong>9.2 ms</strong></li>
+<li>两者都压到 INT8：11.29 GB，约 <strong>5.7 ms</strong></li>
+</ul>
+<p>这里 KV 量化开始明显省时间，但权重量化通常仍是更大的那一刀。与此同时，量化还有另一层好处：<strong>腾出显存，让连续 batch 能同时多塞几条请求</strong>——这往往才是 KV 量化更被看重的原因。</p>
+<p>再假设一张 <strong>24 GB</strong> 的卡（按 24×10⁹ 字节计），固定开销 1 GB，decode 激活忽略，KV 预算 = 23 GB − 权重。对「每条都要撑到 2,048 token」的序列：</p>
+<ul>
+<li>FP16 权重（14 GB）+ FP16 KV：预算 9 GB，大约同时放下 <strong>8</strong> 条</li>
+<li>INT8 权重（7 GB）+ FP16 KV：预算 16 GB，大约 <strong>14</strong> 条</li>
+<li>INT8 权重 + INT8 KV：同样 16 GB 预算，大约 <strong>29</strong> 条</li>
+</ul>
+<p>权重量化本身就能多留一些给 KV；再压 KV，同等预算下能缓存的 token 数接近翻倍。结合第 4 课：并发上去之后，同一次权重读取可以服务更多序列，吞吐通常比「只让单条请求的每步再快一点点」更明显。</p>
+
+<h2 id="4-工程上要交换什么">4. 工程上要交换什么？</h2>
+
+<p>量化不是免费的。INT8 在权重上通常损失较小；INT4 要更仔细的分组、校准或专门方法，质量才站得住。KV 量化对长上下文更敏感，因为注意力要在很长的历史上做比较，误差会沿生成过程累积。所以常见做法是：<strong>权重量化优先换延迟和显存，KV 量化优先换容量（更长上下文或更高并发）</strong>，并在质量可接受的范围内选择比特数，而不是两者一视同仁地压到最低。</p>
+<p>另外，上面的时间都是「只按搬运字节 ÷ 带宽」的下界。如果反量化没有和矩阵乘融合好，省下的带宽会被额外计算吃回去一部分。好的推理内核会把这件事藏进同一个 kernel 里。</p>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用同一组假设（带宽 2 TB/s，7B 权重 FP16 / INT4 分别为 14×10⁹ 与 3.5×10⁹ 字节，FP16 KV 每 token 512 KiB，INT8 KV 减半；忽略反量化和写回）。请分别计算下面两种负载、三种配置下：<strong>每步搬运的总字节，以及时间下界</strong>。</p>
+<ul>
+<li>负载 A：batch = 1，长度 L = 1,024</li>
+<li>负载 B：batch = 8，长度 L = 2,048</li>
+</ul>
+<p>三种配置：① FP16 权重 + FP16 KV；② INT4 权重 + FP16 KV；③ INT4 权重 + INT8 KV。</p>
+<p>然后再看容量：24 GB 卡、固定开销 1 GB、权重已是 INT4（3.5 GB）。若每条序列都要撑到 2,048 token，FP16 KV 和 INT8 KV 分别最多能同时放下多少条？（向下取整）</p>
+<p>可用计算器，或用下面这段 Python 对照：</p>
+<pre><code>BW = 2e12
+W = {"FP16": 14e9, "INT4": 3.5e9}
+KV = {"FP16": 512 * 1024, "INT8": 256 * 1024}
+
+def step(weight, kv, batch, L):
+    bytes_ = W[weight] + batch * L * KV[kv]
+    ms = bytes_ / BW * 1e3
+    return bytes_, ms
+
+for name, b, L in [("A", 1, 1024), ("B", 8, 2048)]:
+    print(f"负载 {name}: batch={b}, L={L}")
+    for w, k in [("FP16", "FP16"), ("INT4", "FP16"), ("INT4", "INT8")]:
+        n, ms = step(w, k, b, L)
+        print(f"  {w} 权重 + {k} KV: {n/1e9:.3f} GB, {ms:.2f} ms")
+
+budget = 24e9 - 1e9 - 3.5e9
+L = 2048
+for k, bpe in KV.items():
+    n = int(budget // (L * bpe))
+    print(f"INT4 权重 + {k} KV, 可同时放下 {n} 条 (L={L})")
+</code></pre>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>只把 KV cache 从 FP16 量化到 INT8，权重仍是 FP16。在 batch = 1、长度大约 2K 时，每一步的延迟几乎不变；但线上服务的吞吐却常常明显上升。为什么？</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-04.html"><span class="dir">上一课</span><span class="ttl">静态 Batch 与连续 Batch</span></a>
+      <a class="next" href="lesson-06.html"><span class="dir">下一课</span><span class="ttl">GQA 与 MQA——从结构上缩小 KV cache</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

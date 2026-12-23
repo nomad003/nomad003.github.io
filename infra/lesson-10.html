@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Prefill 与 decode 长期互相拖累时，拆到不同实例，并付出 KV 传输税。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="Prefill-Decode 分离——把两种瓶颈拆到不同实例上">
+  <meta property="og:description" content="Prefill 与 decode 长期互相拖累时，拆到不同实例，并付出 KV 传输税。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-10.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>Prefill-Decode 分离——把两种瓶颈拆到不同实例上 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-10.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 10 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 10 课</span>
+      </p>
+      <h1>Prefill-Decode 分离——把两种瓶颈拆到不同实例上</h1>
+      <p class="deck">第 9 课把长 prefill 切块，并和正在进行的 decode 交错，避免一次卡顿 100 毫秒。可只要这两段还在同一张 GPU 上，decode 仍然要「搭一次较慢的车」：同一步里混进大量 prefill token 后，整个 step 常常被推到算力瓶颈。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-同一张卡上的结构性矛盾">同一张卡上的结构性矛盾</a></li>
+        <li><a href="#2-拆开之后-多出来的是一次-kv-搬运">拆开之后，多出来的是一次 KV 搬运</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-工程上怎么取舍">工程上怎么取舍？</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。今天把问题再推一步：如果 prefill 和 decode 长期互相拖累，能不能拆到不同的实例上？</p>
+
+<h2 id="1-同一张卡上的结构性矛盾">1. 同一张卡上的结构性矛盾</h2>
+
+<p>第 2、3 课已经看到，这两段撞上的天花板并不一样：</p>
+<ul>
+<li><strong>Prefill</strong>：一次处理很长的提示词，权重被大量复用，算术强度高，容易变成<strong>算力瓶颈</strong>。它决定首字延迟（TTFT），喜欢较大的块、尽量把算力吃满。</li>
+<li><strong>Decode</strong>：每步只为每条序列生成 1 个新 token，权重几乎要重新读一遍，算术强度低，常常是<strong>带宽瓶颈</strong>。它决定字与字的间隔（ITL），喜欢步子短而稳，并用足够的并发去摊销权重读取。</li>
+</ul>
+<p>第 9 课的交错是一种折中：ITL 尖峰被削平了，但混批之后，decode token 的单步时间往往还是会被 prefill 拉长。两端还要抢同一块显存：prefill 需要激活和工作区，decode 则希望留下尽量多的 KV 容量来提高并发。</p>
+<p>若流量里经常有长提示词，又同时有不少人正在看逐字输出，这种折中就会变成日常状态，而不是偶尔发生的尖峰。</p>
+
+<h2 id="2-拆开之后-多出来的是一次-kv-搬运">2. 拆开之后，多出来的是一次 KV 搬运</h2>
+
+<p><strong>Prefill-Decode 分离</strong>（常称 PD 分离）的做法是：准备两类实例。</p>
+<ul>
+<li><strong>P 实例</strong>只做 prefill（通常也在这一段结束时产出第一个生成 token）；</li>
+<li><strong>D 实例</strong>只做 decode。</li>
+</ul>
+<p>新请求先到 P，算完提示词、写下 KV，并把首字返回给用户；随后把这份 KV <strong>传到</strong>一台 D 实例上，后面的字由 D 继续生成。P 上不再有正在逐字生成的请求被打断，D 上也不再插入长 prefill。P 可以按算力来调度（甚至一次做完整段 prefill），D 可以按带宽和 KV 容量来调度。两类实例的数量也可以按流量分开扩缩，而不必绑死在同一张卡上。</p>
+<p>代价也很明确：D 要开始生成第二个 token，通常得先拿到足够的 KV。于是系统里多了一种以前没有的延迟和带宽消耗——<strong>跨实例的 KV 传输</strong>。首字可以在 P 上先发出去，所以 TTFT 不一定包含这段传输；但「第一个字和第二个字之间」往往会看到它，除非传输能和计算重叠（这是下一课的主题）。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p>沿用前几课的 7B 与 GPU 假设，便于对照，不代表某个具体部署：</p>
+<ul>
+<li>权重 FP16，7×10⁹ 参数，约 14×10⁹ 字节；线性层按「每参数、每 token 一次乘加 = 2 个 FLOP」估算</li>
+<li>GPU 峰值 300 TFLOP/s、显存带宽 2 TB/s，屋顶线交点约 150 FLOP/Byte</li>
+<li>每 token 的 KV 仍是 <strong>512 KiB</strong>（524,288 字节）</li>
+<li>时间仍只估算线性层，权重按每步完整读一次；不计注意力、内核启动等，因此是<strong>下界</strong></li>
+<li>公平起见：一共 <strong>2 张相同的 GPU</strong>。已有 <strong>8 条</strong>序列在 decode。一条新请求到达，提示词长度 P = 2,048</li>
+<li>分离方案里，再多一个明确假设：P 与 D 之间的传输带宽为 <strong>50 GB/s</strong>（按 50×10⁹ 字节/秒）。这只是为了把「搬运要多久」算出来，不是某一种网络的承诺性能</li>
+</ul>
+<p>2,048 个 token 的 KV 为 2,048 × 512 KiB = <strong>1 GiB</strong>（1,073,741,824 字节）。完整 prefill 仍是算力瓶颈，时间下界约 <strong>95.6 ms</strong>；纯 decode 在 batch 不大时仍是带宽瓶颈，一步约 <strong>7 ms</strong>。这些和第 9 课一致。</p>
+<p><strong>方案 A：两张卡都做混合服务</strong>（沿用第 9 课 chunk = 512 的交错）</p>
+<p>8 条 decode 按 4+4 分在两张卡上，新请求的 prefill 落到其中一张。被打到的那张卡上，每步处理 512 + 4 个 token，约 <strong>24.1 ms</strong>（算力瓶颈），4 步做完，TTFT 约 <strong>96.3 ms</strong>。这张卡上的 4 条老请求，在这约 96 ms 里 ITL 约为 24.1 ms；另一张卡上的 4 条不受影响，仍约 7 ms。</p>
+<p><strong>方案 B：1 台 P + 1 台 D</strong></p>
+<ul>
+<li>D 上集中 8 条 decode，算术强度为 8 FLOP/Byte，仍远低于 150，一步仍约 <strong>7 ms</strong>。没有 prefill 插入，这 8 条的 ITL 保持约 7 ms。</li>
+<li>新请求在 P 上一次做完 2,048 token 的 prefill，约 95.6 ms 后产出首字。若首字由 P 直接返回，<strong>TTFT 约 95.6 ms</strong>，和方案 A 相近。</li>
+<li>随后把 1 GiB 的 KV 传给 D：1,073,741,824 ÷ 50×10⁹ ≈ <strong>21.5 ms</strong>。若 D 等传输结束后再做一步 decode，则首字到第二字的间隔下界约为 21.5 + 7 = <strong>28.5 ms</strong>。</li>
+</ul>
+<p>注意两件事。第一，闲时两边的 decode 吞吐其实一样：两张混合卡各以 7 ms 走 4 条，和一张 D 以 7 ms 走 8 条，都是每 7 ms 产出 8 个 token（约 1,143 tokens/s）。分离的主要收益不是「用了两张卡所以加倍」，而是<strong>隔离</strong>：老请求不再因为别人的长 prefill 从 7 ms 被拉到 24 ms，P 也可以按算力全力跑 prefill。第二，新请求自己的「第一到第二字」反而可能略慢（28.5 ms 对上方案 A 的 24.1 ms），这就是传输税；老请求则平滑得多。</p>
+<p>若把 P:D 固定成 1:1，也不保证一直合适。平均提示词 2,048、平均再生成 255 个 token、D 侧并发保持 8 时：一张 P 卡在算力下界上大约每秒可完成 10.5 次这样的 prefill，一张 D 卡大约每秒只能结束 4.5 条请求。持续速率被 D 卡住，P 会闲着——这正是后面练习要算的账。</p>
+
+<h2 id="4-工程上怎么取舍">4. 工程上怎么取舍？</h2>
+
+<ul>
+<li>流量里经常同时存在「长 prefill」和「正在逐字看输出的人」，分离能把 ITL 从混合调度里解救出来；P 也不必再为了照顾 ITL 把块切得很碎。</li>
+<li>P 和 D 可以按各自的瓶颈扩缩，也可以用不同类型的硬件（算力更强的给 P，带宽或显存更大的给 D）。</li>
+<li>要为 KV 传输付税：带宽不够时，第二个 token 会等；比例配错时，不是 P 排队（TTFT 变差），就是 D 排队、P 空转。</li>
+<li>提示词普遍很短，或第 8 课的前缀缓存经常命中、剩下要算的 prefill 已经不大时，第 9 课的同卡交错往往更简单，未必值得上分离。</li>
+<li>请求很少、两张卡经常有空闲时，专门留一台 P 可能是浪费。分离是给「两端长期互相拖累」用的，不是默认就更快。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面同一组假设（线性层下界、传输 50 GB/s、每 token KV 为 512 KiB）。请计算：</p>
+<ol>
+<li>8 条序列在专用 D 卡上做 decode，单步时间下界是多少？和第 9 课里「4 条 decode + chunk 512」那种混步的约 24.1 ms 相比，差在哪里？</li>
+<li>新请求提示词为 2,048：若首字由 P 直接返回，TTFT 下界是多少？这份 KV 有多大、按 50 GB/s 传输要多久？若 D 必须等传输结束后再做一步 decode，首字到第二字的间隔下界是多少？</li>
+<li>平均每次请求提示词 2,048、随后再生成 255 个 token，D 侧并发保持 8。一张 P 卡每秒最多大约能完成多少次这样的 prefill？一张 D 卡每秒最多大约能结束多少条请求？1 台 P + 1 台 D 是否均衡？谁更容易闲下来？</li>
+</ol>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>PEAK_FLOP = 300e12
+BW = 2e12
+PARAMS = 7e9
+WEIGHT_BYTES = 14e9
+KV_PER_TOKEN = 512 * 1024
+XFER_BW = 50e9  # 50 GB/s，示例假设
+
+def step_time(tokens):
+    flops = 2 * PARAMS * tokens
+    t_comp = flops / PEAK_FLOP
+    t_mem = WEIGHT_BYTES / BW
+    bound = "算力" if t_comp &gt; t_mem else "带宽"
+    return max(t_comp, t_mem), bound
+
+t_dec, b_dec = step_time(8)
+t_prefill, b_prefill = step_time(2048)
+kv = 2048 * KV_PER_TOKEN
+t_xfer = kv / XFER_BW
+
+print(f"D 上 8 条 decode: {t_dec*1e3:.2f} ms（{b_dec}）")
+print(f"P 上 prefill / TTFT: {t_prefill*1e3:.2f} ms（{b_prefill}）")
+print(f"KV {kv} 字节, 传输 {t_xfer*1e3:.2f} ms")
+print(f"首字到第二字: {(t_xfer + t_dec)*1e3:.2f} ms")
+
+p_req_s = (PEAK_FLOP / (2 * PARAMS)) / 2048
+d_req_s = (8 / t_dec) / 255
+print(f"P 约 {p_req_s:.2f} 次 prefill/s, D 约 {d_req_s:.2f} 条/s")
+print(f"1P+1D 持续速率约 {min(p_req_s, d_req_s):.2f} 条/s")
+</code></pre>
+<p>自检：D 侧约 7.00 ms（带宽瓶颈），比混步的约 24.1 ms 短，是因为 decode 不再和 512 个 prefill token 挤在同一个算力步里；TTFT 约 95.57 ms（算力瓶颈）；KV 为 1,073,741,824 字节，传输约 21.47 ms；首字到第二字约 28.47 ms；P 约 10.46 次/s，D 约 4.48 条/s，持续速率被 D 限制在约 4.48 条/s，P 会有空闲（利用率大约只有 43%）。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「分离之后用了两张卡，所以一定比两张卡都做混合服务更快；而且第一个 token 已经在 P 上算出来了，KV 传输只是后台拷贝，不影响用户能感觉到的延迟。」你同意吗？试着用「闲时 decode 吞吐是否加倍」「老请求的 ITL」「首字延迟」和「第一个字到第二个字」来说明理由。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-09.html"><span class="dir">上一课</span><span class="ttl">Chunked Prefill——把预填充切块，插进连续 batch</span></a>
+      <a class="next" href="lesson-11.html"><span class="dir">下一课</span><span class="ttl">让 KV 传输和计算重叠</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

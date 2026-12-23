@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="交错式 1F1B 把每张卡的层拆成几块，用更多通信换更小的空泡。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="交错式 1F1B——把每张卡的层拆成几块，用更多通信换更小的空泡">
+  <meta property="og:description" content="交错式 1F1B 把每张卡的层拆成几块，用更多通信换更小的空泡。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-23.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>交错式 1F1B——把每张卡的层拆成几块，用更多通信换更小的空泡 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-23.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 23 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 23 课</span>
+      </p>
+      <h1>交错式 1F1B——把每张卡的层拆成几块，用更多通信换更小的空泡</h1>
+      <p class="deck">第 22 课的结论是：1F1B 和 GPipe 的空泡一样大，空泡比例都是 (p − 1) / (m + p − 1)。1F1B 的好处在显存，它把第一个阶段同时保留的激活值从约 m 份压到约 p 份。所以想继续压空泡，要么加大 m，要么换一种调度。今天看后者：交错式 1F1B（interleaved 1F1B），也叫虚拟流水线阶段。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-换的是层怎么分给各张卡">换的是层怎么分给各张卡</a></li>
+        <li><a href="#2-空泡缩小到约-1-v-通信增加到约-v-倍">空泡缩小到约 1/v，通信增加到约 v 倍</a></li>
+        <li><a href="#3-一个标注了假设的例子">一个标注了假设的例子</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-换的是层怎么分给各张卡">1. 换的是层怎么分给各张卡</h2>
+
+<p>普通 PP = 4 时，32 层按顺序切成 4 段，每张卡拿连续的 8 层：</p>
+<pre><code>卡0: 1–8      卡1: 9–16     卡2: 17–24    卡3: 25–32
+</code></pre>
+<p>交错式让每张卡负责 v 个不相邻的小块（model chunk）。以 v = 2 为例，一共 8 块，每块 4 层，轮流分给 4 张卡：</p>
+<pre><code>卡0: 1–4   和 17–20
+卡1: 5–8   和 21–24
+卡2: 9–12  和 25–28
+卡3: 13–16 和 29–32
+</code></pre>
+<p>每张卡仍然负责 8 层，参数显存不变。变的是一个微批次的路线：它不再是「卡0 → 卡1 → 卡2 → 卡3」走一遍，而是绕两圈：</p>
+<pre><code>卡0 → 卡1 → 卡2 → 卡3 → 卡0 → 卡1 → 卡2 → 卡3
+块1   块2   块3   块4   块5   块6   块7   块8
+</code></pre>
+<p>每一小块只有原来一个阶段一半的计算量，所以调度的粒度变细了。填充和排空时，每一步等待的是一小块的时间，而不是一整段的时间。</p>
+
+<h2 id="2-空泡缩小到约-1-v-通信增加到约-v-倍">2. 空泡缩小到约 1/v，通信增加到约 v 倍</h2>
+
+<p>沿用第 22 课的说法，把「一个阶段对一个微批次做前向加反向」记作一个阶段时间。Megatron-LM 论文给出：</p>
+<pre><code>普通 1F1B：   空泡时间 = (p − 1) × 阶段时间
+交错式 1F1B： 空泡时间 = (p − 1) × 阶段时间 / v
+</code></pre>
+<p>注意论文里的「空泡比例」是空泡时间除以理想时间，等于 (p − 1) / m，和第 22 课用的「空泡时间除以总时间」不是同一个分母。下面统一沿用第 22 课的口径：</p>
+<pre><code>交错式空泡比例（占总时间）= (p − 1) / (v × m + p − 1)
+</code></pre>
+<p>代价是通信。普通 PP 里，一个微批次的前向跨卡 p − 1 次；交错后要经过 p × v 个小块，前向跨卡 p × v − 1 次。每次跨卡搬的仍是同样大小的边界激活值，所以通信量大约变成 v 倍（p 越大越接近 v 倍）。反向同理。</p>
+<p>另外，这种交错调度要求一个 batch 里的微批次数 m 是 p 的整数倍。</p>
+
+<h2 id="3-一个标注了假设的例子">3. 一个标注了假设的例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个框架的实测：</strong></p>
+<ul>
+<li>沿用第 22 课：7B、32 层，不用 TP，PP = 4，微批次 b = 1、s = 2048。一个阶段时间 <strong>71.68 ms</strong>，m = 8。忽略优化器更新。</li>
+<li>第 22 课忽略了阶段间传输。今天要算通信，假设每次边界传输走跨节点链路 50 GB/s、α = 20 μs（沿用第 21 课的慢链路假设）。</li>
+<li>一次边界激活值：b × s × 隐大小 × 2 字节 = 1 × 2048 × 4096 × 2 = 16 MiB，一次传输约 <strong>0.356 ms</strong>。</li>
+<li>表中「若传输全部串行暴露」是上界：假设每次传输都排在计算之外、不能和计算重叠。真实实现里部分传输可以重叠，实际增加会小于这个数。</li>
+</ul>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>每卡块数 v</th><th>每块层数</th><th>空泡时间</th><th>总时间（忽略传输）</th><th>空泡比例</th><th>前向跨卡次数/微批次</th><th>前向+反向传输/微批次</th><th>m = 8 的传输若全部串行暴露</th></tr></thead>
+<tbody>
+<tr><td>1（普通 1F1B）</td><td>8</td><td>215.04 ms</td><td>788.48 ms</td><td>27.3%</td><td>3</td><td>6 次，96 MiB</td><td>17.07 ms</td></tr>
+<tr><td>2</td><td>4</td><td>107.52 ms</td><td>680.96 ms</td><td>15.8%</td><td>7</td><td>14 次，224 MiB</td><td>39.82 ms</td></tr>
+<tr><td>4</td><td>2</td><td>53.76 ms</td><td>627.20 ms</td><td>8.6%</td><td>15</td><td>30 次，480 MiB</td><td>85.33 ms</td></tr>
+</tbody></table></div>
+<p>怎么读这张表：</p>
+<ul>
+<li><strong>v = 2 省下约 107.5 ms 空泡</strong>，多出来的传输即使全部串行暴露，也只多约 22.8 ms。在这组假设下，交错是划算的。</li>
+<li><strong>v 从 2 到 4，空泡只再省约 53.8 ms</strong>，而串行暴露的传输从上表的 39.82 ms 涨到 85.33 ms，多了约 45.5 ms。收益递减，通信却继续涨。</li>
+<li><strong>m 越大，交错的优势越小。</strong> m 变大时，普通 1F1B 的空泡本来就被摊薄了，但交错多出来的传输次数随 m 线性增加。Megatron-LM 论文的实验也观察到：batch 变大时，交错式相对普通调度的优势会缩小；如果不做通信优化，batch 较大时普通调度反而更好。</li>
+<li><strong>链路越慢，这笔账越不利。</strong> 如果边界传输走节点内的快链路，多出来的通信几乎可以忽略；如果跨节点链路更慢，或者每次传输的固定开销 α 占比更大（小块、小消息），通信就更容易吃掉省下的空泡。</li>
+<li>每张卡的层数没变，所以模型状态显存不变。激活值方面，论文的说法是交错式 1F1B 的显存占用与原有做法相当。</li>
+</ul>
+<p>来源：Narayanan 等，*Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM*，arXiv:2104.04473，第 2.2.2 节（交错调度、空泡缩小到 1/v、通信量增加到 v 倍、m 须为 p 的整数倍）和第 5.3.2 节（batch 增大时间交错优势缩小）。</p>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>p, m = 4, 8
+stage = 286.72 / p            # ms
+one = 16 * 2**20 / 50e9 * 1e3 + 0.020   # ms，一次 16 MiB 跨节点传输
+
+for v in (1, 2, 4):
+    bubble = (p - 1) * stage / v
+    total = m * stage + bubble
+    hops = p * v - 1          # 前向跨卡次数
+    comm = m * 2 * hops * one # 若全部串行暴露
+    print(v, round(bubble, 2), round(total, 2),
+          round(bubble / total * 100, 1), hops,
+          round(comm, 2), round(total + comm, 2))
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>v = 2 和 v = 4 时，空泡时间和空泡比例各是多少？</li>
+<li>把最后一列「忽略传输的总时间 + 串行暴露的传输」算出来，v = 1、2、4 各是多少？按这个上界，哪个 v 最好？</li>
+<li>如果边界传输改走节点内 300 GB/s、α = 5 μs 的链路，一次传输约 0.061 ms。这时第 2 问的结论会变吗？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「交错式 1F1B 把空泡缩小到 1/v，所以 v 越大越好。」你同意吗？试着从三点说明：空泡随 v 怎么变；通信量随 v 怎么变；m 和链路速度会怎样影响这个取舍。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-22.html"><span class="dir">上一课</span><span class="ttl">训练流水线的空泡，以及 1F1B 省下的是激活值而不是空泡</span></a>
+      <a class="next" href="lesson-24.html"><span class="dir">下一课</span><span class="ttl">集合通信原语——all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

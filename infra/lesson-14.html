@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="填满管道能让各卡都忙，但 decode 吞吐未必比单卡组 batch 更快。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="流水线空泡——填满管道，decode 吞吐却未必翻倍">
+  <meta property="og:description" content="填满管道能让各卡都忙，但 decode 吞吐未必比单卡组 batch 更快。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-14.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>流水线空泡——填满管道，decode 吞吐却未必翻倍 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-14.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 14 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>二、推理多卡并行</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 14 课</span>
+      </p>
+      <h1>流水线空泡——填满管道，decode 吞吐却未必翻倍</h1>
+      <p class="deck">第 13 课末尾留下一个现象：PP = 4、只有一条请求在生成时，同一时刻大约只有一张卡在算，另外三张在等隐状态。今天要把这件事算清楚：空泡从哪来，怎样用多条在途请求（微批次）把各阶段填上，以及——同样这些请求，如果在一张能放下模型的卡上组成一个 batch，吞吐会不会其实差不多。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-空泡是什么">空泡是什么？</a></li>
+        <li><a href="#2-填满之后-吞吐等于什么">填满之后，吞吐等于什么？</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-空泡是什么">1. 空泡是什么？</h2>
+
+<p>一条请求的一个 decode token，必须按顺序走过 P 个阶段。第 13 课的步时是：</p>
+<p><code>t_step ≈ P × t_stage + (P − 1) × t_p2p</code></p>
+<p>这是<strong>这条请求自己的字间隔</strong>。对某一张卡来说，它只在其中 1 段是忙的，其余 (P − 1) 段在等这条请求从别的卡绕回来。于是单条请求时，每张卡的利用率大约是 <code>1/P</code>。那些空着的时间片，就叫流水线空泡（pipeline bubble）。</p>
+<p>要让空泡在稳态里消失，需要至少 P 个互相错开的在途微批次：当第 1 条请求走到阶段 2 时，阶段 1 立刻接下一条。稳态里，每个阶段上始终有一个微批次在算。注意：这和「在某一段上把多条请求组成一个 batch、一起做矩阵乘」不是同一件事。下面先讨论「每条微批次里只有 1 条请求、靠错开填管道」；对比时再看「一个更大的 batch 整队走过管道」。</p>
+<p>若只有 B 条错开的在途请求，且 B ≤ P，利用率大约是 <code>B/P</code>。B &lt; P 时，空泡会一直在，不会因为生成变长而自行消失。管道填满之后，一条请求的字间隔仍然约是原来的 <code>t_step</code>——填管道改变的是<strong>各卡是否同时在忙</strong>，不是单条请求还要不要走完 P 段。</p>
+
+<h2 id="2-填满之后-吞吐等于什么">2. 填满之后，吞吐等于什么？</h2>
+
+<p>管道填满（B = P、每条微批次 1 条请求）时，最后一段大约每过 <code>(t_stage + t_p2p)</code> 就完成 1 个 token。聚合吞吐约为：</p>
+<p><code>T ≈ B / t_step ≈ 1 / (t_stage + t_p2p)</code></p>
+<p>因为 <code>t_step</code> 大约是 <code>P × t_stage</code>（点对点很小），这大约是单卡、batch = 1 时的 P 倍。听起来很划算，但这时用了 P 张卡。</p>
+<p>把同样 B 条请求放到<strong>一张能放下模型的卡</strong>上、组成一个 decode batch。若仍是第 13 课那种「只计权重、带宽瓶颈」（步时几乎不随 batch 变），单卡一步仍约是 <code>W / B_hbm</code>，一步吐出 B 个 token。吞吐是：</p>
+<p><code>T_单卡 ≈ B / (W / B_hbm)</code></p>
+<p>和上面填满的流水线几乎一样，却只用了一张卡。</p>
+<p>原因和上一课同一条账：decode、带宽瓶颈时，真正决定时间的是把权重读一遍。P 张卡同时各读 <code>1/P</code> 的权重，总读取量还是一份完整权重，只是摊到 P 张卡上同时发生，时钟上大约是单卡的 <code>1/P</code>；但每个节拍每张卡只服务 1 条请求，所以总吞吐回到「单卡把 B 条组成一个 batch、一次读完权重、吐出 B 个 token」。流水线让 4 张卡都忙着，并不等于做了 4 倍的有效出字工作。</p>
+<p>还要注意另一种排法：把 B 条请求打成<strong>一个</strong>大微批次，整队依次走过各段。管道并没有被填满（利用率仍约 <code>1/P</code>），可如果仍是权重带宽瓶颈，一步读一遍权重、吐出 B 个 token，聚合吞吐和「P 个小微批次填满管道」几乎相同。忙和吞吐在这里分了家。</p>
+<p>吞吐会拉开的地方，是<strong>阶段时间随微批次变大而变长</strong>的时候。典型是 prefill（计算瓶颈）：把 N 条提示词打成一个大微批次整队过管，阶段时间大约乘上 N，再串行走 P 段，总时间和单卡 batch = N 相近；若拆成 N 个错开的小微批次，各卡就能同时算不同请求，稳态吞吐大约可接近单卡单条的 P 倍。这时才会出现经典的填充/排空空泡：N 个微批次进 P 段，大约要 <code>N + (P − 1)</code> 个节拍，空泡比例约为 <code>(P − 1) / (N + P − 1)</code>。N 只比 P 大一点时，这笔启动成本很显眼；decode 若请求很长，填满后的排空可以摊掉，真正要盯的是并发微批次够不够 P。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某代互联的实测）：</strong></p>
+<ul>
+<li>沿用前几课：7B、32 层、FP16，权重 <strong>14×10⁹ 字节</strong>，隐大小 <strong>4096</strong>；示例 GPU 峰值 <strong>300 TFLOP/s</strong>、显存带宽 <strong>2 TB/s</strong>；仍只计线性层下界</li>
+<li>PP = 4，层数均分；相邻阶段 <code>t_p2p = α + M / B_link</code>，节点内 <strong>300 GB/s</strong>、<strong>α = 5 μs</strong>（与第 12、13 课相同）</li>
+<li>Decode、忽略 KV 对步时的影响（与第 13 课相同）；单卡 batch = 1 仍是 <strong>7.00 ms</strong></li>
+<li>Prefill 长度 <strong>2048</strong>：第 12 课的计算瓶颈约 <strong>95.57 ms</strong>（FLOPs ≈ 2048 × 2 × 7×10⁹，除以 300 TFLOP/s）</li>
+<li>「在途」默认每条微批次 1 条请求，错开进入；对比组再看「一个更大的 batch 整队过管」</li>
+<li>填管后的节拍按 <code>t_stage + t_p2p</code> 计（通信不与计算重叠的保守算法）；N 个错开微批次做完的时间按 <code>(N + P − 1)</code> 个节拍</li>
+</ul>
+<p><strong>Decode、PP = 4</strong>（<code>t_stage = 1.75 ms</code>，<code>t_p2p ≈ 0.005 ms</code>，单条 <code>t_step ≈ 7.02 ms</code>）：</p>
+<ul>
+<li>在途 B = 1：利用率 1/4，约 <strong>143 tok/s</strong>；单卡 batch = 1 约 <strong>143 tok/s</strong></li>
+<li>在途 B = 2：利用率 1/2，约 <strong>285 tok/s</strong>；单卡 batch = 2 约 <strong>286 tok/s</strong></li>
+<li>在途 B = 4、管道填满：利用率约 1，约 <strong>570 tok/s</strong>；单卡 batch = 4 约 <strong>571 tok/s</strong></li>
+<li>1 个微批次装 4 条、整队过管：利用率约 1/4，吞吐仍约 <strong>570 tok/s</strong></li>
+</ul>
+<p>四张卡把管道填满，聚合吞吐几乎等于<strong>一张卡、batch = 4</strong>，不是单卡 batch = 1 再「按卡数乘一次」。一个大微批次整队过管，利用率低，但在权重带宽瓶颈下吞吐几乎一样。</p>
+<p><strong>Prefill 2048、同样 4 条请求、PP = 4</strong>（单条 <code>t_stage ≈ 23.89 ms</code>，<code>t_p2p ≈ 0.061 ms</code>）：</p>
+<ul>
+<li>单卡 batch = 4（计算量按 4 倍计）：约 <strong>382.3 ms</strong> 做完，约 <strong>2.14×10⁴ tok/s</strong></li>
+<li>1 个微批次装 4 条、整队过管：<code>t_stage</code> 约 95.57 ms，走完约 <strong>383.0 ms</strong>，吞吐和单卡相近，利用率约 1/4</li>
+<li>4 条错开、各为 1 个微批次：节拍约 23.95 ms，做完要 <code>N + (P − 1) = 7</code> 个节拍，约 <strong>167.7 ms</strong>，平均约 <strong>4.89×10⁴ tok/s</strong>（空泡比例 3/7）；若请求源源不断、忽略填充/排空，稳态可接近 <strong>8.55×10⁴ tok/s</strong>（约单卡的 4 倍）</li>
+</ul>
+<p>同一组「4 条、4 张卡」，在 decode 里填管道几乎不比单卡组 batch 更快；在 prefill 里，错开填管才能把 4 张卡的算力同时用上。</p>
+<p>小结：</p>
+<ol>
+<li><strong>单条请求时，空泡是常态，利用率约 1/P。</strong> 这不是调度没写好，是这一条 token 的 P 段排在同一条关键路径上。</li>
+<li><strong>至少 P 个错开的在途微批次，稳态空泡才能消失。</strong> 请求很长时，填充那 (P − 1) 拍可以摊掉；并发长期不够 P，空泡会一直在。</li>
+<li><strong>Decode、权重带宽瓶颈时：填满管道的聚合吞吐 ≈ 单卡把同样请求组成 batch。</strong> 利用率升高，不等于多吐 token。这时选 PP，主要仍是第 13 课的理由——放下模型和 KV，而不是把 decode 吞吐乘到接近卡数。</li>
+<li><strong>阶段时间随微批次变大而变长时（典型是 prefill），填管道才会明显抬高吞吐。</strong> 一个大 batch 整队过管，仍会留下约 1/P 的利用率，总时间和单卡组 batch 相近。</li>
+</ol>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的公式和假设。Decode 仍忽略 KV 对步时的影响；prefill 按计算量随请求数线性放大。</p>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>W, B_hbm, hidden = 14e9, 2e12, 4096
+PEAK, B_link, ALPHA_US = 300e12, 300e9, 5
+
+def t_p2p(batch, seq):
+    M = batch * seq * hidden * 2
+    return ALPHA_US * 1e-3 + M / B_link * 1e3  # ms
+
+def decode_pp(P, B):
+    t_stage = (W / P) / B_hbm * 1e3
+    tp = t_p2p(1, 1)
+    t_step = P * t_stage + (P - 1) * tp
+    return t_stage, tp, t_step, B / P, B / t_step * 1000
+
+def decode_fat(P, m):
+    t_stage = (W / P) / B_hbm * 1e3
+    tp = t_p2p(m, 1)
+    t_step = P * t_stage + (P - 1) * tp
+    return t_stage, tp, t_step, 1 / P, m / t_step * 1000
+
+def decode_1gpu(B):
+    t = W / B_hbm * 1e3
+    return t, B / t * 1000
+
+T_PREFILL_1 = 2048 * 2 * 7e9 / PEAK * 1e3  # 约 95.57 ms
+
+def prefill_fat(P, N):
+    t_stage = T_PREFILL_1 / P * N
+    tp = t_p2p(N, 2048)
+    t_done = P * t_stage + (P - 1) * tp
+    return t_stage, tp, t_done, N * 2048 / t_done * 1000
+
+def prefill_staggered(P, N):
+    t_stage = T_PREFILL_1 / P
+    tp = t_p2p(1, 2048)
+    period = t_stage + tp
+    ticks = N + P - 1
+    t_done = ticks * period
+    bubble = (P - 1) / ticks
+    return t_stage, tp, ticks, t_done, bubble, N * 2048 / t_done * 1000, 2048 / period * 1000
+
+P = 4
+for B in (1, 2, 4):
+    print("错开", B, [round(x, 3) for x in decode_pp(P, B)])
+    print("单卡", B, [round(x, 3) for x in decode_1gpu(B)])
+print("大微批次", [round(x, 3) for x in decode_fat(P, 4)])
+print("prefill 单卡 batch=4", round(4 * T_PREFILL_1, 2), round(4 * 2048 / (4 * T_PREFILL_1) * 1000, 1))
+print("prefill 整队", [round(x, 3) for x in prefill_fat(P, 4)])
+print("prefill 错开", [round(x, 3) for x in prefill_staggered(P, 4)])
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>Decode、PP = 4，在途 B = 1、2、4（错开、每条微批次 1 条请求）时，利用率、单条 <code>t_step</code>、聚合吞吐各是多少？与单卡把同样 B 条组成一个 batch 相比，填满管道有没有明显更快？</li>
+<li>改成「1 个微批次装 4 条、整队过管」，利用率和聚合吞吐是多少？和上一问 B = 4、管道填满相比，说明了什么？</li>
+<li>Prefill 2048、4 条请求、PP = 4：一个大微批次整队过管，以及 4 条错开，分别要多久做完、平均吞吐多少、错开时的空泡比例 <code>(P − 1) / (N + P − 1)</code> 是多少？和单卡 batch = 4 的约 382.3 ms 相比，哪一种排法才把 4 张卡的算力用起来？</li>
+</ol>
+<p>自检：约 0.25 / 7.015 ms / 142.6 tok/s，0.5 / 7.015 / 285.1，1.0 / 7.015 / 570.2，与单卡约 142.9、285.7、571.4 几乎相同，填满并不明显更快；大微批次利用率约 0.25，吞吐仍约 570.2，权重带宽瓶颈下「忙」和「多吐 token」不是一回事；prefill 整队约 383.0 ms、约 2.14×10⁴ tok/s，错开约 167.7 ms、平均约 4.89×10⁴ tok/s、空泡 3/7，稳态约 8.55×10⁴ tok/s——只有错开填管才明显快于单卡的 382.3 ms。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「PP = 4，再灌进 4 条 decode 请求把管道填满，4 张卡就都忙了，吞吐应该是单卡、batch = 1 的 4 倍，也一定明显快于把这 4 条在一张能放下的卡上组成一个 batch——毕竟单卡只有一张卡在干活。」你同意吗？试着用「忙的是不是和吞吐成正比」以及「权重带宽瓶颈下，一步时间会不会随 batch 变成 4 倍」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-13.html"><span class="dir">上一课</span><span class="ttl">推理中的流水线并行——能放下，却不必更快</span></a>
+      <a class="next" href="lesson-15.html"><span class="dir">下一课</span><span class="ttl">同一组 4 张卡——复制、张量并行、流水线怎么选</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

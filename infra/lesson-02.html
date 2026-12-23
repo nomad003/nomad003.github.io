@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="显存够用，不等于推理就快。同一张 GPU 上，prefill 和 decode 常撞上不同天花板。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="算力瓶颈，还是带宽瓶颈？">
+  <meta property="og:description" content="显存够用，不等于推理就快。同一张 GPU 上，prefill 和 decode 常撞上不同天花板。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-02.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>算力瓶颈，还是带宽瓶颈？ · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-02.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 2 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 2 课</span>
+      </p>
+      <h1>算力瓶颈，还是带宽瓶颈？</h1>
+      <p class="deck">显存够用，不等于推理就快。 上节看了显存被谁占用；今天看速度被谁卡住。同一张 GPU，处理提示词（prefill）和逐词生成（decode）常常撞上不同的天花板。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-两个天花板-一个比值">两个天花板，一个比值</a></li>
+        <li><a href="#2-为什么-decode-常常是带宽瓶颈">为什么 decode 常常是带宽瓶颈？</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-工程上怎么取舍">工程上怎么取舍？</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        </ol>
+      </nav>
+<h2 id="1-两个天花板-一个比值">1. 两个天花板，一个比值</h2>
+
+<p>GPU 同时受两个上限约束：</p>
+<ul>
+<li><strong>算力</strong>：每秒能完成多少次浮点运算（FLOP/s）</li>
+<li><strong>带宽</strong>：每秒能从显存搬进搬出多少字节（B/s）</li>
+</ul>
+<p>一次计算的 <strong>算术强度</strong> = 完成它需要的 FLOP ÷ 需要搬运的字节。强度高，说明「算得多、搬得少」，容易把算力吃满；强度低，则容易把时间耗在等数据上。</p>
+<p>把峰值算力除以峰值带宽，得到这张卡的 <strong>拐点</strong>（ridge point），单位是 FLOP/Byte：</p>
+<ul>
+<li>算术强度 <strong>低于</strong> 拐点 → <strong>带宽瓶颈</strong>（再堆算力也在等内存）</li>
+<li>算术强度 <strong>高于</strong> 拐点 → <strong>算力瓶颈</strong>（数据已经供得上，在等计算）</li>
+</ul>
+<p>这是 roofline 模型的核心判断，不必先记住各种卡的型号。</p>
+
+<h2 id="2-为什么-decode-常常是带宽瓶颈">2. 为什么 decode 常常是带宽瓶颈？</h2>
+
+<p>生成下一个 token 时，几乎要把全部权重从显存读一遍，却只对「当前这一个（或一小批）token」做矩阵-向量量级的计算。权重被复用的次数很少，算术强度天然偏低。</p>
+<p>相对地，prefill 一次处理整段提示词，同一份权重大量复用，算术强度随序列长度上升，更接近算力瓶颈。</p>
+<p>所以：卡很「闲」（算力利用率不高）并不一定是实现写砸了，而可能是 decode 在等显存。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于估算，不代表某一块真实显卡的承诺性能）：</strong></p>
+<ul>
+<li>示例 GPU：峰值 FP16 算力 <strong>300 TFLOP/s</strong>，显存带宽 <strong>2 TB/s</strong>（按 2×10¹² 字节/秒）</li>
+<li>模型接上节：7B 参数，权重 FP16，按 7×10⁹ × 2 计，共 <strong>14×10⁹ 字节</strong></li>
+<li>只统计线性层：每条序列、每个生成 token，对每个参数做一次乘加（2 个 FLOP），并读取一次权重。忽略注意力、KV cache 流量、kernel 启动等。这是判断「主导瓶颈」的下界分析。</li>
+</ul>
+<p>拐点：</p>
+<p>300×10¹² ÷ 2×10¹² = <strong>150 FLOP/Byte</strong></p>
+<p>batch = 1 的 decode：</p>
+<ul>
+<li>FLOP = 2 × 7×10⁹ = 14×10⁹</li>
+<li>字节 = 14×10⁹</li>
+<li>算术强度 = <strong>1 FLOP/Byte</strong>，远低于 150 → 带宽瓶颈</li>
+<li>时间下界：搬数据要 14×10⁹ ÷ 2×10¹² = <strong>7 ms</strong>；计算只要约 <strong>0.047 ms</strong></li>
+<li>吞吐上界约 <strong>143 tokens/s</strong></li>
+</ul>
+<p>若 32 条序列打成一个 batch，权重仍只需读一遍，强度升到 32 FLOP/Byte，<strong>仍低于</strong> 150，还是带宽瓶颈，时间下界仍约 7 ms，但吞吐理论上界变成约 <strong>4,571 tokens/s</strong>。要让这个简化模型跨过拐点，batch 需要达到 <strong>150</strong>——这往往先撞上上节说的 KV 显存墙。</p>
+<p>补充一句：长上下文时，每步还要读历史 KV。上节那个 7B MHA 例子里，一条 32,768-token 序列的 KV 约 16 GiB，已经和权重同量级，带宽压力会更大。今天的计算先把它排除在外，是为了把主线看清。</p>
+
+<h2 id="4-工程上怎么取舍">4. 工程上怎么取舍？</h2>
+
+<ul>
+<li><strong>增大 batch</strong>：摊销权重读取，提升 decode <strong>吞吐</strong>；代价是单请求延迟可能变长，KV 显存随并发上升。</li>
+<li><strong>权重量化</strong>：在带宽瓶颈下，少搬字节往往就能降延迟；若已经处于算力瓶颈，只减小权重体积，加速就不那么直接，还要看硬件对低精度算力的支持。</li>
+<li>看指标时，把「算力利用率低」和「显存带宽打满」分开：前者在 decode 里可能是正常现象。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设，用计算器或下面这段可在普通电脑上运行的 Python，只改 <code>B</code> 就能复算：</p>
+<pre><code>peak_flops = 300e12
+bandwidth = 2e12
+params, nbytes = 7e9, 2
+weight_bytes = params * nbytes
+ridge = peak_flops / bandwidth
+
+B = 8
+flops = 2 * params * B
+ai = flops / weight_bytes
+t_mem = weight_bytes / bandwidth
+t_cmp = flops / peak_flops
+t = max(t_mem, t_cmp)
+print(f"拐点 {ridge:.0f} FLOP/Byte")
+print(f"强度 {ai:.0f} FLOP/Byte, 瓶颈: {'带宽' if t_mem &gt; t_cmp else '算力'}")
+print(f"时间下界 {t*1e3:.2f} ms, 吞吐上界 {B/t:.1f} tokens/s")
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>该示例 GPU 的拐点是多少 FLOP/Byte？</li>
+<li>只计权重流量、batch = 8 时，decode 的算术强度是多少？属于哪种瓶颈？</li>
+<li>此时生成一步（8 条序列各 1 个 token）的时间下界是多少？总吞吐的理论上界约多少 tokens/s？</li>
+</ol>
+<p>自检：150；8 FLOP/Byte，带宽瓶颈；7 ms，约 1,143 tokens/s。</p>
+<p><strong>思考题：若把权重量化到每参数 1 字节（INT8），并暂时假设峰值算力不变，batch = 1 的 decode 延迟大概会怎样变化？如果 batch 已经大到处于算力瓶颈，结论还一样吗？</strong></p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-01.html"><span class="dir">上一课</span><span class="ttl">推理时，显存去哪儿了？</span></a>
+      <a class="next" href="lesson-03.html"><span class="dir">下一课</span><span class="ttl">Prefill 与 Decode，以及 KV cache 的角色</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

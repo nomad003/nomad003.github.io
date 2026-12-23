@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="静态 batch 会让短请求空等；连续 batch 按步调度，空位立刻接新活。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="静态 Batch 与连续 Batch">
+  <meta property="og:description" content="静态 batch 会让短请求空等；连续 batch 按步调度，空位立刻接新活。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-04.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>静态 Batch 与连续 Batch · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-04.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 4 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 4 课</span>
+      </p>
+      <h1>静态 Batch 与连续 Batch</h1>
+      <p class="deck">多条请求一起算，能把权重读取的成本摊薄；但若把它们绑成一块、等到最慢的那条结束才散场，短请求会空等，空出来的显存也接不进新活。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-为什么要组批">为什么要组批？</a></li>
+        <li><a href="#2-两种组批方式">两种组批方式</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-和-kv-cache-的取舍">和 KV cache 的取舍</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        </ol>
+      </nav>
+<p>第 2 课已经看到：decode 常常是带宽瓶颈，增大 batch 可以让一次权重读取服务更多序列，从而提高吞吐。第 3 课把一次请求拆成 prefill 和 decode，并指出 KV cache 会随并发和长度增长。今天把这两件事接起来：请求是怎样组批的，以及 KV 显存怎样限制这件事。</p>
+<p>前几课的练习如果还没做，也不妨碍今天的主线；用到的结论会在这里再点明。</p>
+
+<h2 id="1-为什么要组批">1. 为什么要组批？</h2>
+
+<p>单条序列的 decode，几乎每步都要把全部权重从显存读一遍，却只生成 1 个 token。多条序列打成一个 batch 后，权重仍读一遍，算术强度近似按并发数上升。</p>
+<p>在第 2 课的简化模型里（只计权重流量），步时下界在仍处于带宽瓶颈时几乎不随 batch 变——都由「搬完一遍权重」决定。于是同样的 7 ms，batch = 1 只交出 1 个 token，batch = 4 交出 4 个。吞吐上升，并不是因为每一步变快了，而是因为每一步做了更多有用的生成。</p>
+<p>代价也清楚：每多一条并发序列，就要为它保留一份 KV cache；batch 越大，排队和调度对单请求延迟的影响也越明显。</p>
+
+<h2 id="2-两种组批方式">2. 两种组批方式</h2>
+
+<p><strong>静态 batch（static batching）</strong>：凑满一组请求后一起开始，这组里最慢的那条结束，整组才解散，空出的位置才能接纳新请求。生成长度不一的时候，短请求算完了，它所在的槽位往往还在「陪跑」（padding 或空转）。</p>
+<p><strong>连续 batch（continuous batching，也叫 iteration-level / in-flight batching）</strong>：按「每一步」而不是「每一整组」来调度。某条序列刚生成结束（或到达停止条件），它的槽位立刻让出，队列里的下一条可以马上加入——不必等当前这组里最长的那条收尾。</p>
+<p>可以把它想成餐厅：静态 batch 像一桌人同时点餐、全部吃完才翻台；连续 batch 是有人吃完就离席，空位立刻接待下一位。翻台更快，厨灶（GPU）更不容易闲着等。</p>
+<p>新加入的请求通常还要先做 prefill。这段计算更重，插进正在 decode 的 batch 里，可能让其他请求的「每个字间隔」突然变慢。工程上会用「把 prefill 切成小块、与 decode 交错」（chunked prefill）来缓和，细节以后再展开。今天先抓住组批本身。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架的实测延迟）：</strong></p>
+<ul>
+<li>沿用前几课：7B、权重 FP16，示例 GPU 峰值 300 TFLOP/s、带宽 2 TB/s；只计权重流量时，decode 仍是带宽瓶颈，每步时间下界约 <strong>7 ms</strong>，且在常见的小 batch 下近似与并发数无关</li>
+<li>KV 仍按第 1 课：每条序列每个 token <strong>512 KiB</strong></li>
+<li>暂不考虑 prefill：假设提示词很短或已经算完，只比较生成阶段</li>
+<li>最多同时跑 <strong>4</strong> 条序列（先把它当成并发上限，下一小节再看这个上限从哪来）</li>
+<li>8 条请求按到达顺序排队，生成长度分别是：<strong>16、128、16、128、16、16、128、128</strong>（四个短、四个长）</li>
+</ul>
+<p><strong>静态 batch</strong>（凑 4 条就开跑，跑完再接下一批）：</p>
+<ul>
+<li>第一批：短、长、短、长 → 必须跑 128 步</li>
+<li>第二批：短、短、长、长 → 再跑 128 步</li>
+<li>总步数 256，墙钟时间 256 × 7 = <strong>1,792 ms</strong></li>
+<li>有效 token：4 × 16 + 4 × 128 = <strong>576</strong></li>
+<li>吞吐：576 / 1.792 ≈ <strong>321 tokens/s</strong></li>
+<li>前两个短请求自己的生成在第 16 步就结束了，但槽位要等到第 128 步才释放；后两个短请求因此要等第一批全部结束才能开始，在第 144 步完成，约 <strong>1,008 ms</strong></li>
+</ul>
+<p><strong>连续 batch</strong>（有空位立即按到达顺序补位，并发上限仍是 4）：</p>
+<ul>
+<li>第 0 步：先进入短、长、短、长</li>
+<li>第 16 步：两条短的结束，立刻补进后面两条短的</li>
+<li>第 32 步：这两条也结束，再补进剩下两条长的</li>
+<li>先开始的两条长请求在第 128 步结束；后补进的两条长请求从第 32 步起跑，第 160 步结束</li>
+<li>总步数 <strong>160</strong>，墙钟时间 160 × 7 = <strong>1,120 ms</strong></li>
+<li>有效 token 仍是 576，吞吐：576 / 1.120 ≈ <strong>514 tokens/s</strong></li>
+<li>后两个短请求在第 32 步完成，约 <strong>224 ms</strong>——比静态 batch 里的约 1,008 ms 短得多</li>
+</ul>
+<p>吞吐大约提升 60%，而且改善主要来自「短请求腾出的位置被马上用上」，不是来自每一步变快。若到达顺序碰巧是四个短的在前、四个长的在后，静态 batch 也能排成「先 16 步再 128 步」，和连续 batch 一样快。连续 batch 的价值，正在于不必赌请求的到达顺序和长度组合。</p>
+
+<h2 id="4-和-kv-cache-的取舍">4. 和 KV cache 的取舍</h2>
+
+<p>并发上限往往不是随便定的 4，而是被 KV 显存卡住。沿用第 1 课练习的容量假设：24 GB 卡、权重 14 GB、其他开销 2 GB，留给 KV <strong>8 GB</strong>（按 8×10⁹ 字节）。</p>
+<p>若按静态槽位、每条序列都预留到最大长度 <strong>4,096</strong>：</p>
+<p>4,096 × 512 KiB = 2,147,483,648 字节，8×10⁹ ÷ 这一格只能放下 <strong>3</strong> 条并发。</p>
+<p>若按实际占用分配（连续 batch 里常用的做法，物理上往往靠分页，避免「每条序列一块连续大内存」带来的碎片与浪费）：当这些序列当前平均长度只有 1,024 token 时，</p>
+<p>8×10⁹ ÷ (1,024 × 512 KiB) 可放下 <strong>14</strong> 条。</p>
+<p>同样的 8 GB，并发从 3 变成 14。回到第 2 课的简化模型：两者都远低于拐点 150，仍是带宽瓶颈，每步下界仍约 7 ms，但吞吐上界大约从 3 / 0.007 ≈ 429 tokens/s 升到 14 / 0.007 ≈ 2,000 tokens/s。预留到最大长度，等于用「也许用得到的空 cache」换走了本可以摊销权重读取的并发。</p>
+<p>工程上常见的取舍：</p>
+<ul>
+<li><strong>要吞吐</strong>：提高有效并发，用连续 batch，并避免按最大上下文预分配 KV。</li>
+<li><strong>要单请求延迟</strong>：并发不是越大越好。队列里等组批、以及把长 prefill 插进 decode，都会拉长用户感知的等待。延迟敏感的服务常常会设并发上限，甚至给短请求留专用配额。</li>
+<li><strong>显存是硬约束</strong>：连续 batch 能提高利用率，但不能突破「所有在途序列的 KV 之和」。上下文很长时，第 1 课那面 KV 墙会先到来，batch 还没大到算力拐点。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用「每步 7 ms、只看 decode、步时不随小 batch 变化」的假设。现在最多同时跑 <strong>2</strong> 条序列。队列里按顺序有 4 条请求，生成长度分别是 <strong>10、40、10、40</strong> token。</p>
+<p>可用计算器或下面这段 Python 对照你的推演（只需普通电脑）：</p>
+<pre><code>step_ms = 7
+max_batch = 2
+queue = [10, 40, 10, 40]  # 到达顺序
+
+def run_static(queue, max_batch, step_ms):
+    steps, finish, i = 0, [], 0
+    while i &lt; len(queue):
+        batch = queue[i:i + max_batch]
+        i += len(batch)
+        start = steps
+        for L in batch:
+            finish.append((L, start + L))
+        steps += max(batch)
+    tokens, t = sum(queue), steps * step_ms
+    return steps, t, tokens, tokens / (t / 1000), finish
+
+def run_continuous(queue, max_batch, step_ms):
+    pending, active, finish, steps = list(queue), [], [], 0
+
+    def admit():
+        while pending and len(active) &lt; max_batch:
+            L = pending.pop(0)
+            active.append({"left": L, "orig": L})
+
+    admit()
+    while active:
+        steps += 1
+        still = []
+        for r in active:
+            r["left"] -= 1
+            if r["left"] == 0:
+                finish.append((r["orig"], steps))
+            else:
+                still.append(r)
+        active = still
+        admit()
+    tokens, t = sum(queue), steps * step_ms
+    return steps, t, tokens, tokens / (t / 1000), finish
+
+for name, fn in [("静态", run_static), ("连续", run_continuous)]:
+    steps, t, tokens, tput, finish = fn(queue, max_batch, step_ms)
+    shorts = [s for L, s in finish if L == 10]
+    print(f"{name}: {steps} 步, {t} ms, 吞吐 {tput:.1f} tokens/s")
+    print(f"  两条短请求完成于第 {shorts} 步，即 {[s * step_ms for s in shorts]} ms")
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>静态 batch 要跑多少步、墙钟多少 ms、吞吐约多少 tokens/s？</li>
+<li>连续 batch 呢？</li>
+<li>第二条短请求（队列里的第 3 条）在两种方式下各在第几步完成？对应多少 ms？</li>
+</ol>
+<p>自检：80 步、560 ms、约 179 tokens/s；60 步、420 ms、约 238 tokens/s；分别在第 50 步（350 ms）和第 20 步（140 ms）。</p>
+<p><strong>思考题：连续 batch 提高了吞吐，是否意味着每条请求的「每个字」也变快了？如果把并发加到显存允许的最大值，用户感知的延迟一定会更好吗？请同时考虑排队等待，以及把长 prefill 插入正在 decode 的 batch 会怎样。</strong></p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-03.html"><span class="dir">上一课</span><span class="ttl">Prefill 与 Decode，以及 KV cache 的角色</span></a>
+      <a class="next" href="lesson-05.html"><span class="dir">下一课</span><span class="ttl">权重量化与 KV 量化</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

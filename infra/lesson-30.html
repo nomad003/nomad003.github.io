@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="用 TTFT、TPOT / ITL、尾延迟和饱和点衡量推理服务，而不是只看均值。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="推理服务的 SLO——TTFT、TPOT/ITL、尾延迟与系统饱和点">
+  <meta property="og:description" content="用 TTFT、TPOT / ITL、尾延迟和饱和点衡量推理服务，而不是只看均值。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-30.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>推理服务的 SLO——TTFT、TPOT/ITL、尾延迟与系统饱和点 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-30.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 30 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>五、在线部署与可观测性</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 30 课</span>
+      </p>
+      <h1>推理服务的 SLO——TTFT、TPOT/ITL、尾延迟与系统饱和点</h1>
+      <p class="deck">前面 29 课我们从单卡显存、算力与带宽，一路讲到了连续批处理、并行切分和集群调度。从今天起进入最后一块：<strong>部署与可观测性</strong>。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-llm-推理的三个核心延迟指标">LLM 推理的三个核心延迟指标</a></li>
+        <li><a href="#2-尾延迟-p99-与系统饱和点-saturation-knee">尾延迟（P99）与系统饱和点（Saturation Knee）</a></li>
+        <li><a href="#3-一个标注了假设的小例子">一个标注了假设的小例子</a></li>
+        <li><a href="#4-工程取舍总结">工程取舍总结</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>上线一个 LLM 推理服务后，监控面板上往往同时跳着十几个数字：QPS、tokens/s、GPU 利用率、平均延迟……今天聚焦最核心的一组问题：<strong>用哪些指标衡量用户体验，为什么不能只看「均值」和「总吞吐」，以及系统接近饱和时延迟为什么会突然崩掉。</strong></p>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-llm-推理的三个核心延迟指标">1. LLM 推理的三个核心延迟指标</h2>
+
+<p>流式输出场景下，用户体感拆成「等第一个字出现」和「后面吐字稳不稳」两段，分别对应前面学过的 prefill 和 decode（第 3 课）：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>指标</th><th>定义</th><th>主要由什么决定</th><th>对应用户体验</th></tr></thead>
+<tbody>
+<tr><td><strong>TTFT</strong>（Time To First Token）</td><td>请求到达 → 吐出第 1 个 token</td><td><strong>排队等待</strong> + prefill 计算（+ PD 分离下的 KV 传输）</td><td>发完消息后盯着空白屏幕等多久</td></tr>
+<tr><td><strong>TPOT</strong>（Time Per Output Token）</td><td>生成阶段总耗时 ÷（输出 token 数 − 1）</td><td>单请求期间 decode 步耗时的<strong>平均值</strong></td><td>整体吐字速度（例如 50 ms ≈ 20 tok/s）</td></tr>
+<tr><td><strong>ITL</strong>（Inter-Token Latency）</td><td>相邻两个输出 token 之间的<strong>实际间隔</strong></td><td>每一个 decode step 的实时耗时</td><td>吐字是否卡顿、有没有突然「冻住几百毫秒」</td></tr>
+</tbody></table></div>
+<p><strong>为什么有了 TPOT 还要看 ITL？</strong></p>
+<ul>
+<li>TPOT 是单条请求内部的均值，会把偶发卡顿抹平。</li>
+<li>举例：一条 100 token 的回复，99 步都是 25 ms，中间有 1 步因为未分块的超长 prefill 插队（第 9 课）或 KV cache 吃紧触发抢占重算（第 7 课）卡了 800 ms——TPOT 只从 25 ms 涨到 ~32.8 ms，看着很健康，但用户的真实体感是「屏幕突然卡死近 1 秒」，只有 <strong>ITL 的 P99</strong> 能抓到它。</li>
+</ul>
+
+<h2 id="2-尾延迟-p99-与系统饱和点-saturation-knee">2. 尾延迟（P99）与系统饱和点（Saturation Knee）</h2>
+
+<p>在线服务很少用「平均延迟」签 SLO，通常看 <strong>P95 / P99</strong>，原因有两个：</p>
+<ol>
+<li><strong>均值掩盖长尾</strong>：90% 的请求 150 ms、10% 的请求 2000 ms，均值只有 335 ms，但每 10 个用户就有 1 个在骂慢。</li>
+<li><strong>多步调用会放大尾部概率</strong>：在 Agent / 工作流场景里，一次用户任务常串联多次 LLM 调用。哪怕单次调用 P99 慢请求比例只有 1%，串联 10 次至少踩中 1 次慢请求的概率是 \(1 - 0.99^{10} \approx 9.6\%\)；串联 20 次达到 <strong>18.2%</strong>。</li>
+</ol>
+<p>而尾延迟最常见的引爆点，就是<strong>系统逼近饱和</strong>：</p>
+<ul>
+<li>排队论里有个直觉结论（以最简 M/M/1 队列为例）：设到达率为 \(\lambda\)、服务能力为 \(\mu\)、利用率为 \(\rho = \lambda/\mu\)，平均排队等待正比于 \(\frac{\rho}{1-\rho}\)。</li>
+<li>当 \(\rho\) 从 0.5 涨到 0.8 再涨到 0.95，分母 \(1-\rho\) 急剧趋近 0，<strong>排队延迟不是线性增长，而是在拐点（knee）后陡峭爆炸</strong>。</li>
+<li>在连续批处理（第 4 课）里，还会叠加第二重效应：为了吞下更多并发把 batch \(B\) 越拉越大，总吞吐（tokens/s）看似还在涨，但单步 decode 变慢，一旦越过 TPOT 的 SLO 阈值，<strong>满足 SLO 的有效吞吐（inference goodput）反而断崖式掉到 0</strong>。</li>
+</ul>
+
+<h2 id="3-一个标注了假设的小例子">3. 一个标注了假设的小例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个推理引擎或硬件的实测。</strong></p>
+<h3 id="①-排队拐点与尾延迟-ttft-视角">① 排队拐点与尾延迟（TTFT 视角）</h3>
+<p>假设单实例处理请求的固定 prefill 耗时为 <strong>120 ms</strong>，排队等待用最简 M/M/1 模型近似，服务能力 \(\mu = 10\text{ req/s}\)（平均处理间隔 \(S = 100\text{ ms}\)），SLO 要求 <strong>TTFT P99 ≤ 1000 ms</strong>（1 秒）：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>到达率 \(\lambda\)</th><th>利用率 \(\rho\)</th><th>平均排队 \(W_q\)</th><th>TTFT 均值</th><th>TTFT P50</th><th><strong>TTFT P99</strong></th><th>是否达标（≤1000 ms）</th></tr></thead>
+<tbody>
+<tr><td>5.0 req/s</td><td>50%</td><td>100.0 ms</td><td>220.0 ms</td><td>120.0 ms</td><td><strong>902.4 ms</strong></td><td>达标</td></tr>
+<tr><td>7.0 req/s</td><td>70%</td><td>233.3 ms</td><td>353.3 ms</td><td>232.2 ms</td><td><strong>1536.2 ms</strong></td><td>违约</td></tr>
+<tr><td>8.0 req/s</td><td>80%</td><td>400.0 ms</td><td>520.0 ms</td><td>355.0 ms</td><td><strong>2311.0 ms</strong></td><td>违约</td></tr>
+<tr><td>9.0 req/s</td><td>90%</td><td>900.0 ms</td><td>1020.0 ms</td><td>707.8 ms</td><td><strong>4619.8 ms</strong></td><td>严重违约</td></tr>
+<tr><td>9.5 req/s</td><td>95%</td><td>1900.0 ms</td><td>2020.0 ms</td><td>1403.7 ms</td><td><strong>9227.8 ms</strong></td><td>崩盘</td></tr>
+</tbody></table></div>
+<p>注意两件事：</p>
+<ul>
+<li>\(\rho = 70\%\) 时，TTFT 均值（353 ms）和 P50（232 ms）都远低于 1 秒，但 <strong>P99 已经违约到 1.54 秒</strong>。</li>
+<li>\(\rho\) 从 80% 涨到 90%（QPS 只多接了 12.5%），P99 TTFT 却直接翻倍（2.31 秒 → 4.62 秒）。</li>
+</ul>
+<h3 id="②-连续批处理下的总吞吐-vs-goodput-tpot-视角">② 连续批处理下的总吞吐 vs Goodput（TPOT 视角）</h3>
+<p>假设 decode 单步耗时满足 \(t_{\text{step}}(B) = 20 + 0.8 \cdot B\text{ ms}\)（20 ms 权重读取下限 + 每多 1 条并发增加 0.8 ms 的 KV 读取与计算开销），SLO 要求 <strong>TPOT ≤ 50 ms</strong>（即每用户 ≥ 20 tok/s）：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>并发批次 \(B\)</th><th>单用户 TPOT</th><th>系统总吞吐（tokens/s）</th><th><strong>达标吞吐 Goodput</strong></th></tr></thead>
+<tbody>
+<tr><td>10</td><td>28.0 ms</td><td>357 tok/s</td><td>357 tok/s</td></tr>
+<tr><td>30</td><td>44.0 ms</td><td>682 tok/s</td><td>682 tok/s</td></tr>
+<tr><td>37</td><td>49.6 ms</td><td><strong>746 tok/s</strong></td><td><strong>746 tok/s（峰值）</strong></td></tr>
+<tr><td>50</td><td>60.0 ms</td><td>833 tok/s（+11.7%）</td><td><strong>0 tok/s（全员违约）</strong></td></tr>
+</tbody></table></div>
+<p>在 \(B = 50\) 时，监控上的「总吞吐」和「GPU 利用率」都比 \(B = 37\) 更好看，但用户侧已经全线不达标。</p>
+
+<h2 id="4-工程取舍总结">4. 工程取舍总结</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>选择</th><th>得到什么</th><th>付出什么</th></tr></thead>
+<tbody>
+<tr><td>留出容量余量（如把目标利用率控在 60%–70% 以下）</td><td>吸收突发流量，守住 P99 TTFT</td><td>平时 GPU 空闲余量更高，单 token 成本上升</td></tr>
+<tr><td>限制最大并发 batch \(B_{\max}\)（准入控制）</td><td>守住已入队请求的 TPOT/ITL，保住 goodput</td><td>高峰期新请求要么排队拉长 TTFT，要么触发限流拒载</td></tr>
+<tr><td>同时监控 ITL P99 与 TPOT</td><td>能区分「整体太慢」还是「偶发卡顿（长 prefill / KV 抢占）」</td><td>埋点粒度更细（需记录逐 token 间隔而非只记整条请求）</td></tr>
+<tr><td>离线批处理 vs 在线交互共用或拆分</td><td>在线保 SLO、离线吃满剩余算力</td><td>混部若缺乏严格隔离（如 chunked prefill + 优先级），离线长 prompt 会打穿在线 P99</td></tr>
+</tbody></table></div>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>可以用计算器，也可以运行下面这段 Python 对照：</p>
+<pre><code>import math
+
+def mm1_ttft(rho, mu=10.0, prefill_ms=120.0):
+    mean_wq = (rho / (1.0 - rho)) * (1000.0 / mu)
+    def q_wait(p):
+        if 1.0 - p &gt;= rho:
+            return 0.0
+        return (math.log(rho / (1.0 - p)) / (mu * (1.0 - rho))) * 1000.0
+    return {
+        "rho": rho,
+        "mean_ttft": round(prefill_ms + mean_wq, 1),
+        "p50_ttft": round(prefill_ms + q_wait(0.50), 1),
+        "p99_ttft": round(prefill_ms + q_wait(0.99), 1),
+    }
+
+for r in [0.5, 0.7, 0.8, 0.9, 0.95]:
+    print(mm1_ttft(r))
+
+print("\n--- Decode batch ---")
+for B in [10, 30, 37, 50]:
+    tpot = 20.0 + 0.8 * B
+    tput = B / (tpot / 1000.0)
+    goodput = tput if tpot &lt;= 50.0 else 0.0
+    print(f"B={B:&gt;2}: TPOT={tpot:.1f}ms, raw_tput={tput:.0f} tok/s, goodput={goodput:.0f} tok/s")
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>在例子 ① 里，为什么 \(\rho = 0.7\) 时均值和 P50 都远低于 1000 ms，P99 却已经超标？如果只看「平均 TTFT」做扩容告警，会漏掉什么风险？</li>
+<li>在例子 ② 里，如果把 SLO 从 <code>TPOT ≤ 50 ms</code> 收紧到 <code>TPOT ≤ 40 ms</code>，最大合法并发 \(B_{\max}\) 会从 37 降到多少？峰值 goodput 降了多少？</li>
+<li>假设一个 Agent 任务每次串行调用 10 次该推理服务，单次调用的 P99 延迟为 2 秒。为什么用户遇到「至少一次卡 2 秒」的概率不是 1%，而是接近 10%？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>团队上线了一个在线对话服务，老板看了监控大盘说：「GPU 利用率才 65%，总吞吐离压测峰值还差 25%，把最大并发 <code>max_num_seqs</code> 调大一倍，把卡吃满省点钱！」</p>
+<p>如果你是负责推理 infra 的工程师，你会怎么回应？试着从两点拆解：</p>
+<ul>
+<li>调大并发后，<strong>TTFT、TPOT/ITL、总吞吐、Goodput</strong> 这四个指标各自可能怎么变？</li>
+<li>什么情况下确实可以把卡「吃得更满」（比如离线任务或做了什么架构/隔离改造）？</li>
+</ul>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-29.html"><span class="dir">上一课</span><span class="ttl">抢占与检查点——把卡让出来容易，难的是少丢进度、少停算</span></a>
+      <a class="next" href="lesson-31.html"><span class="dir">下一课</span><span class="ttl">准入控制与过载卸载——流量突刺时，为什么「拒绝一部分」反而能保住 Goodput</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

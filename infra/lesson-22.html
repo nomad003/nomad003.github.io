@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="训练流水线每个 batch 都会出现空泡；1F1B 省下的是激活值，不是空泡。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="训练流水线的空泡，以及 1F1B 省下的是激活值而不是空泡">
+  <meta property="og:description" content="训练流水线每个 batch 都会出现空泡；1F1B 省下的是激活值，不是空泡。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-22.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>训练流水线的空泡，以及 1F1B 省下的是激活值而不是空泡 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-22.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 22 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 22 课</span>
+      </p>
+      <h1>训练流水线的空泡，以及 1F1B 省下的是激活值而不是空泡</h1>
+      <p class="deck">第 21 课的摆法 C 用了 PP = 2，算出一个微批次走完前向加反向的关键路径约 86.97 ms。那只是一个微批次。今天看一个 batch 被拆成多个微批次、依次送进流水线时，各阶段有多少时间在空等。然后看 1F1B 这种调度改变了什么、没改变什么。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-训练的流水线和推理有什么不同">训练的流水线和推理有什么不同</a></li>
+        <li><a href="#2-两种调度-gpipe-和-1f1b">两种调度：GPipe 和 1F1B</a></li>
+        <li><a href="#3-一个标注了假设的例子">一个标注了假设的例子</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-训练的流水线和推理有什么不同">1. 训练的流水线和推理有什么不同</h2>
+
+<p>第 14 课讲过推理里的空泡：一条请求按顺序走过各阶段，要靠多条在途请求把管道填上。训练多了两件事：</p>
+<ul>
+<li><strong>每个微批次都有反向。</strong> 反向要从最后一个阶段往第一个阶段倒着走。一个微批次在某一阶段的反向，要等它自己的前向走完整个流水线、再从末尾倒回来。</li>
+<li><strong>每个 batch 结束要更新一次参数。</strong> 更新之前，这个 batch 的所有微批次都得做完反向。所以流水线每个 batch 都要排空一次，再为下一个 batch 重新填充。空泡不是只在开头出现一次，而是每个 batch 都会出现。</li>
+</ul>
+<p>另外，一个微批次的前向做完后，它在这一阶段的激活值要一直留到这个微批次的反向做完才能释放。所以调度顺序还会决定显存里同时压着几份激活值。</p>
+
+<h2 id="2-两种调度-gpipe-和-1f1b">2. 两种调度：GPipe 和 1F1B</h2>
+
+<p>设流水线有 p 个阶段，一个 batch 拆成 m 个微批次。</p>
+<p><strong>GPipe（先全部前向，再全部反向）</strong>：每个阶段先把 m 个微批次的前向都做完，再按相反顺序做反向。</p>
+<pre><code>GPipe，p = 4，m = 4
+阶段0: F0 F1 F2 F3                B3 B2 B1 B0
+阶段1:    F0 F1 F2 F3          B3 B2 B1 B0
+阶段2:       F0 F1 F2 F3    B3 B2 B1 B0
+阶段3:          F0 F1 F2 F3 B3 B2 B1 B0
+</code></pre>
+<p>问题在于，阶段 0 要等 F3 的前向一路走到阶段 3、再倒回来，才能开始第一个反向。在这之前，F0 到 F3 的激活值全都得留着。</p>
+<p><strong>1F1B（一次前向、一次反向）</strong>：开头先做几次前向（预热），之后每个阶段交替做一次前向和一次反向。一个微批次的反向一做完，它的激活值就能释放，空出来的位置给后面的前向用。</p>
+<pre><code>1F1B，p = 4，m = 8
+阶段0: F0 F1 F2 F3 B0 F4 B1 F5 B2 F6 B3 F7 B4    B5 B6 B7
+阶段1:    F0 F1 F2 B0 F3 B1 F4 B2 F5 B3 F6 B4 F7 B5 B6    B7
+阶段2:       F0 F1 B0 F2 B1 F3 B2 F4 B3 F5 B4 F6 B5 F7 B6 B7
+阶段3:          F0 B0 F1 B1 F2 B2 F3 B3 F4 B4 F5 B5 F6 B6 F7 B7
+</code></pre>
+<p>（图里每格宽度相同，只表示先后顺序，不表示前向和反向耗时相同。末尾连续的 B 是排空阶段。）</p>
+<p>在各阶段耗时均衡、忽略阶段间传输的简化模型里，两种调度的总时间一样：</p>
+<pre><code>总时间 ≈ (m + p − 1) × 一个阶段对一个微批次做前向加反向的时间
+没有空泡的理想时间 = m × 同样的阶段时间
+空泡比例 = (p − 1) / (m + p − 1)
+</code></pre>
+<p>1F1B 的区别在显存：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th></th><th>空泡比例</th><th>第一个阶段峰值同时保留的激活值</th></tr></thead>
+<tbody>
+<tr><td>GPipe</td><td>(p − 1) / (m + p − 1)</td><td>约 m 个微批次</td></tr>
+<tr><td>1F1B</td><td>(p − 1) / (m + p − 1)</td><td>约 p 个微批次</td></tr>
+</tbody></table></div>
+<p>第一个阶段保留得最多，因为它最早开始前向、最晚做反向。后面的阶段保留得更少。1F1B 把激活值峰值从跟 m 走，变成跟 p 走。这样就可以把 m 调大来压空泡，而不用担心激活值跟着 m 一起涨。</p>
+
+<h2 id="3-一个标注了假设的例子">3. 一个标注了假设的例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个框架的实测：</strong></p>
+<ul>
+<li>沿用前几课：7B、32 层，一个微批次 b = 1、s = 2048，整网前向加反向的训练计算约 286.72 ms（按前向 : 反向 ≈ 1 : 2）。</li>
+<li>不用 TP，PP = 4，每阶段 8 层。一个阶段对一个微批次做前向加反向约 <strong>71.68 ms</strong>，其中前向约 23.89 ms、反向约 47.79 ms。</li>
+<li>各阶段耗时相同；忽略阶段间传输和优化器更新的时间。</li>
+<li>激活值只作比例参考：第 17 课里 b = 1、s = 2048 的线性激活值约 4.29 GB（不含注意力分数）。按层均分，一个微批次在一个阶段上约 1.07 GB。</li>
+</ul>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>m</th><th>理想时间</th><th>实际时间</th><th>空泡比例</th><th>阶段利用率</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>71.68 ms</td><td>286.72 ms</td><td>75.0%</td><td>25.0%</td></tr>
+<tr><td>4</td><td>286.72 ms</td><td>501.76 ms</td><td>42.9%</td><td>57.1%</td></tr>
+<tr><td>8</td><td>573.44 ms</td><td>788.48 ms</td><td>27.3%</td><td>72.7%</td></tr>
+<tr><td>16</td><td>1146.88 ms</td><td>1361.92 ms</td><td>15.8%</td><td>84.2%</td></tr>
+</tbody></table></div>
+<p>取 m = 8：两种调度都要约 788.48 ms，其中约 215 ms 是空泡。但第一个阶段峰值保留的激活值，GPipe 约 8 份（约 8.6 GB），1F1B 约 4 份（约 4.3 GB）。</p>
+<p><strong>m 不是越大越好。</strong> m 变大，空泡变小，但有代价：</p>
+<ul>
+<li>每个 batch 的样本数 = m × 微批次大小 × DP。如果训练配方要求的全局 batch 固定，m 就不能随便加大。</li>
+<li>想保持 m 大又不改变全局 batch，只能把微批次本身缩小，比如从 b = 2 变成 b = 1。小微批次里的矩阵更小，GPU 可能吃不满，单个微批次的效率会下降。</li>
+<li>用 GPipe 时，m 变大还会让激活值跟着涨；1F1B 避开了这一条，但避不开上面两条。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>沿用上面的假设，可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>p = 4
+stage = 286.72 / p  # ms，一个阶段对一个微批次做前向加反向
+
+for m in (1, 4, 8, 16):
+    ideal = m * stage
+    actual = (m + p - 1) * stage
+    bubble = (p - 1) / (m + p - 1)
+    print(m, round(ideal, 2), round(actual, 2),
+          round(bubble * 100, 1), round(m / (m + p - 1) * 100, 1))
+
+act_stage = 4.29 / p  # GB，一个微批次在一个阶段上的线性激活值
+for m in (4, 8, 16):
+    print("m =", m,
+          "GPipe 约", m, "份", round(m * act_stage, 2), "GB",
+          "1F1B 约", p, "份", round(p * act_stage, 2), "GB")
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>m = 4 和 m = 16 时，空泡比例和阶段利用率各是多少？m 从 4 加到 16，空泡比例降了多少？</li>
+<li>m = 16 时，第一个阶段峰值保留的激活值，GPipe 和 1F1B 各约几份、约多少 GB？</li>
+<li>如果把 PP 从 4 改成 8（m 仍为 8，每个阶段的时间减半），空泡比例会怎么变？这说明阶段数和微批次数之间是什么关系？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「1F1B 交替做前向和反向，把空泡填上了，所以同样的 m 下，它比 GPipe 更快，而且 m 越大越好。」你同意吗？试着从三点来说明：两种调度的空泡比例各是多少；1F1B 真正改变的是什么；m 变大时会受到哪些限制。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-21.html"><span class="dir">上一课</span><span class="ttl">两个节点里的 8 张卡——TP、PP、DP 绑在哪条互联上</span></a>
+      <a class="next" href="lesson-23.html"><span class="dir">下一课</span><span class="ttl">交错式 1F1B——把每张卡的层拆成几块，用更多通信换更小的空泡</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

@@ -25,14 +25,18 @@ jobs:
           test -f .nojekyll
           test -f fonts/inter-latin.woff2
           test -f fonts/OFL.txt
+          test -f infra/index.html
+          test -f infra/infra.js
+          test -f infra/lesson-01.html
+          test -f infra/lesson-33.html
           python3 - << 'PY'
           from pathlib import Path
           files = ["index.html", "404.html", "main.js", "learning.js", "styles.css", "README.md"]
           text = "\n".join(Path(name).read_text(encoding="utf-8") for name in files)
           required = [
               "Nomad", "nomad003", "n-workspace", "pi-analysis", "游戏后端", "内核",
-              "#5b63d3", "数学", "大模型原理", "大模型推理", "Agent",
-              "https://pi-analysis-apv.pages.dev", "图解 Pi Agent", "持续整理中",
+              "#5b63d3", "数学", "大模型原理", "AI Infra", "Agent",
+              "https://pi-analysis-apv.pages.dev", "图解 Pi Agent", "infra/",
           ]
           for item in required:
               if item not in text:

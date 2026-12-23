@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="把长 prefill 切块，并和正在进行的 decode 交错，压住 ITL 尖峰。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="Chunked Prefill——把预填充切块，插进连续 batch">
+  <meta property="og:description" content="把长 prefill 切块，并和正在进行的 decode 交错，压住 ITL 尖峰。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-09.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>Chunked Prefill——把预填充切块，插进连续 batch · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-09.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 9 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 9 课</span>
+      </p>
+      <h1>Chunked Prefill——把预填充切块，插进连续 batch</h1>
+      <p class="deck">连续 batch 允许中途插入新请求，可新请求的 prefill 往往一次要算很长的一段提示词。若把这段一次算完再回去 decode，正在生成的请求就会突然卡一下。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-一次完整-prefill-会打断别人的-decode">一次完整 prefill，会打断别人的 decode</a></li>
+        <li><a href="#2-切块-并且和-decode-交错">切块，并且和 decode 交错</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-工程上怎么取舍">工程上怎么取舍？</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>第 3 课把一次推理拆成 prefill 和 decode：前者一次处理整段提示词，决定首字延迟（TTFT）；后者一步一个新 token，决定字与字之间的间隔（ITL）。第 4 课的连续 batch 按「迭代」组批，有空位就能接下一条。今天要问的是：这条新请求刚进来时，它的 prefill 和别人正在进行的 decode，到底谁先算、一次算多少？</p>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。第 8 课的前缀缓存若命中，剩下要算的 prefill 会变短，打断本身会小一些；但没命中的长尾巴，仍然会挡住正在 decode 的请求。</p>
+
+<h2 id="1-一次完整-prefill-会打断别人的-decode">1. 一次完整 prefill，会打断别人的 decode</h2>
+
+<p>Decode 每一步通常只处理每条序列的 1 个新 token，在我们一直用的设定里，时间下界大约是毫秒到十几毫秒。Prefill 则一次吃进整段提示词，token 数常常是几百到几千，算术强度高，容易变成算力瓶颈，单步时间也长得多。</p>
+<p>如果调度器看到新请求就「先把这段 prefill 一次做完」，正在 decode 的请求必须等完整段提示词算完，才能再吐出下一个字。对它们来说，这一步的间隔不再是一次普通 decode，而是一次长 prefill，外加随后补上的那一步 decode。这就是连续 batch 里常见的 <strong>ITL 尖峰</strong>：吞吐未必差，但正在看输出的用户会感觉突然顿住。</p>
+<p>反过来说，若永远优先 decode、让新请求的提示词排队，正在生成的请求更顺滑，但新请求的 TTFT 会变差。两种优先级都是在 TTFT 和 ITL 之间做取舍。</p>
+
+<h2 id="2-切块-并且和-decode-交错">2. 切块，并且和 decode 交错</h2>
+
+<p><strong>Chunked prefill</strong> 的做法是：不要一次算完整段提示词，而是把它切成固定上限的小段（chunk），每个调度步只处理其中一块。</p>
+<p>更关键的是和第二件事一起做：<strong>在同一步里，把「正在 decode 的 token」和「这一块 prefill token」放进同一个 batch</strong>。这样：</p>
+<ul>
+<li>新请求的 KV 在若干步内逐渐写完，最后一块结束时才产出它的第一个生成 token（TTFT 发生在这里）；</li>
+<li>老请求几乎每个调度步仍能获得 1 个新 token，只是这一步变长了一些（因为同一步里多做了 prefill 的计算）。</li>
+</ul>
+<p>调度上通常还有一个 <strong>token budget</strong>：每一步最多处理多少个 token。按策略分给 decode 之后，剩余额度拿去填 prefill 块。块越大，prefill 越能吃满算力、步数越少；块越小，每一步更接近普通 decode，ITL 越平滑，但步数变多，内核启动等开销也会更明显。</p>
+<p>注意：切块本身只是「把一次长计算拆开」。若拆开后仍然连续跑完所有 prefill 块、中间不插 decode，正在生成的请求还是会连着等。真正稳住 ITL 的，是 <strong>交错</strong>。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p>沿用前几课的 7B 与 GPU 假设，便于对照，不代表某个具体部署：</p>
+<ul>
+<li>权重 FP16，7×10⁹ 参数，约 14×10⁹ 字节；线性层按「每参数、每 token 一次乘加 = 2 个 FLOP」估算</li>
+<li>GPU 峰值 300 TFLOP/s、显存带宽 2 TB/s，屋顶线交点约 150 FLOP/Byte</li>
+<li>时间只估算线性层，并且权重按每步完整读一次；不计注意力、启动开销和其他内核，因此是<strong>下界</strong>，用来对比机制，不是实测延迟</li>
+<li>已有 4 条序列在 decode。一条新请求到达，提示词长度 P = 2,048，随后才进入 decode</li>
+</ul>
+<p>先算两个「单独做」的下界：</p>
+<ul>
+<li>一次纯 decode（batch 很小，算术强度远低于 150）：主要等权重搬运，14×10⁹ 字节 ÷ 2×10¹² B/s = <strong>7 ms</strong></li>
+<li>一次完整 prefill（2,048 个 token）：算量 2 × 7×10⁹ × 2,048 = 2.87×10¹³ FLOP，算术强度约 2,048 FLOP/Byte，远高于 150，属算力瓶颈。时间 2.87×10¹³ ÷ 300×10¹² ≈ <strong>95.6 ms</strong></li>
+</ul>
+<p><strong>策略 A：一次做完 prefill，再恢复 decode</strong></p>
+<ul>
+<li>新请求 TTFT ≈ 95.6 ms</li>
+<li>这期间 4 条老请求一个字都不出；等 prefill 结束后还要再做一步约 7 ms 的 decode，两条输出之间的间隔约为 <strong>102.6 ms</strong>，大约是平常 7 ms 的 <strong>14.7 倍</strong></li>
+</ul>
+<p><strong>策略 B：chunk = 512，并且每步与 4 个 decode token 交错</strong></p>
+<p>每步处理 512 + 4 = 516 个 token。算量 2 × 7×10⁹ × 516 = 7.22×10¹² FLOP，强度约 516 FLOP/Byte，仍是算力瓶颈，单步 ≈ <strong>24.1 ms</strong>。2,048 个提示词要 4 步才写完：</p>
+<ul>
+<li>新请求 TTFT ≈ 4 × 24.1 = <strong>96.3 ms</strong>（和一次做完几乎一样）</li>
+<li>这 4 步里，老请求每步仍出一个字，ITL ≈ <strong>24.1 ms</strong>，约是平常的 3.4 倍，尖峰比策略 A 低很多</li>
+</ul>
+<p><strong>若把 chunk 再降到 128</strong>：每步 128 + 4 = 132 个 token，强度约 132 FLOP/Byte，略低于屋顶线交点，单步受带宽约束，约 <strong>7 ms</strong>。需要 16 步才能完成 prefill：</p>
+<ul>
+<li>TTFT ≈ 16 × 7 = <strong>112 ms</strong>（略差）</li>
+<li>老请求的 ITL 几乎回到平常的 7 ms</li>
+</ul>
+<p>在这个简化模型里，更小的块换来更平滑的 ITL，代价是 TTFT 变差、步数变多。真实系统里，步数变多还会叠上每次启动内核的开销，小块的「账面 7 ms」往往没有这么理想。这也是生产里通常选一个中等 token budget、而不是切到极小的原因。</p>
+
+<h2 id="4-工程上怎么取舍">4. 工程上怎么取舍？</h2>
+
+<ul>
+<li>Chunked prefill 主要平滑的是 <strong>正在 decode 的请求的 ITL</strong>，并不减少 prefill 的总计算量；TTFT 通常相近或略差。</li>
+<li>Prefill 和 decode 的算术强度差很多。混在同一步之后，整个 step 往往被 prefill 推到算力瓶颈，decode token 会「搭一次较慢的车」。这是用一点点平均 ITL，换掉一次很长的卡顿。</li>
+<li>块大小 / token budget 是核心旋钮：要同时看 TTFT、ITL 尾部（例如 P99）、以及 prefill 吞吐。为尾部延迟设的 SLO，常常比平均吞吐更能决定你把块定多大。</li>
+<li>今天仍假设 prefill 和 decode 抢同一张 GPU。若两者长期互相拖累，就可以考虑把它们拆到不同实例上——那是下一节的话题。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面同一组假设（线性层下界、同一块 GPU）。现在是 <strong>8 条</strong>序列正在 decode，一条新请求带着 <strong>P = 1,024</strong> 的提示词到达。请分别计算：</p>
+<ol>
+<li>策略 A（一次做完 prefill，再单独做一步 decode）：新请求的 TTFT 下界，以及这 8 条老请求在这一轮的 ITL 下界。</li>
+<li>策略 B（chunk = 256，每步与 8 个 decode token 交错）：需要多少步、TTFT 下界、这期间老请求的 ITL 下界。</li>
+</ol>
+<p>建议先判断每一步是算力瓶颈还是带宽瓶颈，再取对应的时间下界。可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>PEAK_FLOP = 300e12
+BW = 2e12
+PARAMS = 7e9
+WEIGHT_BYTES = 14e9
+
+def step_time(tokens):
+    flops = 2 * PARAMS * tokens
+    t_comp = flops / PEAK_FLOP
+    t_mem = WEIGHT_BYTES / BW
+    intensity = flops / WEIGHT_BYTES
+    bound = "算力" if t_comp &gt; t_mem else "带宽"
+    return max(t_comp, t_mem) * 1e3, bound, intensity
+
+# 1. 策略 A：完整 prefill，再一步 decode
+t_prefill, b_a, i_a = step_time(1024)
+t_dec, _, _ = step_time(8)
+print(f"A: prefill {t_prefill:.2f} ms ({b_a}, 强度 {i_a:.0f})")
+print(f"   随后 decode {t_dec:.2f} ms")
+print(f"   TTFT {t_prefill:.2f} ms, 老请求 ITL {t_prefill + t_dec:.2f} ms")
+
+# 2. 策略 B：chunk=256，与 8 个 decode token 交错
+t_b, b_b, i_b = step_time(256 + 8)
+steps = 1024 // 256
+print(f"B: 每步 {t_b:.2f} ms ({b_b}, 强度 {i_b:.0f}), {steps} 步")
+print(f"   TTFT {steps * t_b:.2f} ms, 老请求 ITL {t_b:.2f} ms")
+</code></pre>
+<p>自检：策略 A 中 prefill 约 47.8 ms（算力瓶颈），TTFT 47.8 ms，老请求 ITL 约 54.8 ms（还要加上随后 7.0 ms 的 decode）；策略 B 共 4 步，每步约 12.3 ms（算力瓶颈），TTFT 约 49.3 ms，ITL 约 12.3 ms。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>若把策略 B 的 chunk 从 256 改成 1,024（等于又一次做完整段 prefill，只是仍把 8 个 decode token 放进同一步），TTFT 和老请求的 ITL 会怎样变？这还算不算「交错」？它解决了哪一类问题、没解决哪一类？</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-08.html"><span class="dir">上一课</span><span class="ttl">前缀缓存——让相同的 KV 块只存一份</span></a>
+      <a class="next" href="lesson-10.html"><span class="dir">下一课</span><span class="ttl">Prefill-Decode 分离——把两种瓶颈拆到不同实例上</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

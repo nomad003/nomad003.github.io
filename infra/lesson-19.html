@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ZeRO-3 按层 all-gather，峰值不是简单的 16Ψ/N。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="ZeRO-3 的按层日程——峰值为什么不是 16Ψ/N">
+  <meta property="og:description" content="ZeRO-3 按层 all-gather，峰值不是简单的 16Ψ/N。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-19.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>ZeRO-3 的按层日程——峰值为什么不是 16Ψ/N · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-19.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 19 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 19 课</span>
+      </p>
+      <h1>ZeRO-3 的按层日程——峰值为什么不是 16Ψ/N</h1>
+      <p class="deck">第 18 课把 ZeRO-3 的账面模型状态写成了 <code>16Ψ/N</code>，并点过一句：峰值还要加上「当前（以及可能预取的）那一层或一个桶的完整权重」。今天把这句话展开：前向/反向时 all-gather 与 reduce-scatter 按什么日程发生，峰值多出来的是哪一块，以及这段通信怎样和计算重叠。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-用哪一层-就临时凑齐哪一层">用哪一层，就临时凑齐哪一层</a></li>
+        <li><a href="#2-工程取舍-桶越大-峰值越高-重叠得好-墙钟未必变慢">工程取舍：桶越大，峰值越高；重叠得好，墙钟未必变慢</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。激活值仍另算——今天只盯 ZeRO-3 模型状态这一侧的「常驻分片 + 临时完整层」。</p>
+
+<h2 id="1-用哪一层-就临时凑齐哪一层">1. 用哪一层，就临时凑齐哪一层</h2>
+
+<p>ZeRO-1/2 时，每张卡逐步时仍常驻完整 FP16 权重，计算粒度和普通数据并行一样。ZeRO-3 把 FP16 权重也切成了 N 份，单卡平时只有 <code>2Ψ/N</code> 的权重分片。于是日程变成：</p>
+<ul>
+<li><strong>前向某一层</strong>：先对这一层（或一个通信桶）做 <strong>all-gather</strong>，把各卡上的分片凑成完整 FP16 权重 → 用完整权重算这一层 → <strong>立刻释放</strong>刚凑齐的那份完整权重（本地仍只留分片）。</li>
+<li><strong>反向某一层</strong>：同样先 all-gather 权重，算完梯度后，对梯度做 <strong>reduce-scatter</strong>：每张卡只留下自己负责的那一段，与本地优化器分片对齐，完整权重再次释放。</li>
+<li><strong>优化器步进</strong>：每张卡只更新自己那 <code>1/N</code> 的 FP32 主权重 / 动量 / 方差，不必先把全模型凑齐。</li>
+</ul>
+<p>所以「<code>16Ψ/N</code>」描述的是<strong>稳态常驻</strong>的分片；真正会顶到的峰值，至少还要加上<strong>此刻凑齐、尚未释放</strong>的那一层（或一个桶）的完整 FP16 权重。若框架再预取下一层，峰值里可能同时躺着两份完整层。DeepSpeed 的 Stage 3 正是在前向/反向里自动做这套收集与再分片；配置里还能看到与桶、预取相关的项（如 <code>stage3_prefetch_bucket_size</code>）。</p>
+<p>（Stage 3 行为见 DeepSpeed 的 <a href="https://www.deepspeed.ai/tutorials/zero/" rel="noreferrer">ZeRO 教程</a>；相对数据并行通信量约多 50%，见<a href="https://www.microsoft.com/en-us/research/blog/zero-deepspeed-new-system-optimizations-enable-training-models-with-over-100-billion-parameters/" rel="noreferrer">微软研究院介绍</a>。）</p>
+
+<h2 id="2-工程取舍-桶越大-峰值越高-重叠得好-墙钟未必变慢">2. 工程取舍：桶越大，峰值越高；重叠得好，墙钟未必变慢</h2>
+
+<p>两根常见杠杆：</p>
+<ul>
+<li><strong>桶（bucket）大小</strong>：一次 all-gather 多个层，启动次数少、带宽利用率往往更好，但临时完整权重大，峰值更高。按层 gather 峰值低，同步次数多。</li>
+<li><strong>与计算重叠</strong>：算第 ℓ 层时，预取第 ℓ+1 层的 all-gather。若 <code>t_AG &lt; t_compute</code>，墙钟上可以几乎藏掉通信；若链路慢、<code>t_AG &gt; t_compute</code>，每层会留下残差，步时被通信拖住。预取换来的是<strong>更高峰值</strong>（多留一份完整层）和<strong>更好的时间重叠</strong>。</li>
+</ul>
+<p>通信量本身：标准数据并行对梯度做 all-reduce，量级约 <code>2Ψ</code>；ZeRO-3 还要在前向、反向各收集一次权重，总量大约到 <code>3Ψ</code>，也就是约 <strong>+50%</strong>——换的是显存，不是更少的通信。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某张卡上的实测占用）：</strong></p>
+<ul>
+<li>沿用第 18 课：7B、混合精度 Adam，模型状态 16 字节/参数；N = 8 时账面 ZeRO-3 常驻 <strong>14 GB</strong>（<code>16Ψ/N</code>）</li>
+<li>32 层均分：每层约 <code>7×10⁹/32</code> 个参数；一层完整 FP16 权重 = <strong>0.4375 GB</strong>（与第 18 课点过的数字一致）</li>
+<li>不计激活值、框架开销、优化器临时缓冲；all-gather 按 ring：<code>t_AG = (N-1)α + (N-1)/N · M/B</code></li>
+<li>链路沿用第 12 课起的节点内：<strong>300 GB/s，α = 5 μs</strong>；对照慢链路 <strong>50 GB/s，α = 20 μs</strong></li>
+<li>一层前向算力下界：每参数每 token 2 FLOP，微批次 b = 1、序列 s = 2048，GPU <strong>300 TFLOP/s</strong> → 一层约 <strong>2.99 ms</strong></li>
+</ul>
+<p>常驻 14 GB 时：</p>
+<ul>
+<li>只留当前一层完整权重：峰值约 <strong>14.44 GB</strong></li>
+<li>再预取下一层：约 <strong>14.88 GB</strong></li>
+<li>若一次桶 = 4 层（临时完整权重 1.75 GB，不另计预取）：约 <strong>15.75 GB</strong></li>
+</ul>
+<p>时间（N = 8，单层 M = 0.4375 GB）：</p>
+<ul>
+<li>快链路：<code>t_AG ≈ 1.31 ms</code> &lt; 2.99 ms → 预取时通信可被计算盖住</li>
+<li>慢链路：<code>t_AG ≈ 7.80 ms</code> &gt; 2.99 ms → 每层约剩 <strong>4.81 ms</strong> 残差；32 层量级就会在墙钟上看得很明显</li>
+<li>快链路上桶 = 4：<code>t_AG ≈ 5.14 ms</code>，四层计算约 <strong>11.96 ms</strong>，仍可盖住，但峰值多出的是 1.75 GB 而不是 0.4375 GB</li>
+</ul>
+<p>结论很直接：<code>16Ψ/N</code> 是地板，不是天花板；桶和预取在「峰值」和「能否藏掉通信」之间做交换。</p>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设。可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>PARAMS = 7e9
+N, LAYERS = 8, 32
+layer_bytes = (PARAMS / LAYERS) * 2  # FP16
+shard = 16 * PARAMS / N
+
+def t_ag(M, n, B, alpha):
+    return (n - 1) * alpha + (n - 1) / n * M / B
+
+B_fast, a_fast = 300e9, 5e-6
+B_slow, a_slow = 50e9, 20e-6
+t_compute = 2 * (PARAMS / LAYERS) * 2048 / 300e12
+
+print("常驻 GB", shard / 1e9)
+print("单层 / 预取峰值 GB", (shard + layer_bytes) / 1e9, (shard + 2 * layer_bytes) / 1e9)
+print("t_AG ms 快/慢", t_ag(layer_bytes, N, B_fast, a_fast) * 1e3,
+      t_ag(layer_bytes, N, B_slow, a_slow) * 1e3)
+print("一层计算 ms", t_compute * 1e3)
+print("慢链路每层残差 ms", max(0, t_ag(layer_bytes, N, B_slow, a_slow) - t_compute) * 1e3)
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>N = 8 时账面常驻是多少？只 gather 当前一层、以及再预取一层时，峰值大约各是多少？</li>
+<li>快链路与慢链路上，单层 <code>t_AG</code> 各约多少？和 2.99 ms 的一层计算比，预取分别能不能盖住？</li>
+<li>有人说：「ZeRO-3 就是 <code>112/N</code>，N = 8 就是 14 GB，和有没有预取无关。」差在哪里？</li>
+</ol>
+<p>自检：常驻 14 GB；单层峰值约 14.44 GB，预取约 14.88 GB。快链路 <code>t_AG ≈ 1.31 ms</code> 可被 2.99 ms 盖住；慢链路 <code>≈ 7.80 ms</code>，每层约剩 4.81 ms。<code>112/N</code> 只覆盖分片常驻，不含临时完整层（以及预取的第二份）。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人计划：「24 GB 卡、N = 8，ZeRO-3 账面 14 GB，激活值按第 17 课 checkpoint 后大约再要 2 GB，余量很大，所以把 prefetch 桶开到接近整网权重也没关系。」你同意吗？试着用「峰值 = 常驻分片 + 临时完整桶」以及「桶变大时多出来的是哪一项」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-18.html"><span class="dir">上一课</span><span class="ttl">ZeRO——把模型状态分片到多张卡上</span></a>
+      <a class="next" href="lesson-20.html"><span class="dir">下一课</span><span class="ttl">训练里把 TP / PP 和 ZeRO 叠在一起——显存地板相同，通信不是同一笔</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>
