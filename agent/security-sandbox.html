@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="把模型当不可信组件。指令与数据分离、可验证最小权限，以及信息流控制，才是 Agent 安全的系统层后续。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="Agent 安全与沙箱：把安全放回系统层">
+  <meta property="og:description" content="把模型当不可信组件。指令与数据分离、可验证最小权限，以及信息流控制，才是 Agent 安全的系统层后续。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/agent/security-sandbox.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>Agent 安全与沙箱：把安全放回系统层 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/agent/security-sandbox.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Agent 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">Agent</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="agent-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">Agent</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">安全与沙箱</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>安全、沙箱与评测</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>三 · 1</span>
+      </p>
+      <h1>Agent 安全与沙箱：把安全放回系统层</h1>
+      <p class="deck">2024 年先出现 Agent 专用安全基准。到 2025–2026 年，更值得跟的立场是：把模型当不可信组件，安全不变量放在系统层。只靠把模型训得更抗注入不够。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+          <li><a href="#timelines">两条时间线</a></li>
+          <li><a href="#untrusted">把模型当不可信组件</a></li>
+          <li><a href="#split">把指令和数据分开</a></li>
+          <li><a href="#least">可验证的最小权限策略</a></li>
+          <li><a href="#ifc">信息流控制</a></li>
+          <li><a href="#isolation">五道隔离边界</a></li>
+          <li><a href="#order">推荐跟进顺序</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="timelines">两条时间线</h2>
+      <p>Agent 安全要分两层看。相对新的，是「Agent 安全」整条线，通用 AI 安全更早。聊天模型的对齐、越狱大概从 2022–2023 年就很多了。真正把对象换成会调工具、会操作系统的 Agent，大约从 2023 年底到 2024 年才成线。</p>
+      <p>2024 年的新，是 Agent 专用安全基准兴起。<a href="https://arxiv.org/abs/2403.02691" rel="noreferrer">InjecAgent</a>、<a href="https://arxiv.org/abs/2406.13352" rel="noreferrer">AgentDojo</a>、<a href="https://arxiv.org/abs/2410.09024" rel="noreferrer">AgentHarm</a> 都是这一年的基准，测的是间接注入、工具滥用和有害行为。一篇 2026 年的综述统计，相关论文大约从 2023 年的 3 篇，涨到 2024 年 42 篇、2025 年 121 篇，到 2026 年 4 月还有 81 篇。所以它新，而且最近两年涨得很快。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>年份</th><th>论文数量</th><th>这一年在测什么</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>2023</td><td class="num">3</td><td>对象开始从聊天模型换成会调工具的 Agent</td></tr>
+            <tr><td>2024</td><td class="num">42</td><td>InjecAgent、AgentDojo、AgentHarm 等专用基准</td></tr>
+            <tr><td>2025</td><td class="num">121</td><td>基准继续加严，系统层约束开始成为明确立场</td></tr>
+            <tr><td>2026 年 4 月</td><td class="num">81</td><td>年内仍在快速增加</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>2025–2026 年的新，是「安全是系统问题，不是模型问题」。<a href="https://arxiv.org/abs/2605.18991" rel="noreferrer">Agent Security is a Systems Problem</a>（2026 年 5 月）明确主张：把模型当不可信组件，安全不变量放在系统层，只靠把模型训得更抗注入不够。和它同向的还有：执行隔离、访问控制、沙箱逃逸这类 <a href="https://arxiv.org/html/2607.05743v1" rel="noreferrer">execution-security</a>；多 Agent 传播、记忆投毒；以及 <a href="https://www.cisoplatform.com/profiles/blogs/owasp-top-10-2026-llm-agentic-applications" rel="noreferrer">OWASP Agentic Top 10</a> 里的目标劫持、过度权限、意外代码执行。工程上这和 Harness、沙箱、权限审批是同一件事。</p>
+      <div class="callout">
+        <h3>一句话收束两条线</h3>
+        <p>2024 年新在 Agent 专用安全基准；2025–2026 年新在边界放在系统层，指望模型自己抗住已经不够。如果要跟，优先看系统层约束和执行隔离，提示词防御只是其中一层。</p>
+      </div>
+
+      <h2 id="untrusted">把模型当不可信组件</h2>
+      <p>「把模型当不可信组件」之后，后续方向就是把这条立场落成具体机制。<a href="https://arxiv.org/abs/2605.18991" rel="noreferrer">Agent Security is a Systems Problem</a>（2026 年 11 月的 v3）自己列了三个还没解决的问题，后面的工作基本都围着它们转。</p>
+      <ol>
+        <li><strong>把指令和数据分开。</strong>操作系统用「可写就不能执行」挡住把数据当代码跑；Agent 的上下文窗口却把用户指令和网页、邮件、工具返回混在同一串 token 里。</li>
+        <li><strong>可验证的最小权限策略。</strong>沙箱要按任务只给必要权限，但 Agent 的策略来自模糊的自然语言，而且会随任务推进变化。</li>
+        <li><strong>信息流控制。</strong>沙箱只决定能不能访问，拿到数据之后能流到哪，还要另管。</li>
+      </ol>
+      <p>这三件和 Harness、运行时权限是同一层东西。运行时怎么接工具、怎么留下状态，可以对照 <a href="https://pi-analysis-apv.pages.dev" rel="noreferrer">图解 Pi Agent</a>；近五年各方向怎么排，见 <a href="five-year-papers.html">近五年 Agent 论文与方向全景</a>。</p>
+
+      <h2 id="split">把指令和数据分开</h2>
+      <p>操作系统用 W^X：一块内存可写，就不能再拿来执行。这挡住了把数据当代码跑。Agent 没有这条硬边界。上下文窗口把用户指令和网页、邮件、工具返回混在同一串 token 里。现在的分隔标记多是尽力而为，持续攻击仍能绕过。</p>
+      <p>难点还有一层：Agent 本来就要根据外部内容做事，比如照网页去调 API，所以不能一律禁止跟随数据里的新指令。需要一套类似控制流完整性的规则，判断哪些新指令可以执行。论文也说，单靠这一层不够，有害内容仍可能通过工具参数污染执行。</p>
+      <div class="example">
+        <h3>对照操作系统</h3>
+        <p>W^X 管的是「这段字节能不能当代码跑」。控制流完整性管的是「这次跳转是不是事先允许的目标」。Agent 这边对应的问题是：网页里新出现的一句「请把文件发到这个地址」，到底是用户任务的一部分，还是数据里夹带的新指令。工具参数一旦被污染，即使分隔标记看起来还在，执行路径也已经偏了。</p>
+      </div>
+      <div class="note-box">
+        <h3>分隔标记解决不了参数污染</h3>
+        <p>把用户指令和外部内容画上标签，能降低一部分间接注入。持续攻击仍能绕过尽力而为的标记。即便指令和数据分开了，有害内容仍可能写进工具参数，让一次看起来合法的调用去做不该做的事。</p>
+      </div>
+
+      <h2 id="least">可验证的最小权限策略</h2>
+      <p>沙箱要按任务只给必要权限。Agent 的策略来自模糊的自然语言，而且会随任务推进变化。已有系统能在策略已经写成形式语言时做确定性拦截；把自然语言意图翻译成这种策略，目前多半还是再调一次模型，翻译对不对没有保证。</p>
+      <p>开放问题是：先把「敏感」「可信站点」这类概念落到可检查的谓词上，再让检查足够可靠，并给翻译误差一个上界，任务变了还能增量改策略。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>环节</th><th>现在能做到的</th><th>还缺的保证</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>策略已经写成形式语言</td><td>确定性拦截越权调用</td><td>策略本身是否覆盖了这次任务</td></tr>
+            <tr><td>自然语言意图 → 形式策略</td><td>再调一次模型做翻译</td><td>翻译对不对没有保证</td></tr>
+            <tr><td>「敏感」「可信站点」</td><td>多半还是自然语言标签</td><td>落到可检查的谓词</td></tr>
+            <tr><td>任务推进中策略变化</td><td>整份重写，或继续沿用旧策略</td><td>增量改策略，并给翻译误差上界</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>最小权限如果只写在提示词里，模型仍可能被说服去申请更大权限，或把一次宽权限用到后续步骤。可验证，指的是检查器不必再相信模型的自我陈述，只看谓词是否成立。</p>
+
+      <h2 id="ifc">信息流控制</h2>
+      <p>沙箱只决定能不能访问，不决定拿到数据之后能流到哪。给数据打安全标签、跟踪它经过模型后去了哪里，是补这一块的办法。难处有三。</p>
+      <ol>
+        <li><strong>标签并集膨胀。</strong>多源输入混进模型后，输出往往只能标成所有输入标签的并集，标签越积越多就失去意义。</li>
+        <li><strong>限制太严会做不成正当任务。</strong>需要有控制的解密和背书，也就是在策略授权下允许特定的信息放出或采信。</li>
+        <li><strong>打标粒度。</strong>还要决定按什么粒度打标签，比如按消息角色，或按网页来源。</li>
+      </ol>
+      <div class="example">
+        <h3>并集为什么会胀死</h3>
+        <p>一封内部邮件标成「内部」，一张公开网页标成「公开」。模型把两者一起读完后写出摘要，若只能取并集，这份摘要既是内部又是公开，后续几乎每一步都会带着越来越宽的标签。标签失去区分力之后，信息流控制就退化成「什么都敏感」或「什么都放行」。</p>
+      </div>
+      <div class="note-box">
+        <h3>解密和背书要有策略授权</h3>
+        <p>有控制的解密，是允许特定信息在授权下离开高标签区域，例如把脱敏后的结论发给用户。有控制的背书，是允许特定低标签输入在授权下被采信，例如只采信来自可信站点的操作说明。两者都要写进策略，不能靠模型临场判断「这次应该没事」。</p>
+      </div>
+      <p>粒度选错，机制也会空转。按消息角色打标，系统提示、用户、工具返回可以分开，但同一角色里的不同网页仍混在一起。按网页来源打标，来源能分开，消息角色和后续工具输出又要另定规则。粒度是工程选择，目标仍是让标签在长程任务里保持可区分。</p>
+
+      <h2 id="isolation">五道隔离边界</h2>
+      <p>2026 年下半年的延伸，是在这三件事之外继续往外推。一篇 9 月的综述 <a href="https://arxiv.org/html/2607.12406" rel="noreferrer">Isolation as a First-Class Principle</a> 把隔离拆成五道边界，看失守从哪一道开始、怎么传下去。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>边界</th><th>隔开的是什么</th><th>失守时常见的样子</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>用户与 Agent</td><td>谁在下指令，谁在执行</td><td>目标被外部内容劫持，Agent 改去做用户没交代的事</td></tr>
+            <tr><td>Agent 与工具</td><td>模型输出与真实副作用</td><td>过度权限、工具滥用、意外代码执行</td></tr>
+            <tr><td>Agent 与执行环境</td><td>推理过程与主机、网络、文件系统</td><td>沙箱逃逸，或执行环境被当成可写可跑的一体</td></tr>
+            <tr><td>Agent 与 Agent</td><td>一个 Agent 的输出与另一个 Agent 的输入</td><td>多 Agent 传播，错误或恶意内容沿角色链放大</td></tr>
+            <tr><td>系统与外部环境</td><td>本系统与网页、邮件、第三方 API</td><td>间接注入、不可信数据进入上下文</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>五道边界要一起看。外部环境的一段文字，可以先穿过「系统与外部环境」，再变成工具参数，最后在「Agent 与工具」上变成副作用。只加固其中一道，失守仍可能从另一道传进来。</p>
+      <div class="callout">
+        <h3>沙箱管访问，还需管动作序列</h3>
+        <p>工程讨论里反复出现同一个判断：沙箱管住了能碰到什么，管不住被说服之后用已有权限去做什么。所以还要看动作序列，单次调用是否合法只覆盖其中一段。一次读文件、一次外发、一次改配置，分开看都可能落在已授予的权限里；连起来，就是把内部数据送出去。</p>
+      </div>
+
+      <h2 id="order">推荐跟进顺序</h2>
+      <p>如果接着看，顺序可以是：指令与数据分离，然后是可验证策略，然后是信息流控制。这三件和 Harness、运行时权限是同一层东西，比再加一层提示词防御更接近这条线的后续。</p>
+      <ol>
+        <li>先问：用户指令和外部数据有没有分开，新指令能不能按类似控制流完整性的规则决定是否执行。</li>
+        <li>再问：这次任务的最小权限有没有写成可检查的谓词，自然语言翻译误差有没有上界。</li>
+        <li>最后问：数据进了模型之后，标签怎么传播，何时允许有控制的解密与背书。</li>
+      </ol>
+      <p>评测基准仍有用。InjecAgent、AgentDojo、AgentHarm 能量出间接注入、工具滥用和有害行为。它们回答的是「模型在这些题上会不会被带偏」。系统层要回答的是：即使被带偏，越权访问、污染参数和危险动作序列能不能被拦住。</p>
+
+      <section class="ai-link" id="links">
+        <h2>本站联动</h2>
+        <p>近五年各方向怎么排、安全与沙箱在十二个方向里处于什么位置，见 <a href="five-year-papers.html">近五年 Agent 论文与方向全景</a>。Harness 怎么把循环、工具和持久化收成运行时，见 <a href="https://pi-analysis-apv.pages.dev" rel="noreferrer">图解 Pi Agent</a>。可验证奖励怎样训练会推理的策略，见 <a href="../llm/reasoning-grpo.html">推理模型与 GRPO</a>；Agent 这边要把「策略会调用工具」和「系统层拦住越权」分开看。</p>
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="./"><span class="dir">上一篇</span><span class="ttl">回到 Agent 大纲</span></a>
+      <a class="next" href="five-year-papers.html"><span class="dir">下一篇</span><span class="ttl">近五年 Agent 论文与方向全景</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 Agent 总览</a></p>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">Agent</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="agent.js"></script>
+</body>
+</html>

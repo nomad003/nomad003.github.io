@@ -114,10 +114,28 @@ window.LEARNING = [
     blurb: "运行时、工具调用，以及代码助手。",
     items: [
       {
+        title: "Agent 总览",
+        href: "agent/",
+        note: "大纲总览。循环、工具与记忆仍在规划，安全沙箱与论文全景已有正文。",
+        kind: "大纲"
+      },
+      {
         title: "图解 Pi Agent",
         href: "https://pi-analysis-apv.pages.dev",
-        note: "开源项目 pi 的架构图解。中英双语，静态页面。",
-        kind: "图解"
+        note: "Pi CLI / Pi Durable / Pi Roam 三大框架架构与 v1.10.0 源码。",
+        kind: "专题"
+      },
+      {
+        title: "Agent 安全与沙箱：把安全放回系统层",
+        href: "agent/security-sandbox.html",
+        note: "把模型当不可信组件。指令与数据分离、最小权限与信息流控制。",
+        kind: "文章"
+      },
+      {
+        title: "近五年 Agent 论文与方向全景",
+        href: "agent/five-year-papers.html",
+        note: "十二个方向、代表论文，以及到 2026 年底仍未解决的难题。",
+        kind: "文章"
       }
     ]
   }

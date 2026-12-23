@@ -605,12 +605,14 @@ main {
 
 .math-main,
 .llm-main,
-.infra-main {
+.infra-main,
+.agent-main {
   max-width: 760px;
 }
 .math-main.wide,
 .llm-main.wide,
-.infra-main.wide {
+.infra-main.wide,
+.agent-main.wide {
   max-width: var(--page);
 }
 
@@ -633,22 +635,26 @@ main {
 
 .math-hero,
 .llm-hero,
-.infra-hero {
+.infra-hero,
+.agent-hero {
   padding: 18px 0 8px;
 }
 .math-hero h1,
 .llm-hero h1,
-.infra-hero h1 {
+.infra-hero h1,
+.agent-hero h1 {
   margin: 0;
   font-size: clamp(28px, 5vw, 36px);
   font-weight: 650;
 }
 .math-hero .lede,
 .llm-hero .lede,
-.infra-hero .lede {
+.infra-hero .lede,
+.agent-hero .lede {
   max-width: 40rem;
 }
-.infra-count {
+.infra-count,
+.agent-count {
   margin: 14px 0 0;
   color: var(--text-2);
   font-size: var(--fs-2);
@@ -728,6 +734,14 @@ main {
   line-height: 1.6;
 }
 .chapters .plan .ch-t { color: var(--text-2); font-weight: 550; }
+.chapters .plan a {
+  display: inline;
+  padding: 0;
+  border-radius: 0;
+  color: var(--accent-fg);
+  text-decoration: none;
+}
+.chapters .plan a:hover { background: none; color: var(--accent); }
 
 .article {
   padding: 8px 0 12px;
@@ -951,7 +965,8 @@ main {
 @media (max-width: 720px) {
   .math-hero,
   .llm-hero,
-  .infra-hero { padding-top: 8px; }
+  .infra-hero,
+  .agent-hero { padding-top: 8px; }
   .article .deck { font-size: var(--fs-3); }
   .pager { grid-template-columns: 1fr; }
   .pager .next { text-align: left; }

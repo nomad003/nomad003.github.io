@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Agent 大纲：核心循环、工具与记忆，Harness 与运行时，安全沙箱与评测，以及前沿演进与 Agentic RL。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="Agent：从循环调用到系统层约束">
+  <meta property="og:description" content="Agent 大纲：核心循环、工具与记忆，Harness 与运行时，安全沙箱与评测，以及前沿演进与 Agentic RL。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/agent/">
+  <meta property="og:locale" content="zh_CN">
+  <title>Agent：从循环调用到系统层约束 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/agent/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Agent 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">Agent</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="agent-main wide">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">Agent</span>
+    </p>
+    <section class="agent-hero">
+      <p class="kicker">
+        <span>Agent</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>学习笔记</span>
+      </p>
+      <h1>从循环调用到系统层约束</h1>
+      <p class="lede">一条线串起来：先把想和做收成可循环的控制流，再看工具、上下文和记忆怎么撑住长程任务；随后进入 Harness 与运行时，把安全和沙箱放回系统层，最后落到评测、前沿论文与 Agentic RL。下面按四个模块排章节。已经写完的两篇和专题站可以直接打开；还没动笔的标成待补。</p>
+      <p class="agent-count">2 篇已发布 · 1 个专题站 · 4 个模块</p>
+    </section>
+
+    <section class="block" id="modules">
+      <div class="pillar-grid">
+        <article class="pillar" id="loop">
+          <p class="pillar-k">Module I · 待补全</p>
+          <h2>一、核心循环、工具与记忆</h2>
+          <p class="pillar-lead">想和做组成循环，工具把动作落到外部系统，记忆让跨会话的经验还能被取回。</p>
+          <ul class="chapters">
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">1. 控制流与循环</span><p class="ch-n">ReAct / Reflexion / 多轮规划与收敛。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. 工具使用与协议</span><p class="ch-n">Tool Use / CodeAct / MCP / 故障处理。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">3. 上下文工程与记忆</span><p class="ch-n">长程上下文管理、跨会话记忆与可靠更新。</p></div></li>
+          </ul>
+        </article>
+
+        <article class="pillar live" id="harness">
+          <p class="pillar-k">Module II · 已有专题站</p>
+          <h2>二、Harness 与运行时架构</h2>
+          <p class="pillar-lead">循环跑在哪、状态怎么留下、权限和扩展怎么接，决定同一套提示能不能稳定干活。</p>
+          <ul class="chapters">
+            <li><a href="https://pi-analysis-apv.pages.dev" rel="noreferrer"><span class="ch-k">专题</span><span class="ch-t">图解 Pi Agent</span><p class="ch-n">Pi CLI / Pi Durable / Pi Roam 三大框架架构与 v1.10.0 源码。</p></a></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. Harness 运行时契约、持久化与扩展机制</span><p class="ch-n">后续结合 DeepSeek Harness 等补充。</p></div></li>
+          </ul>
+        </article>
+
+        <article class="pillar live" id="security">
+          <p class="pillar-k">Module III · 已发布 1 篇</p>
+          <h2>三、安全、沙箱与评测</h2>
+          <p class="pillar-lead">把模型当不可信组件。沙箱管访问，评测还要看成本、稳健性和长程表现。</p>
+          <ul class="chapters">
+            <li><a href="security-sandbox.html"><span class="ch-k">笔记</span><span class="ch-t">Agent 安全与沙箱：把安全放回系统层</span><p class="ch-n">指令与数据分离、可验证最小权限，以及信息流控制。</p></a></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. 评测基准与可靠性</span><p class="ch-n">AgentBench / GAIA / 成本与长程稳定性。</p></div></li>
+          </ul>
+        </article>
+
+        <article class="pillar live" id="frontier">
+          <p class="pillar-k">Module IV · 已发布 1 篇</p>
+          <h2>四、前沿演进与 Agentic RL</h2>
+          <p class="pillar-lead">近五年论文重心怎么移，以及从提示编排走向可交互策略训练。</p>
+          <ul class="chapters">
+            <li><a href="five-year-papers.html"><span class="ch-k">笔记</span><span class="ch-t">近五年 Agent 论文与方向全景</span><p class="ch-n">十二个方向、代表论文、格局收敛与未解难题。</p></a></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. Agentic RL：从提示编排走向可交互策略训练</span><p class="ch-n">可交叉阅读 <a href="../llm/reasoning-grpo.html">推理模型与 GRPO</a>，正文仍待补。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">3. 选读方向：多智能体、Computer Use 与游戏 Agent</span><p class="ch-n">按兴趣选读，主干仍是循环、工具、记忆、Harness、评测与安全。</p></div></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">Agent</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="agent.js"></script>
+</body>
+</html>
