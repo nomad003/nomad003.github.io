@@ -53,17 +53,19 @@
 
   <header class="top">
     <div class="top-in">
-      <a class="brand" href="#top">
+      <a class="brand" href="./">
         <span class="av" aria-hidden="true">n</span>
         <span class="brand-t">
           <span class="nm">Nomad</span>
           <span class="ns">上海 · 公开主页</span>
         </span>
       </a>
-      <nav class="top-nav" aria-label="页面">
-        <a href="#learn">学习</a>
-        <a href="#projects">项目</a>
-        <a href="#about">关于</a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="./" class="on" aria-current="page">首页</a>
+        <a href="math/">数学</a>
+        <a href="llm/">大模型原理</a>
+        <a href="infra/">AI Infra</a>
+        <a href="agent/">Agent</a>
       </nav>
       <div class="top-act">
         <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
@@ -87,11 +89,6 @@
       <h1 id="hero-name">Nomad</h1>
       <p class="lede">在上海做游戏服务器。也看内核和 Linux。正在整理数学、大模型原理、AI Infra 和 Agent 的笔记。</p>
       <p class="lede en" lang="en">Game backend in Shanghai. Notes on math, models, AI infra, and agents.</p>
-      <div class="hero-links">
-        <a class="chip" href="#learn">学习笔记</a>
-        <a class="chip" href="#projects">公开项目</a>
-        <a class="chip" rel="noreferrer" href="https://github.com/nomad003">github.com/nomad003</a>
-      </div>
     </section>
 
     <section id="learn" class="block">
@@ -100,102 +97,91 @@
           <p class="sec-k">Knowledge</p>
           <h2>学习</h2>
         </div>
-        <p class="sec-s">四栏笔记。有内容的条目会列在对应栏目下。</p>
-      </div>
-
-      <div class="filters" id="learn-filters" role="tablist" aria-label="学习栏目">
-        <button class="filter on" type="button" role="tab" aria-selected="true" data-topic="all">全部</button>
-        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="math">数学</button>
-        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="llm">大模型原理</button>
-        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="infra">AI Infra</button>
-        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="agent">Agent</button>
+        <p class="sec-s">四个专栏。点标题进入目录，下面是系列和已发布的篇目。</p>
       </div>
 
       <div class="learn-grid" id="learn-grid">
         <noscript>
           <article class="note-col">
-            <header class="note-h"><h3>数学</h3><span>Math</span></header>
+            <header class="note-h"><h3><a href="math/">数学</a></h3><span class="count">8 篇</span></header>
             <p class="note-blurb">AI 的四大数学基石：骨架、训练引擎、世界观与尺子。</p>
             <ul class="notes">
               <li>
-                <a href="math/">AI 的四大数学基石</a>
-                <p>大纲总览。微积分与概率已有正文。</p>
+                <a class="note" href="math/#calculus">
+                  <span class="note-t">微积分与最优化</span>
+                  <p class="note-n">训练引擎。四篇。</p>
+                </a>
               </li>
               <li>
-                <a href="math/#calculus">微积分与最优化</a>
-                <p>训练引擎。四篇。</p>
-              </li>
-              <li>
-                <a href="math/#bayes">概率统计与贝叶斯</a>
-                <p>世界观。四篇。</p>
+                <a class="note" href="math/#bayes">
+                  <span class="note-t">概率统计与贝叶斯</span>
+                  <p class="note-n">世界观。四篇。</p>
+                </a>
               </li>
             </ul>
+            <a class="note-go" href="math/">进入专栏 →</a>
           </article>
           <article class="note-col">
-            <header class="note-h"><h3>大模型原理</h3><span>Models</span></header>
+            <header class="note-h"><h3><a href="llm/">大模型原理</a></h3><span class="count">3 篇</span></header>
             <p class="note-blurb">结构、训练，以及模型为什么能工作。</p>
             <ul class="notes">
               <li>
-                <a href="llm/">大模型原理总览</a>
-                <p>大纲总览。后训练已有正文。</p>
+                <a class="note" href="llm/sft.html">
+                  <span class="note-t">监督微调（SFT）</span>
+                  <p class="note-n">把续写收成对话和按步骤解题。</p>
+                </a>
               </li>
               <li>
-                <a href="llm/#post-training">后训练与思考能力</a>
-                <p>SFT、偏好对齐与 GRPO，三篇。</p>
+                <a class="note" href="llm/rlhf-ppo-dpo.html">
+                  <span class="note-t">偏好对齐：RLHF、PPO 与 DPO</span>
+                  <p class="note-n">奖励模型、策略梯度与 KL 惩罚。</p>
+                </a>
+              </li>
+              <li>
+                <a class="note" href="llm/reasoning-grpo.html">
+                  <span class="note-t">推理模型与 GRPO</span>
+                  <p class="note-n">可验证奖励与组内相对优势。</p>
+                </a>
               </li>
             </ul>
+            <a class="note-go" href="llm/">进入专栏 →</a>
           </article>
           <article class="note-col">
-            <header class="note-h"><h3>AI Infra</h3><span>Infra</span></header>
+            <header class="note-h"><h3><a href="infra/">AI Infra</a></h3><span class="count">33 课</span></header>
             <p class="note-blurb">推理引擎、多卡并行、训练通信、集群调度，以及在线部署。</p>
             <ul class="notes">
-              <li>
-                <a href="infra/">AI Infra 总览</a>
-                <p>大纲总览。33 课已整理。</p>
-              </li>
-              <li>
-                <a href="infra/#engine">单卡瓶颈与推理引擎核心</a>
-                <p>显存、带宽、KV cache 与批处理，十一篇。</p>
-              </li>
-              <li>
-                <a href="infra/#parallel">推理多卡并行</a>
-                <p>张量并行、流水线与空泡，四篇。</p>
-              </li>
-              <li>
-                <a href="infra/#train">分布式训练与集合通信</a>
-                <p>训练显存、ZeRO 与集合通信，十一篇。</p>
-              </li>
-              <li>
-                <a href="infra/#sched">集群调度与容错</a>
-                <p>放置、回填、抢占与检查点，三篇。</p>
-              </li>
-              <li>
-                <a href="infra/#serve">在线部署与可观测性</a>
-                <p>SLO、准入控制、前缀路由与归因，四篇。</p>
-              </li>
+              <li><a class="note compact" href="infra/#engine"><span class="note-t">单卡与引擎</span></a></li>
+              <li><a class="note compact" href="infra/#parallel"><span class="note-t">多卡并行</span></a></li>
+              <li><a class="note compact" href="infra/#train"><span class="note-t">训练与通信</span></a></li>
+              <li><a class="note compact" href="infra/#sched"><span class="note-t">调度容错</span></a></li>
+              <li><a class="note compact" href="infra/#serve"><span class="note-t">部署可观测</span></a></li>
             </ul>
+            <a class="note-go" href="infra/">进入专栏 →</a>
           </article>
           <article class="note-col">
-            <header class="note-h"><h3>Agent</h3><span>Agents</span></header>
+            <header class="note-h"><h3><a href="agent/">Agent</a></h3><span class="count">2 篇 · 1 专题</span></header>
             <p class="note-blurb">运行时、工具调用，以及代码助手。</p>
             <ul class="notes">
               <li>
-                <a href="agent/">Agent 总览</a>
-                <p>大纲总览。安全沙箱与论文全景已有正文。</p>
+                <a class="note" rel="noreferrer" href="https://pi-analysis-apv.pages.dev">
+                  <span class="note-t">图解 Pi Agent</span>
+                  <p class="note-n">开源项目 pi 的架构图解。</p>
+                </a>
               </li>
               <li>
-                <a rel="noreferrer" href="https://pi-analysis-apv.pages.dev">图解 Pi Agent</a>
-                <p>Pi CLI / Pi Durable / Pi Roam 架构与源码。</p>
+                <a class="note" href="agent/security-sandbox.html">
+                  <span class="note-t">Agent 安全与沙箱</span>
+                  <p class="note-n">把模型当不可信组件，约束放在系统层。</p>
+                </a>
               </li>
               <li>
-                <a href="agent/security-sandbox.html">Agent 安全与沙箱：把安全放回系统层</a>
-                <p>把模型当不可信组件，约束放在系统层。</p>
-              </li>
-              <li>
-                <a href="agent/five-year-papers.html">近五年 Agent 论文与方向全景</a>
-                <p>十二个方向、代表论文与未解难题。</p>
+                <a class="note" href="agent/five-year-papers.html">
+                  <span class="note-t">近五年 Agent 论文与方向全景</span>
+                  <p class="note-n">十二个方向、代表论文与未解难题。</p>
+                </a>
               </li>
             </ul>
+            <a class="note-go" href="agent/">进入专栏 →</a>
           </article>
         </noscript>
       </div>
@@ -248,7 +234,7 @@
       <div class="about-grid">
         <div class="about-copy">
           <p>在上海做游戏服务器。也看操作系统内核和 Linux。最近在看 Agent 的运行时和代码助手。</p>
-          <p><a href="#projects">n-workspace</a> 是自己用的面板。学习笔记按四个栏目放在本页。</p>
+          <p><a href="#projects">n-workspace</a> 是自己用的面板。学习笔记按四个专栏放在本页。</p>
         </div>
         <dl class="facts">
           <div><dt>所在</dt><dd>上海</dd></div>

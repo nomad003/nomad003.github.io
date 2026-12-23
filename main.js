@@ -81,79 +81,39 @@
       var item = items[i] || {};
       var title = esc(item.title || "");
       var note = item.note ? '<p class="note-n">' + esc(item.note) + "</p>" : "";
-      var kind = item.kind ? '<span class="note-k">' + esc(item.kind) + "</span>" : "";
-      var inner = kind + '<span class="note-t">' + title + "</span>" + note;
+      var inner = '<span class="note-t">' + title + "</span>" + note;
+      var compact = item.note ? "" : " compact";
       if (item.href) {
         var extra = /^https?:/i.test(item.href) ? ' rel="noreferrer"' : "";
-        html += '<li><a class="note" href="' + esc(item.href) + '"' + extra + ">" + inner + "</a></li>";
+        html += '<li><a class="note' + compact + '" href="' + esc(item.href) + '"' + extra + ">" + inner + "</a></li>";
       } else {
-        html += '<li><div class="note">' + inner + "</div></li>";
+        html += '<li><div class="note' + compact + '">' + inner + "</div></li>";
       }
     }
     html += "</ul>";
     return html;
   }
 
-  function renderLearning(filter) {
+  function renderLearning() {
     var grid = document.getElementById("learn-grid");
     var data = window.LEARNING;
     if (!grid || !data || !data.length) return;
-    var topic = filter || "all";
-    grid.classList.toggle("is-filtered", topic !== "all");
     var html = "";
     for (var i = 0; i < data.length; i++) {
       var col = data[i];
-      if (topic !== "all" && col.id !== topic) continue;
+      var href = esc(col.href || "#");
       html += '<article class="note-col" id="learn-' + esc(col.id) + '">';
-      html += '<header class="note-h"><h3>' + esc(col.title) + "</h3><span>" + esc(col.en || "") + "</span></header>";
+      html += '<header class="note-h">';
+      html += '<h3><a href="' + href + '">' + esc(col.title) + "</a></h3>";
+      if (col.count) html += '<span class="count">' + esc(col.count) + "</span>";
+      html += "</header>";
       if (col.blurb) html += '<p class="note-blurb">' + esc(col.blurb) + "</p>";
       html += renderNotes(col);
+      html += '<a class="note-go" href="' + href + '">进入专栏 →</a>';
       html += "</article>";
     }
     grid.innerHTML = html;
   }
 
-  var filters = document.getElementById("learn-filters");
-  if (filters) {
-    filters.addEventListener("click", function (event) {
-      var button = event.target.closest("[data-topic]");
-      if (!button) return;
-      var topic = button.getAttribute("data-topic");
-      var tabs = filters.querySelectorAll("[data-topic]");
-      for (var i = 0; i < tabs.length; i++) {
-        var on = tabs[i] === button;
-        tabs[i].classList.toggle("on", on);
-        tabs[i].setAttribute("aria-selected", on ? "true" : "false");
-      }
-      renderLearning(topic);
-    });
-  }
-
-  renderLearning("all");
-
-  var navLinks = Array.prototype.slice.call(document.querySelectorAll(".top-nav a"));
-  var sections = navLinks.map(function (a) {
-    var href = a.getAttribute("href") || "";
-    if (href.charAt(0) !== "#") return null;
-    return document.querySelector(href);
-  }).filter(Boolean);
-
-  function spy() {
-    if (!sections.length) return;
-    var line = 96;
-    var current = sections[0];
-    for (var i = 0; i < sections.length; i++) {
-      if (sections[i].getBoundingClientRect().top <= line) current = sections[i];
-    }
-    navLinks.forEach(function (a) {
-      var on = current && a.getAttribute("href") === "#" + current.id;
-      a.classList.toggle("on", on);
-    });
-  }
-
-  if (sections.length) {
-    spy();
-    window.addEventListener("scroll", spy, { passive: true });
-    window.addEventListener("hashchange", spy);
-  }
+  renderLearning();
 })();

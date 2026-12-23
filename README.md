@@ -30,7 +30,7 @@ python3 -m http.server 4173
 - 栏目还是空的就保持 `items: []`，页面显示「持续整理中」。
 - 不要为还没写好的内容编造标题、日期或链接。
 
-四个栏目的 `id` 是 `math`、`llm`、`infra`、`agent`。页上的筛选按钮按这些 `id` 工作。
+四个栏目的 `id` 是 `math`、`llm`、`infra`、`agent`。首页用 2×2 卡片列出这四个专栏。
 
 数学文章页共用 [`styles.css`](styles.css)、[`main.js`](main.js) 和 [`math/math.js`](math/math.js)。大模型原理页同样共用这些样式与脚本，公式渲染在 [`llm/llm.js`](llm/llm.js)。AI Infra 页同样共用这些样式与脚本，公式渲染在 [`infra/infra.js`](infra/infra.js)。Agent 页同样共用这些样式与脚本，公式渲染在 [`agent/agent.js`](agent/agent.js)。KaTeX 放在 [`vendor/katex/`](vendor/katex/)。
 
