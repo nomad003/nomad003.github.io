@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="一维中值定理直觉、Banach 不动点与压缩映射、步长上限与条件数。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="梯度下降与收敛证明">
+  <meta property="og:description" content="一维中值定理直觉、Banach 不动点与压缩映射、步长上限与条件数。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/gradient-descent.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>梯度下降与收敛证明 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/gradient-descent.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">数学</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">梯度下降与收敛证明</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>微积分与最优化</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>二 · 2</span>
+      </p>
+      <h1>梯度下降与收敛证明</h1>
+      <p class="deck">沿负梯度走一步，看起来只是蒙眼下山。把它写成不动点迭代之后，压缩映射、步长上限 2/L 和条件数 κ 会一起出现。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#valley">蒙眼下山</a></li>
+        <li><a href="#taylor">最速下降从哪来</a></li>
+        <li><a href="#mvt">一维证明：中值定理与山谷直觉</a></li>
+        <li><a href="#banach">度量空间与 Banach 不动点</a></li>
+        <li><a href="#step">步长上限 \(2/L\) 与条件数 \(\kappa\)</a></li>
+        <li><a href="#ai">AI 联动</a></li>
+        </ol>
+      </nav>
+<h2 id="valley">蒙眼下山</h2>
+      <p>梯度下降反复做一件事：站在当前点，看最陡的下坡方向，迈出一步。</p>
+      $$
+      w_{\text{新}}=w_{\text{旧}}-\alpha\nabla L(w_{\text{旧}}).
+      $$
+      <p>\(\alpha>0\) 是学习率。要最大化某个目标 \(J\) 时，把减号改成加号，就是梯度上升。强化学习里策略梯度最大化期望回报，Critic 或 DQN 则最小化损失，符号相反，几何相同。</p>
+      <div class="example">
+        <h3>一维抛物线</h3>
+        <p>设 \(L(w)=(w-3)^2\)，则 \(L'(w)=2(w-3)\)。取 \(\alpha=0.1\)，从 \(7\) 出发：</p>
+        $$
+        7\to 6.2\to 5.56\to 5.05.
+        $$
+        <p>从 \(1\) 出发，第一步到 \(1.4\)。越接近谷底，坡度越小，步子自动缩短。学习率太小则走得慢；太大则会越过谷底并震荡。例如 \(\alpha=1.5\) 时，从 \(7\) 出发会冲到谷底另一侧更远处。</p>
+      </div>
+      <p>多维时同一公式成立，只是 \(w\) 和 \(\nabla L\) 变成向量。狭长峡谷里，陡的方向容易来回震荡，缓的方向前进很慢。动量法用历史梯度抵消震荡；自适应方法给不同坐标不同步长。这些是算法层面的修补，收敛快慢的根源仍是地形的弯曲程度。</p>
+
+      <h2 id="taylor">最速下降从哪来</h2>
+      <p>一阶泰勒展开：</p>
+      $$
+      f(w+\Delta w)\approx f(w)+\nabla f(w)^\top\Delta w.
+      $$
+      <p>内积 \(\nabla f^\top\Delta w=\|\nabla f\|\,\|\Delta w\|\cos\theta\)。在步长 \(\|\Delta w\|\) 固定时，\(\theta=180^\circ\) 使增量最小，所以沿负梯度方向下降最快。</p>
+      <div class="note-box">
+        <h3>「最速」依赖尺子</h3>
+        <p>这里的最快，默认用的是欧氏距离。若改用别的度规，最速方向会变：用 Hessian 做局部二次近似，得到牛顿法；用 Fisher 信息矩阵，得到自然梯度。把「离当前点不要太远」写成 \(\frac1{2\alpha}\|x-w\|^2\)，再最小化切平面加这项，解出来正好是 \(x=w-\alpha\nabla f(w)\)。把距离换成 KL 散度，就靠近自然策略梯度和 TRPO 的约束更新。</p>
+      </div>
+      <p>连续时间里，梯度流 \(\dot w=-\nabla f(w)\) 是梯度下降的前向欧拉离散化。代数上，它也是在对方程 \(\nabla f(w)=0\) 做不动点迭代 \(w\leftarrow w-\alpha\nabla f(w)\)。凸且步长合适时，可以谈到全局最小；非凸时，标准结论弱得多，通常只保证梯度趋于零，停在驻点附近——局部极小或鞍点都有可能。</p>
+
+      <h2 id="mvt">一维证明：中值定理与山谷直觉</h2>
+      <p>设 \(f\) 二次连续可微，\(w^*\) 是极小点，于是 \(f'(w^*)=0\)。更新 \(w_{k+1}=w_k-\alpha f'(w_k)\)。两边减 \(w^*\)：</p>
+      $$
+      w_{k+1}-w^*=(w_k-w^*)-\alpha\bigl(f'(w_k)-f'(w^*)\bigr).
+      $$
+      <p>拉格朗日中值定理给出 \(f'(w_k)-f'(w^*)=f''(\xi_k)(w_k-w^*)\)，其中 \(\xi_k\) 在 \(w_k\) 与 \(w^*\) 之间。因此</p>
+      $$
+      w_{k+1}-w^*=\bigl(1-\alpha f''(\xi_k)\bigr)(w_k-w^*).
+      $$
+      <p>把每一步翻译成山谷画面：</p>
+      <ol>
+        <li>把原点移到谷底，只看剩余距离 \(w_k-w^*\)。</li>
+        <li>利用 \(f'(w^*)=0\)，把当前坡度写成与谷底坡度的差。</li>
+        <li>坡度约等于平均弯曲度乘距离，于是每步按比例 \(p=\alpha f''\) 缩短距离。\(p=0.3\) 时剩下 \(70\%\)；\(p=1\) 时一步到谷底；\(p=1.5\) 时冲到对面但更近；\(p=2.5\) 时冲到对面更远处，开始发散。</li>
+        <li>要让距离每步都缩短，需要 \(0&lt;p&lt;2\)。最陡处 \(f''\) 最大，记为 \(L\)，于是步长上限是 \(\alpha&lt;2/L\)。</li>
+        <li>若每步距离都乘上同一个 \(q&lt;1\)，则 \(q^k\to 0\)。这像反向复利：不是利滚利变大，而是误差一次次打折。</li>
+      </ol>
+      <p>多维时，中值定理换成沿线段的积分：</p>
+      $$
+      \nabla f(w)-\nabla f(w^*)=\int_0^1\nabla^2 f\bigl(w^*+t(w-w^*)\bigr)\,dt\cdot(w-w^*).
+      $$
+      <p>若 Hessian 的特征值落在 \([\mu,L]\) 里，就可以用正交特征分解和勾股定理界定更新后的欧氏范数。</p>
+
+      <h2 id="banach">度量空间与 Banach 不动点</h2>
+      <p>要把「反复代入同一个映射」说严谨，需要度量空间。集合 \(X\) 上的<strong>度量</strong> \(d\) 满足三条公理：</p>
+      <ol>
+        <li>正定性：\(d(x,y)\ge 0\)，且 \(d(x,y)=0\) 当且仅当 \(x=y\)；</li>
+        <li>对称性：\(d(x,y)=d(y,x)\)；</li>
+        <li>三角不等式：\(d(x,z)\le d(x,y)+d(y,z)\)。</li>
+      </ol>
+      <p>序列 \(\{x_n\}\) 若对任意 \(\varepsilon>0\)，存在 \(N\)，使得 \(m,n>N\) 时 \(d(x_m,x_n)&lt;\varepsilon\)，就叫 <strong>Cauchy 列</strong>。若每个 Cauchy 列都收敛到空间内某一点，这个度量空间就是<strong>完备</strong>的。\(\mathbb{R}^n\) 配欧氏距离是完备的；有理数配通常距离则不完备。</p>
+      <p>映射 \(T:X\to X\) 若存在 \(q\in[0,1)\)，使得对所有 \(x,y\) 都有 \(d(Tx,Ty)\le q\,d(x,y)\)，就叫<strong>压缩映射</strong>。<strong>Banach 不动点定理</strong>说：完备度量空间上的压缩映射有唯一不动点 \(x^*=T(x^*)\)，并且从任意起点出发，迭代 \(x_{n+1}=T(x_n)\) 都收敛到它。</p>
+      <div class="callout">
+        <h3>为什么压缩就能收敛</h3>
+        <p>相邻两项的距离每次至少乘 \(q\)：\(d(x_{n+1},x_n)\le q^n d(x_1,x_0)\)。于是序列是 Cauchy 列。完备性保证它收敛到某点 \(x^*\)，再由 \(T\) 连续得到 \(T(x^*)=x^*\)。若另有不动点 \(y^*\)，则 \(d(x^*,y^*)=d(Tx^*,Ty^*)\le q\,d(x^*,y^*)\)，只能 \(d(x^*,y^*)=0\)。</p>
+      </div>
+      <p>梯度下降的映射是 \(T(w)=w-\alpha\nabla f(w)\)。它的不动点满足 \(\nabla f(w)=0\)。在合适的强凸与光滑假设下，可以证明 \(T\) 是压缩的，于是迭代收敛到唯一驻点，也就是唯一极小点。值迭代里的贝尔曼最优算子，在 \(\gamma&lt;1\) 时对 \(\|\cdot\|_\infty\) 也是压缩比为 \(\gamma\) 的压缩映射，所以值迭代收敛到唯一的 \(V^*\)。同一条定理，两处用法。</p>
+
+      <h2 id="step">步长上限 \(2/L\) 与条件数 \(\kappa\)</h2>
+      <p>设 \(f\) 二次连续可微，并且</p>
+      $$
+      \mu I\preceq\nabla^2 f(w)\preceq L I
+      $$
+      <p>对所有 \(w\) 成立，其中 \(0&lt;\mu\le L\)。这表示最缓方向的弯曲至少是 \(\mu\)，最陡方向至多是 \(L\)。此时只要</p>
+      $$
+      0&lt;\alpha&lt;\frac2L,
+      $$
+      <p>\(T(w)=w-\alpha\nabla f(w)\) 就是压缩映射。压缩系数可以取</p>
+      $$
+      q(\alpha)=\max\bigl\{|1-\alpha\mu|,\,|1-\alpha L|\bigr\}.
+      $$
+      <p>\(\alpha>2/L\) 时，最陡方向上 \(|1-\alpha L|>1\)，误差会被放大，迭代发散。使 \(q(\alpha)\) 最小的步长是</p>
+      $$
+      \alpha^*=\frac{2}{\mu+L},
+      \qquad
+      q^*=\frac{\kappa-1}{\kappa+1},
+      \qquad
+      \kappa=\frac L\mu.
+      $$
+      <p>\(\kappa\) 叫<strong>条件数</strong>。\(\kappa\) 接近 \(1\) 时，碗比较圆，\(q^*\) 小，收敛快；\(\kappa\) 很大时，地形狭长，\(q^*\) 接近 \(1\)，即使步长已经最优，也要很多步才能把误差打下去。这就是狭长峡谷收敛慢的定量说法。</p>
+      <div class="note-box">
+        <h3>假设用在哪里</h3>
+        <p>\(\mu I\preceq\nabla^2 f\preceq LI\) 是强凸加光滑。深度网络的损失一般非凸，上面的全局压缩结论不能直接搬过去。它仍然解释了两件实事：学习率必须受局部最陡曲率限制；各方向曲率差得越大，普通梯度下降越吃力。这也是后面要看 Hessian、牛顿法和自适应步长的原因。</p>
+      </div>
+
+      <section class="ai-link" id="ai">
+        <h2>AI 联动：在大模型里用在哪</h2>
+<p>预训练和微调里的学习率，本质上是在选 \(\alpha\)。损失曲面最陡的方向决定了 \(\alpha\) 不能超过大约 \(2/L\)；实际 \(L\) 未知，所以才有 warmup、余弦退火、梯度裁剪这些经验办法。裁剪并不改变「最陡方向」本身，但能避免某一步梯度突然过大，等效于临时缩小步长。</p>
+        <p>大模型参数空间极高维，各层、各坐标的曲率差几个数量级，条件数很差。这就是为什么朴素 SGD 往往不够，而要上动量、Adam 或分层学习率。推理侧虽然不做梯度下降，但理解「步长过大就会越过谷底」有助于读训练日志：loss 震荡、突然发散，常常先查学习率与曲率，而不是先改结构。</p>
+        <p>Agent 或 RLHF 里若对策略做梯度上升，同样受步长和地形限制。TRPO 把更新限制在 KL 球里，可以看成换了一把尺子之后，再限制这一步能走多远。</p>
+
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="partial-derivatives.html"><span class="dir">上一篇</span><span class="ttl">偏导数、梯度与多元链式法则</span></a>
+      <a class="next" href="stochastic-optimization.html"><span class="dir">下一篇</span><span class="ttl">随机优化与二阶曲率</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>

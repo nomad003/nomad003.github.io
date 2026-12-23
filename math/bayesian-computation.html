@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Beta 共轭更新、ELBO 与重参数化。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="绕过难算的分母：共轭先验、MCMC 与变分推断">
+  <meta property="og:description" content="Beta 共轭更新、ELBO 与重参数化。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/bayesian-computation.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>绕过难算的分母：共轭先验、MCMC 与变分推断 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/bayesian-computation.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">数学</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">绕过难算的分母：共轭先验、MCMC 与变分推断</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>概率统计与贝叶斯</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>三 · 4</span>
+      </p>
+      <h1>绕过难算的分母：共轭先验、MCMC 与变分推断</h1>
+      <p class="deck">后验的分母常常积不出来。共轭先验让公式闭合，MCMC 用比值消掉分母，变分推断则把积分换成对简单分布的优化。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#why">分母为什么难算</a></li>
+        <li><a href="#map">先看 MAP：只找最高点</a></li>
+        <li><a href="#conj">共轭先验与 Beta 更新</a></li>
+        <li><a href="#mcmc">MCMC：用比值消掉分母</a></li>
+        <li><a href="#elbo">变分推断与 ELBO</a></li>
+        <li><a href="#repar">重参数化</a></li>
+        <li><a href="#ai">AI 联动</a></li>
+        </ol>
+      </nav>
+<h2 id="why">分母为什么难算</h2>
+      <p>后验的分母 \(P(B)\) 或 \(\int p(\theta)p(x\mid\theta)\,d\theta\) 要把所有可能原因的贡献加总。它难算，常见有三种情形：</p>
+      <ul>
+        <li>组合爆炸：\(50\) 种病的有无组合有 \(2^{50}\) 种，大约 \(1.1\times 10^{15}\)；</li>
+        <li>形状不规则，没有解析积分；</li>
+        <li>维度高：每个坐标切 \(10\) 档，\(1000\) 个坐标就是 \(10^{1000}\) 格。</li>
+      </ul>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>方法</th><th>思路</th><th>代价</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>MAP</td><td>分母是常数，直接最大化似然乘先验</td><td>只给一个点，没有不确定度</td></tr>
+            <tr><td>共轭先验</td><td>先验与似然同族，后验仍在同族</td><td>只适合简单模型</td></tr>
+            <tr><td>MCMC</td><td>用两点后验之比消掉分母，随机游走</td><td>较准确，但通常更慢</td></tr>
+            <tr><td>变分推断</td><td>用简单分布逼近后验，最大化 ELBO</td><td>较快，但有近似误差</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="map">先看 MAP：只找最高点</h2>
+      <p>MAP 是最省事的绕法：既然分母不随 \(\theta\) 变，最高点的位置由分子决定。上一篇的降噪就是 MAP。它适合只要一个点估计的场合；若还要区间、方差或整条后验形状，就要用后面三种方法。</p>
+
+      <h2 id="conj">共轭先验与 Beta 更新</h2>
+      <p>若先验乘以似然后，后验与先验属于同一分布族，只是参数变了，这对分布就叫<strong>共轭</strong>。好处是归一化可以用已知公式完成，不必重新积分一个陌生形状。</p>
+      <p>伯努利 / 二项似然的共轭先验是 Beta 分布。标准写法是</p>
+      $$
+      \mathrm{Beta}(\alpha,\beta):\qquad
+      p(\theta)=\frac{\Gamma(\alpha+\beta)}{\Gamma(\alpha)\Gamma(\beta)}\,
+      \theta^{\alpha-1}(1-\theta)^{\beta-1},
+      \qquad\theta\in[0,1].
+      $$
+      <p>它正比于 \(\theta^{\alpha-1}(1-\theta)^{\beta-1}\)。有时会简写成「形如 \(\theta^a(1-\theta)^b\)」，那是把指数 \(\alpha-1\)、\(\beta-1\) 重新记成了 \(a,b\)。更新时指数相加最直观：</p>
+      $$
+      \theta^{2}(1-\theta)^{2}\times\theta^{3}(1-\theta)^{1}
+      =\theta^{5}(1-\theta)^{3}.
+      $$
+      <p>若先验是 \(\mathrm{Beta}(3,3)\)，观测到 \(3\) 次正面、\(1\) 次反面，后验是 \(\mathrm{Beta}(6,4)\)。均匀先验是 \(\mathrm{Beta}(1,1)\)，密度为 \(1\)；抛一次正面得到正比于 \(\theta\) 的后验，再来一次反面得到正比于 \(\theta(1-\theta)\)。</p>
+      <div class="example">
+        <h3>奶茶店好评率</h3>
+        <p>把先验读成「相当于 \(8\) 个虚拟好评加 \(2\) 个虚拟差评」，对应密度正比于 \(\theta^8(1-\theta)^2\)，也就是 \(\mathrm{Beta}(9,3)\)。实际又看到 \(9\) 个好评、\(1\) 个差评，后验正比于 \(\theta^{17}(1-\theta)^3\)，即 \(\mathrm{Beta}(18,4)\)。</p>
+        <p>后验均值是 \(\alpha/(\alpha+\beta)=18/22\approx 81.8\%\)。后验众数（MAP）是 \((\alpha-1)/(\alpha+\beta-2)=17/20=85\%\)。\(17/20\) 是众数，不是均值。虚拟计数让更新变成加法，但报点估计时要说清报的是均值还是众数。</p>
+      </div>
+      <p>非共轭的对比：似然 \(\theta^3(1-\theta)\) 乘上一个高斯先验，得到的形状通常没有初等原函数，分母又回到数值积分或近似。</p>
+
+      <h2 id="mcmc">MCMC：用比值消掉分母</h2>
+      <p>后验正比于分子，所以两点的后验之比等于分子之比，难算的分母被消掉。Metropolis 算法可以这样做：</p>
+      <ol>
+        <li>站在当前点 \(A\)，提议一个新点 \(B\)；</li>
+        <li>计算比值 \(r=\)（\(B\) 的分子）\(/\)（\(A\) 的分子）；</li>
+        <li>若 \(r\ge 1\)，走到 \(B\)；若 \(r&lt;1\)，以概率 \(r\) 走到 \(B\)，否则留在 \(A\)；</li>
+        <li>记录脚印，重复很多步。</li>
+      </ol>
+      <div class="example">
+        <h3>数字脚印</h3>
+        <p>设 \(A\) 处 \(\theta=0.2\)，分子 \(0.10\)；提议 \(B\) 处 \(\theta=0.5\)，分子 \(0.40\)，比值 \(4\)，于是走过去。再提议 \(\theta=0.9\)，分子 \(0.04\)，比值 \(0.1\)，以 \(10\%\) 的概率过去。\(10\) 万步之后，若有 \(6\) 万个脚印落在 \(0.4\) 到 \(0.6\)，就把该区间的后验概率估成 \(60\%\)。</p>
+      </div>
+      <p>提议分布若对称，上面的接受率就够了；若不对称，要用 Metropolis–Hastings 修正。MCMC 用样本近似整个后验，而不只是最高点。传染病传播率这类难积分的参数，常用这条路。代价是步数要足够多，还要检查链是否混合充分。</p>
+
+      <h2 id="elbo">变分推断与 ELBO</h2>
+      <p>变分推断换一条路：选一个简单分布 \(q(\theta)\)，例如高斯，用旋钮 \(\mu,\sigma\) 去逼近算不出来的后验 \(p(\theta\mid x)\)。积分问题变成优化问题。核心恒等式是</p>
+      $$
+      \ln p(x)=\mathrm{ELBO}(q)+D_{\mathrm{KL}}\bigl(q(\theta)\,\|\,p(\theta\mid x)\bigr),
+      $$
+      <p>其中 KL 散度非负。\(\ln p(x)\) 对 \(q\) 是常数，所以最大化 ELBO 等价于最小化 \(q\) 与真后验的 KL。</p>
+      <p>ELBO 可以写成</p>
+      $$
+      \mathrm{ELBO}=\mathbb{E}_q[\ln p(x,\theta)]-\mathbb{E}_q[\ln q(\theta)],
+      $$
+      <p>也可以写成 VAE 常用的形式</p>
+      $$
+      \mathrm{ELBO}=\mathbb{E}_q[\ln p(x\mid\theta)]-D_{\mathrm{KL}}\bigl(q(\theta)\,\|\,p(\theta)\bigr).
+      $$
+      <p>第一项鼓励 \(q\) 覆盖联合密度高的区域；第二项在第一种写法里取负号后是 \(q\) 的熵，阻止 \(q\) 缩成一个点。若只保留拟合项、没有熵或 KL，\(q\) 会塌成 MAP。</p>
+      <p>推导可以从 KL 定义出发。代入 \(p(\theta\mid x)=p(x,\theta)/p(x)\)，用 \(\ln(A/B)=\ln A-\ln B\) 拆开；\(\ln p(x)\) 与 \(\theta\) 无关，可以提出期望；移项即得 \(\ln p(x)=\mathrm{ELBO}+\mathrm{KL}\)。</p>
+      <div class="example">
+        <h3>数值直觉</h3>
+        <p>设未归一化的分子为 \(\exp\bigl(-(\theta-10)^2-0.1(\theta-10)^4\bigr)\)，没有方便的解析积分。用高斯替身时，差一个常数的 ELBO 等于「平均对数高度 \(+\ln\sigma\)」。几组 \((\mu,\sigma)\) 的数值如下。</p>
+        <div class="math-table-wrap">
+          <table class="math-table">
+            <thead>
+              <tr><th>\((\mu,\sigma)\)</th><th>平均对数高度</th><th>\(\ln\sigma\)</th><th>ELBO</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>\((5,1.0)\)</td><td class="num">\(-103.8\)</td><td class="num">\(0\)</td><td class="num">\(-103.8\)</td></tr>
+              <tr><td>\((10,0.1)\)</td><td class="num">\(-0.01\)</td><td class="num">\(-2.30\)</td><td class="num">\(-2.31\)</td></tr>
+              <tr><td>\((10,2.0)\)</td><td class="num">\(-8.80\)</td><td class="num">\(+0.69\)</td><td class="num">\(-8.11\)</td></tr>
+              <tr><td>\((10,0.63)\)</td><td class="num">\(-0.44\)</td><td class="num">\(-0.46\)</td><td class="num">\(-0.90\)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>中心偏离 \(10\) 时，高度项很差。中心对了但 \(\sigma=0.1\)，分布太窄，熵奖励不够。\(\sigma=2\) 又太宽，覆盖到低密度区。较好的折中是 \(\mu=10\)、\(\sigma=0.63\)，对应约 \(95\%\) 区间 \(8.74\sim 11.26\)。</p>
+      </div>
+
+      <h2 id="repar">重参数化</h2>
+      <p>若直接从 \(q_{\mu,\sigma}\) 抽样，样本 \(\theta\) 对 \(\mu,\sigma\) 的依赖经过随机采样，梯度不容易直接传回这两个参数。把采样改写成</p>
+      $$
+      \theta=\mu+\sigma\varepsilon,\qquad\varepsilon\sim\mathcal N(0,1),
+      $$
+      <p>随机性集中在与参数无关的 \(\varepsilon\) 上，就能对 \(\mu,\sigma\) 求导：\(\partial\theta/\partial\mu=1\)，\(\partial\theta/\partial\sigma=\varepsilon\)。这就是重参数化技巧。VAE 用它训练编码器给出的 \(\mu,\sigma\)；扩散模型的训练目标也可以写成变分下界一类的形式，这是一种常见的统一看法，具体损失还会按噪声日程和时间步展开，并不只剩下一行 ELBO。</p>
+
+      <section class="ai-link" id="ai">
+        <h2>AI 联动：在大模型里用在哪</h2>
+<p>VAE 的编码器输出 \(q(\theta\mid x)\) 的均值和方差，解码器重建 \(x\)，训练最大化 ELBO：重建项加上对先验的 KL。重参数化让梯度穿过采样步骤。大模型本身通常不靠 VAE 做 next-token 预测，但隐空间、压缩和生成模型的语言仍从这里来。</p>
+        <p>扩散模型逐步加噪、再学习反向去噪。把整条链的对数似然写下界，会得到与 ELBO 同类的变分目标；实践中常简化成对噪声的均方误差。读这类论文时，先分清「真正在优化的下界」和「实现里那条更简单的回归损失」。</p>
+        <p>MCMC 在大模型推理里不常作为主采样器，因为每步都要跑网络，太贵。但它提供了一个基准想法：不必算出归一化常数，也能从难算的分布里抽样。Agent 若维护对隐藏状态的信念，信念更新在可共轭时用闭式，不可共轭时就要近似——变分或采样，都是在绕开那个难算的分母。</p>
+
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="mle-map.html"><span class="dir">上一篇</span><span class="ttl">参数估计：MLE 与 MAP</span></a>
+      <a class="next" href="./"><span class="dir">下一篇</span><span class="ttl">回到四大基石大纲</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>

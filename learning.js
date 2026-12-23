@@ -21,8 +21,27 @@ window.LEARNING = [
     id: "math",
     title: "数学",
     en: "Math",
-    blurb: "线性代数、概率，以及读模型时用到的推导。",
-    items: []
+    blurb: "AI 的四大数学基石：骨架、训练引擎、世界观与尺子。",
+    items: [
+      {
+        title: "AI 的四大数学基石",
+        href: "math/",
+        note: "大纲总览。线性代数与信息论仍在规划，微积分与概率已有正文。",
+        kind: "大纲"
+      },
+      {
+        title: "微积分与最优化",
+        href: "math/#calculus",
+        note: "训练引擎。梯度、收敛、随机优化与约束优化，四篇。",
+        kind: "系列"
+      },
+      {
+        title: "概率统计与贝叶斯",
+        href: "math/#bayes",
+        note: "世界观。似然、密度、MLE / MAP 与贝叶斯计算，四篇。",
+        kind: "系列"
+      }
+    ]
   },
   {
     id: "llm",

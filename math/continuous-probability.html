@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PDF / CDF、二维切面，以及直方图、参数估计与核密度估计。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="连续概率、高斯分布与密度估计">
+  <meta property="og:description" content="PDF / CDF、二维切面，以及直方图、参数估计与核密度估计。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/continuous-probability.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>连续概率、高斯分布与密度估计 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/continuous-probability.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">数学</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">连续概率、高斯分布与密度估计</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>概率统计与贝叶斯</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>三 · 2</span>
+      </p>
+      <h1>连续概率、高斯分布与密度估计</h1>
+      <p class="deck">参数一旦连续，求和变成积分，单点概率变成密度。高斯、二维切面和三种密度估计，是后面 MLE、MAP 与隐空间的共同语言。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#int">从求和到积分</a></li>
+        <li><a href="#dens">概率与概率密度</a></li>
+        <li><a href="#cdf">CDF、PDF 与测度</a></li>
+        <li><a href="#coin">连续贝叶斯：正方形变成三角形</a></li>
+        <li><a href="#gauss">高斯、二维分布与切面</a></li>
+        <li><a href="#kde">从数据估计密度：三种思路</a></li>
+        <li><a href="#ai">AI 联动</a></li>
+        </ol>
+      </nav>
+<h2 id="int">从求和到积分</h2>
+      <p>猜硬币正面概率 \(\theta\in[0,1]\) 时，候选有无穷多个，离散求和换成积分。把先验乘似然画成曲线，分母就是曲线下的总面积；除以分母，等于把曲线缩放成总面积 \(1\)。</p>
+      <p>\(d\theta\) 从哪里来？把 \([0,1]\) 切成 \(10\) 段、\(100\) 段……若先验均匀，每段的先验权重等于段宽：</p>
+      $$
+      \sum_i\theta_i\cdot 0.1
+      \;\to\;
+      \sum_i\theta_i\cdot 0.01
+      \;\to\;
+      \int_0^1\theta\,d\theta=\frac12.
+      $$
+      <p>乘以小宽度，是为了让无穷多项相加收敛到有限值。一般情形下，一小段的先验权重是<strong>先验密度乘宽度</strong>，不只是宽度本身。上面「权重等于段宽」成立，是因为区间长度是 \(1\) 且先验均匀。</p>
+      <p>分母难算的一个原因是维度：每个维度切 \(10\) 格，\(100\) 个未知数就是 \(10^{100}\) 格。这是后面要绕开分母的动机之一。</p>
+
+      <h2 id="dens">概率与概率密度</h2>
+      <p>离散随机变量像一把铁珠，每个点有概率质量，用概率质量函数（PMF）描述，单点概率不超过 \(1\)。连续随机变量像一根粗细不均的铁棒，单点概率为 \(0\)，只能谈密度（PDF）。密度本身可以大于 \(1\)，只要总面积为 \(1\)。</p>
+      <p>密度乘 \(d\theta\) 才是这一小段的概率。积分是总量。直方图越切越细，柱高取「该柱概率 / 柱宽」，就逼近密度曲线。反过来，离散点在密度世界里可以看成无穷高、面积固定的针，也就是狄拉克 \(\delta\)。明天的降雨量若以 \(70\%\) 的概率为 \(0\)、以 \(30\%\) 的概率落在正半轴的连续分布上，就是点质量加连续密度的混合分布。</p>
+
+      <h2 id="cdf">CDF、PDF 与测度</h2>
+      <p>累积分布函数 \(F(x)\) 是从左往右累计到 \(x\) 的概率。离散是楼梯，连续是斜坡，混合是楼梯加斜坡。对连续情形，</p>
+      $$
+      f(x)=\frac{dF(x)}{dx},
+      $$
+      <p>PDF 是累积曲线的陡峭程度；反过来，PDF 积分得到 CDF。PDF 像瞬时速度，CDF 像里程表。楼梯的垂直跳变，求导后变成 \(\delta\) 针。</p>
+      <p>测度可以先理解成「量大小」：长度、面积、个数、概率都是测度。概率测度再要求全空间测度为 \(1\)，并且满足空集为 \(0\)、非负、可数可加。\([0,1]\) 上的有理数无穷多且稠密，但测度为 \(0\)。连续条件化时若直接写 \(P(B)=0\) 会碰到 \(0/0\)，需要用密度或更严格的正则条件概率来处理。这里只取科普层的图像：把概率看成 \(1\) 公斤沙子，贝叶斯更新就是扫掉不符合线索的沙子，剩下的重新凑成 \(1\) 公斤。概率为 \(0\) 不等于逻辑上不可能。</p>
+
+      <h2 id="coin">连续贝叶斯：正方形变成三角形</h2>
+      <p>连续参数的贝叶斯公式左边是密度：</p>
+      $$
+      p(\theta\mid\text{数据})
+      =\frac{p(\theta)\,p(\text{数据}\mid\theta)}{\int p(\theta)\,p(\text{数据}\mid\theta)\,d\theta}.
+      $$
+      <p>分子是该点的高度，不是 \(0\)。若分子也乘上 \(d\theta\)，得到的是小条面积除以总面积，即小条的概率；公式两边同除以 \(d\theta\) 之后，左边变成密度。</p>
+      <div class="example">
+        <h3>均匀先验，抛出一次正面</h3>
+        <ol>
+          <li>先验 \(p(\theta)=1\)，宽 \(1\) 高 \(1\) 的正方形。</li>
+          <li>一次正面的似然是 \(\theta\)，分子变成 \(\theta\)：正方形变成直角三角形。</li>
+          <li>分母 \(\int_0^1\theta\,d\theta=1/2\)。</li>
+          <li>后验密度 \(2\theta\)。在 \(\theta=1\) 处高度为 \(2\)，大于 \(1\)，说明它是密度。</li>
+          <li>\(\theta\in[0.5,1]\) 的后验概率是右边梯形面积 \(0.75\)。先验里这段的概率是 \(0.5\)，看见一次正面后升到 \(0.75\)。</li>
+        </ol>
+        <p>拿到后验密度之后：问区间概率就对该区间积分；最可能的值看最高点；若要一个稳妥的点估计，常看均值，也就是密度的重心。</p>
+      </div>
+
+      <h2 id="gauss">高斯、二维分布与切面</h2>
+      <p>高斯分布是钟形曲线，参数 \(\mu\) 决定中心，\(\sigma\) 决定宽度：</p>
+      $$
+      p(x)=\frac{1}{\sqrt{2\pi}\,\sigma}\exp\Bigl(-\frac{(x-\mu)^2}{2\sigma^2}\Bigr).
+      $$
+      <p>约 \(68\%\)、\(95\%\)、\(99.7\%\) 的质量分别落在距均值 \(1\sigma\)、\(2\sigma\)、\(3\sigma\) 之内。中心极限定理说：大量独立小因素相加，在常见条件下趋于高斯。两个高斯密度相乘，归一化后仍是高斯，后验中心是按精度（方差的倒数）加权的平均。</p>
+      <p>「分布」就是把总和为 \(1\) 的概率摊在所有可能结果上形成的形状。均匀、高斯、二项、幂律长尾是不同的摊法。贝叶斯更新可以看成：先验的形状被似然捏成后验的形状。</p>
+      <p>二维联合密度像桌面上的沙山，体积为 \(1\)。两个变量独立时，俯视接近圆；正相关时，例如身高与体重，俯视变成斜椭圆，这时要增加协方差这个旋钮。条件密度的几何是：在「身高 \(=190\)」处竖切一刀，扔掉其他身高的沙子，把切面重新归一化成面积 \(1\)，得到 \(p(\text{体重}\mid\text{身高}=190)\)。圆山切出来，山顶位置不变；斜椭圆切出来，山顶会偏移。这是开头「扔白球」的连续版。</p>
+
+      <h2 id="kde">从数据估计密度：三种思路</h2>
+      <p>现实里很少直接拿到公式，更多的是一堆样本。要从样本估密度，常见有三条路。</p>
+      <h3>直方图</h3>
+      <p>把数轴切成箱子，数每个箱子里有多少点，再除以「样本数 \(\times\) 箱宽」，得到分段常数密度。箱子太宽，细节被抹平；太窄，柱高会乱跳。直方图实现简单，但对箱宽和起点敏感，高维里箱子数目指数增长。</p>
+      <h3>参数估计</h3>
+      <p>先假定密度属于某个家族，例如高斯，再用数据估计 \(\mu,\sigma\)。样本足够、家族选对时，估计很稳，还能外推到没见过的区域。家族选错时，再多数据也补不回形状错误。MLE 与 MAP 是这条路上的两种估法，下一篇专门写。</p>
+      <h3>核密度估计（KDE）</h3>
+      <p>在每个样本点上放一个小鼓包（核），再把所有鼓包加起来并归一化：</p>
+      $$
+      \hat p_h(x)=\frac1{nh}\sum_{i=1}^n K\Bigl(\frac{x-x_i}{h}\Bigr).
+      $$
+      <p>\(K\) 常取高斯核，带宽 \(h\) 控制平滑程度：\(h\) 太小，估计跟着噪声起伏；\(h\) 太大，真实的峰被抹掉。KDE 不预设整体形状，比直方图光滑，但仍受维度诅咒：维数升高后，要填满空间需要的样本迅速变多。</p>
+      <div class="note-box">
+        <h3>怎么选</h3>
+        <p>只想先看一眼数据，用直方图。有理由相信是高斯或指数族，用参数估计。形状未知、维数不高、又需要光滑曲线时，用 KDE。三条路都在回答同一个问题：这些点背后，概率质量是怎样摊开的。</p>
+      </div>
+
+      <section class="ai-link" id="ai">
+        <h2>AI 联动：在大模型里用在哪</h2>
+<p>大模型的 next-token 分布是离散的，但隐层激活、Embedding 坐标和扩散模型里的噪声，经常被当成连续向量。特征是否接近高斯、不同维度是否相关，会影响归一化、初始化和对异常激活的判断。二维切面的图像，对应「固定某些坐标、看其余坐标的条件分布」。</p>
+        <p>训练数据的长度、损失、奖励分数，都可以先画直方图或 KDE，再决定要不要做对数变换、截断或重加权。参数估计则对应另一件事：用高斯或混合高斯去拟合隐空间，VAE 的对角高斯后验就是一种很强的参数假设。</p>
+        <p>推理服务里的延迟分布常常是长尾，均值不够用，要看分位数。这仍是密度与 CDF 的语言：SLA 卡的是 CDF 上的某个点，而不是钟形曲线的中心。</p>
+
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="bayes-intuition.html"><span class="dir">上一篇</span><span class="ttl">条件概率、似然与贝叶斯直觉</span></a>
+      <a class="next" href="mle-map.html"><span class="dir">下一篇</span><span class="ttl">参数估计：MLE 与 MAP</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>

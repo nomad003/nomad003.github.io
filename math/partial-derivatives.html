@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="反向传播的计算图与双层手算拆解。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="偏导数、梯度与多元链式法则">
+  <meta property="og:description" content="反向传播的计算图与双层手算拆解。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/partial-derivatives.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>偏导数、梯度与多元链式法则 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/partial-derivatives.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">数学</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">偏导数、梯度与多元链式法则</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>微积分与最优化</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>二 · 1</span>
+      </p>
+      <h1>偏导数、梯度与多元链式法则</h1>
+      <p class="deck">训练时要调的是成百上千个参数。偏导数回答「只动这一个会怎样」，梯度把各方向的坡度打包，链式法则让误差从输出一路传回每一层。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#grad">偏导数与梯度</a></li>
+        <li><a href="#chain">多元链式法则</a></li>
+        <li><a href="#backprop">反向传播：从输出往回追责</a></li>
+        <li><a href="#hand">一层网络的手算</a></li>
+        <li><a href="#twolayer">双层网络：谁是变量</a></li>
+        <li><a href="#ai">AI 联动</a></li>
+        </ol>
+      </nav>
+<h2 id="grad">偏导数与梯度</h2>
+      <p>一元函数的导数 \(f'(x)\) 是切线斜率：自变量动一点点，函数值变多快。神经网络的损失却同时依赖许多参数。这时改用<strong>偏导数</strong>：按住其他变量，只动其中一个，看结果变化多快。符号 \(\partial\) 提醒你这是多元函数。</p>
+      <div class="example">
+        <h3>洗澡时的两个开关</h3>
+        <p>水温同时受热水阀和冷水阀影响。固定冷水、只拧热水，水温的变化率是对热水的偏导；固定热水、只拧冷水，是对冷水的偏导。两个偏导各自只描述一个方向的坡度。</p>
+      </div>
+      <p>几何上，偏导数是沿坐标轴切开曲面后，截面曲线的斜率。把各个方向的偏导数按顺序排成向量，就是<strong>梯度</strong>：</p>
+      $$
+      \nabla L(w)=\Bigl(\frac{\partial L}{\partial w_1},\frac{\partial L}{\partial w_2},\ldots,\frac{\partial L}{\partial w_n}\Bigr).
+      $$
+      <p>梯度指向函数上升最快的方向，长度是该方向的坡度。训练时要降低损失，所以沿 \(-\nabla L\) 走。这一点下一篇会从泰勒展开再推一遍。</p>
+      <div class="example">
+        <h3>二维碗：在 \((7,4)\) 处看坡度</h3>
+        <p>设 \(L(w_1,w_2)=(w_1-3)^2+(w_2+2)^2\)。则</p>
+        $$
+        \frac{\partial L}{\partial w_1}=2(w_1-3),\qquad
+        \frac{\partial L}{\partial w_2}=2(w_2+2).
+        $$
+        <p>在 \((7,4)\) 处梯度是 \((8,12)\)。若学习率 \(\alpha=0.1\)，一步更新到</p>
+        $$
+        (7,4)-0.1\cdot(8,12)=(6.2,2.8).
+        $$
+        <p>谷底在 \((3,-2)\)。这一步同时减小了两个方向的偏差。</p>
+      </div>
+
+      <h2 id="chain">多元链式法则</h2>
+      <p>复合函数的导数要把各段变化率乘起来。一元时 \(\frac{dz}{dx}=\frac{dz}{dy}\frac{dy}{dx}\)。直觉可以想成汇率：美元兑人民币 \(7\)，人民币兑日元 \(20\)，于是美元兑日元 \(7\times 20=140\)。导数看的是无穷小变化，所以弯曲的函数也能逐段相乘。</p>
+      <div class="example">
+        <h3>弯曲也能逐段相乘</h3>
+        <p>设 \(y=2x\)，\(z=y^2\)。在 \(x=3\) 处，\(y=6\)，\(\frac{dy}{dx}=2\)，\(\frac{dz}{dy}=2y=12\)，总变化率 \(12\times 2=24\)。直接写 \(z=4x^2\)，导数 \(8x\) 在 \(x=3\) 处也是 \(24\)。</p>
+      </div>
+      <p>多元时，一个量若经过多条路径影响结果，要把各条路径的贡献<strong>加起来</strong>。口诀是：<strong>串联相乘，并联相加</strong>。若 \(L\) 依赖 \(u_1,\ldots,u_m\)，而每个 \(u_j\) 又依赖 \(w\)，则</p>
+      $$
+      \frac{\partial L}{\partial w}
+      =\sum_{j=1}^{m}\frac{\partial L}{\partial u_j}\frac{\partial u_j}{\partial w}.
+      $$
+      <p>反向传播就是在计算图上系统地做这件事：前向算出各节点的值，反向从损失出发，把局部导数沿边乘回去，并在分叉处求和。</p>
+
+      <h2 id="backprop">反向传播：从输出往回追责</h2>
+      <p>若对每个参数单独做数值试探，每个参数都要再跑一遍前向，代价随参数个数增长。反向传播只需一次前向加一次反向，就能得到全部参数的梯度，因为中间结果可以复用。具体快多少取决于实现，关键是复杂度从「每个参数一次前向」变成「整网一次前向加一次反向」。</p>
+      <p>还有一个容易卡住的地方：\(\hat y\) 并不是要调节的参数，为什么还要对它求偏导？因为它是链式法则的中间站。先算出 \(\partial L/\partial\hat y\)，后面所有参数的梯度都能复用它。前向时 \(\hat y\) 是具体数值；求导时先把 \(\hat y\) 当符号变量，再把数值代回去。这和先求 \(f'(x)=2x\)、再代入 \(x=3\) 是同一件事。</p>
+      <div class="note-box">
+        <h3>三种身份</h3>
+        <p>中学代数里 \(w,b\) 常是已知系数、\(x\) 是变量。训练时数据 \((x,y)\) 固定，参数 \(W,b\) 才是变量。推理时参数固定，输入再变。同一个符号在不同阶段身份不同，求导前先问：现在到底对谁求导。</p>
+      </div>
+
+      <h2 id="hand">一层网络的手算</h2>
+      <p>取 \(x=2\)，\(h=xw_1\)，\(\hat y=hw_2\)，\(L=(\hat y-10)^2\)，当前 \(w_1=1.5\)，\(w_2=2\)。这里损失没有乘 \(\frac12\)，所以平方求导会留下系数 \(2\)。下一节双层网络改用 \(\frac12\|\hat y-y\|^2\)，系数会不同，但各自内部一致。</p>
+      <p>前向：\(h=3\)，\(\hat y=6\)，\(L=16\)。反向：</p>
+      $$
+      \frac{\partial L}{\partial\hat y}=2(\hat y-10)=-8,
+      \qquad
+      \frac{\partial L}{\partial w_2}=\frac{\partial L}{\partial\hat y}\cdot h=-24,
+      $$
+      $$
+      \frac{\partial L}{\partial h}=\frac{\partial L}{\partial\hat y}\cdot w_2=-16,
+      \qquad
+      \frac{\partial L}{\partial w_1}=\frac{\partial L}{\partial h}\cdot x=-32.
+      $$
+      <p>学习率 \(0.01\) 时，</p>
+      $$
+      w_1\leftarrow 1.5-0.01\cdot(-32)=1.82,
+      \qquad
+      w_2\leftarrow 2-0.01\cdot(-24)=2.24.
+      $$
+      <p>再前向一次：\(h=3.64\)，\(\hat y\approx 8.15\)，\(L\approx 3.41\)。损失从 \(16\) 降到约 \(3.41\)。</p>
+      <p>为什么求 \(w_1\) 必须经过 \(\hat y\)？把损失直接展开：</p>
+      $$
+      L=(w_2 w_1 x-10)^2,
+      \qquad
+      \frac{\partial L}{\partial w_1}=2(w_2 w_1 x-10)\,w_2 x.
+      $$
+      <p>括号里就是 \(\hat y-10\)。平方损失是弯的，坡度取决于当前预测站在哪里。不知道当前 \(\hat y\)，就不知道 \(w_1\) 该往哪边调、调多少。</p>
+
+      <h2 id="twolayer">双层网络：谁是变量</h2>
+      <p>考虑</p>
+      $$
+      z_1=W_1 x+b_1,\quad
+      a_1=\sigma(z_1),\quad
+      \hat y=W_2 a_1+b_2,\quad
+      L=\tfrac12\|\hat y-y\|^2.
+      $$
+      <p>对 \(\hat y_i\) 求导时，求和里其他项不含 \(\hat y_i\)，导数为 \(0\)；\(\frac12\) 正好约掉平方求导出来的 \(2\)，所以 \(\partial L/\partial\hat y_i=\hat y_i-y_i\)。记 \(\delta_2=\hat y-y\)，反向公式是</p>
+      $$
+      \nabla_{W_2}L=\delta_2 a_1^\top,\qquad
+      \nabla_{b_2}L=\delta_2,
+      $$
+      $$
+      \delta_1=(W_2^\top\delta_2)\odot\sigma'(z_1),\qquad
+      \nabla_{W_1}L=\delta_1 x^\top,\qquad
+      \nabla_{b_1}L=\delta_1.
+      $$
+      <p>\(W_2^\top\) 出现，是因为 \((a_1)_j\) 影响所有输出分量，要把各条路径的贡献加起来。\(\odot\) 是逐元素相乘：激活函数的局部斜率像一排阀门。</p>
+      <div class="example">
+        <h3>ReLU 的门控</h3>
+        <p>取 \(x=[1,2]^\top\)，\(y=5\)，并设前向得到 \(z_1=[-1,2.5]^\top\)。ReLU 之后 \(a_1=[0,2.5]^\top\)，若 \(\hat y=2.5\)，则 \(L=\frac12(2.5-5)^2=3.125\)，\(\delta_2=-2.5\)。第一个神经元 \(z_1&lt;0\)，\(\sigma'(z_1)\) 为 \(0\)，梯度被截断。这就是 ReLU 的门控：关着的单元，这一步不传责任。保存 \(z_1\) 是为了判断门开没开，保存 \(a_1\) 是为了确定 \(W_2\) 的梯度大小。</p>
+      </div>
+      <p>一批样本时，把上面的向量换成矩阵，梯度在 batch 维上求和或平均即可。自动微分不会先展开成一个总公式，而是前向保存中间值，反向逐层套用局部导数。</p>
+
+      <section class="ai-link" id="ai">
+        <h2>AI 联动：在大模型里用在哪</h2>
+<p>大模型的每一层——线性变换、注意力里的 \(QK^T\)、归一化、残差——都是计算图上的节点。预训练时，交叉熵损失对 logits 的梯度从输出层传回 Embedding，靠的就是多元链式法则。没有可复用的中间梯度，千亿参数不可能逐步更新。</p>
+        <p>推理阶段通常关掉梯度，只做前向；但只要还在训练、做 LoRA、或对提示 / 隐变量做优化，反向传播仍是那条回路。Agent 若用可微工具或策略梯度更新，最终也要把「这一步动作对回报的影响」写成可求导的计算图。</p>
+        <p>读实现时可以抓住三件事：前向存了哪些张量，局部导数在哪一层被截断（例如 ReLU、饱和的 sigmoid），以及 \(\partial L/\partial\hat y\) 怎样被后面所有参数共享。</p>
+
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="./"><span class="dir">上一篇</span><span class="ttl">AI 的四大数学基石</span></a>
+      <a class="next" href="gradient-descent.html"><span class="dir">下一篇</span><span class="ttl">梯度下降与收敛证明</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="argmax、小样本过拟合，以及 MAP 与 L2 正则化。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="参数估计：MLE 与 MAP">
+  <meta property="og:description" content="argmax、小样本过拟合，以及 MAP 与 L2 正则化。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/mle-map.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>参数估计：MLE 与 MAP · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/mle-map.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">数学</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">参数估计：MLE 与 MAP</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>概率统计与贝叶斯</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>三 · 3</span>
+      </p>
+      <h1>参数估计：MLE 与 MAP</h1>
+      <p class="deck">最大似然只问「哪组参数最能解释眼前数据」。样本少时它会走极端；加上先验的 MAP，在高斯噪声下正好对应带 L2 的训练。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#mle">最大似然与 \(\arg\max\)</a></li>
+        <li><a href="#small">小样本会走极端</a></li>
+        <li><a href="#map">MAP：把先验乘进去</a></li>
+        <li><a href="#denoise">夜景降噪与梯度下降</a></li>
+        <li><a href="#l2">MAP、高斯先验与 L2</a></li>
+        <li><a href="#ai">AI 联动</a></li>
+        </ol>
+      </nav>
+<h2 id="mle">最大似然与 \(\arg\max\)</h2>
+      <p>最大似然估计不管先验，只选让已观测数据最容易出现的参数：</p>
+      $$
+      \theta_{\mathrm{MLE}}=\arg\max_{\theta}P(X\mid\theta).
+      $$
+      <p>\(\max\) 给出最高得分，\(\arg\max\) 给出取得最高分的那个参数。上一篇投篮例子里，似然最高约 \(0.148\)，对应的 \(\theta\) 是 \(2/3\)。猎人打中兔子：若甲的命中率 \(90\%\)、乙 \(10\%\)，看见「打中了」，MLE 会选甲，因为在甲的假设下这件事更不奇怪。</p>
+      <p>用高斯拟合三个身高 \(170,174,176\)，若 \(\sigma\) 固定，MLE 的 \(\mu\) 就是样本均值 \(173.3\)。拖动 \(\mu\)，让三个点的密度乘积最大，最优位置就在均值。</p>
+      <p>实践中几乎总是最大化对数似然。对数单调，不改变 \(\arg\max\) 的位置，却把乘积变成求和，数值更稳。</p>
+
+      <h2 id="small">小样本会走极端</h2>
+      <p>抛硬币 \(3\) 次全是正面，MLE 给出 \(\theta=1\)：只有「永远正面」才能让「三次都正」的概率达到最大。这个估计对小样本过于自信。带先验的贝叶斯更新只会把 \(\theta\) 上调一些，不会直接跳到 \(1\)。数据很多时，似然越来越尖，先验的影响相对变弱，MLE 与 MAP 通常彼此靠近。</p>
+      <p>MLE 与 MAP 的差别就在这里：MLE 最大化似然；MAP 最大化似然乘先验，</p>
+      $$
+      \theta_{\mathrm{MAP}}=\arg\max_{\theta}P(X\mid\theta)\,P(\theta).
+      $$
+      <p>分母 \(P(X)\) 不依赖 \(\theta\)，所以 MAP 不必算出后验的归一化常数，只找后验密度最高的那一点。代价是：它只给一个点，不描述不确定度。</p>
+
+      <h2 id="map">MAP：把先验乘进去</h2>
+      <p>仍用三投两中。只看似然，\(\theta=2/3\) 最好。若先验认为街球场上菜鸟更多，后验的最高点会离开 \(2/3\)，偏向普通人。先验在小样本里起的是刹车作用：数据可以推动判断，但不能在证据不足时把判断推到极端。</p>
+      <p>连续参数时，MAP 同样是找 \(p(\theta\mid X)\) 的众数。均匀先验下，MAP 与 MLE 重合，因为先验是常数。先验越尖，MAP 越被拉向先验中心。</p>
+
+      <h2 id="denoise">夜景降噪与梯度下降</h2>
+      <p>看一个一维 MAP。观测到中间像素亮度 \(80\)，邻居亮度 \(50\)，真实亮度记为 \(\theta\)。似然取成靠近观测的高斯，先验取成靠近邻居的高斯：</p>
+      $$
+      p(x\mid\theta)\propto e^{-(\theta-80)^2},
+      \qquad
+      p(\theta)\propto e^{-(\theta-50)^2}.
+      $$
+      <p>这里的似然只描述「观测值附近的高斯噪声」，对应的是降噪，不是去模糊。取负对数并丢掉常数，总扣分是</p>
+      $$
+      (\theta-80)^2+(\theta-50)^2.
+      $$
+      <p>代入 \(\theta=80,50,65\)，扣分分别是 \(900,900,450\)，所以 \(\theta=65\)。若改成加权 \((\theta-80)^2+\lambda(\theta-50)^2\)，白天可取较小的 \(\lambda\)，更信任观测；夜里噪声大，\(\lambda\) 增大，更信任平滑。例如 \(\lambda=0.1\) 时 \(\theta\approx 77.3\)，\(\lambda=5\) 时 \(\theta\approx 55\)。</p>
+      <p>也可以不用闭式解，而用梯度下降。从 \(\theta=80\) 出发，导数 \(2(\theta-80)+2(\theta-50)\) 在 \(80\) 处等于 \(60\)。学习率 \(0.1\)：</p>
+      $$
+      80\to 74\to 70.4\to 68.24\to\cdots\to 65.
+      $$
+      <p>坡度为 \(0\) 时停止。一百万个像素时，每个像素有自己的偏导数：锁住其他像素，只动这一个，看总扣分怎样变。第 \(i\) 个像素的扣分与坡度可以写成</p>
+      $$
+      (\theta_i-x_i)^2+\lambda\sum_{j\in\mathcal N(i)}(\theta_i-\theta_j)^2,
+      $$
+      $$
+      2(\theta_i-x_i)+2\lambda\sum_{j\in\mathcal N(i)}(\theta_i-\theta_j).
+      $$
+      <p>三个像素、观测 \([50,80,50]\)、\(\lambda=1\)、\(\eta=0.1\) 时，第一轮到 \([56,68,56]\)，最终收敛到 \([57.5,65,57.5]\)。画面是橡皮筋：每个像素被一根拉向原图的橡皮筋和若干根拉向邻居的橡皮筋拉着，坡度就是合力；梯度下降就是松手，直到合力为零。</p>
+      <p>孤立噪点会被邻居拉回去；成片的真实区域邻居相近，不会被拉。平方和是凸的，只有一个最低点，学习率不太大时会收敛。简单平滑的缺点是边缘也会被抹糊；若拉力过大就断开橡皮筋，就接近保边的正则化。</p>
+
+      <h2 id="l2">MAP、高斯先验与 L2</h2>
+      <p>把机器学习的损失和概率对上：</p>
+      <ul>
+        <li>负对数似然对应数据损失；高斯噪声下，负对数似然就是平方误差。</li>
+        <li>负对数先验对应正则项；参数的高斯先验对应 L2 正则，也就是权重衰减里的平方惩罚。</li>
+        <li>带正则的训练对应 MAP：既要拟合数据，又不要让参数离先验中心太远。</li>
+      </ul>
+      <p>若先验是拉普拉斯分布，负对数先验变成 L1，对应稀疏。均匀先验或没有先验时，MAP 退回 MLE。深度学习里常说的「最大似然训练」，在加上权重衰减之后，概率语言里就是 MAP。</p>
+      <div class="note-box">
+        <h3>等价的前提</h3>
+        <p>「L2 等于高斯先验」要求噪声模型、先验中心和惩罚系数彼此匹配。实现里的权重衰减、AdamW 的解耦衰减、以及损失里直接加 \(\lambda\|w\|^2\)，优化轨迹并不处处相同。对应关系首先是目标函数层面的，不是说每一种训练代码都在做同一个贝叶斯更新。</p>
+      </div>
+
+      <section class="ai-link" id="ai">
+        <h2>AI 联动：在大模型里用在哪</h2>
+<p>大模型预训练的标准目标是最大似然：对语料里每一个 next token，提高模型给它的概率。写成损失就是负对数似然，也就是交叉熵。样本极大时，MLE 的小样本极端问题被数据量压住；但在微调、偏好数据或小语种上，数据很少，模型仍可能把概率质量推到过尖的位置。</p>
+        <p>权重衰减、对某些层的 L2、以及「不要离预训练模型太远」的惩罚，都可以读成 MAP 的先验。它们降低过拟合，也限制参数乱跑。推理阶段不再做 MLE，但温度、截断和校准，处理的仍是「模型给出的似然分布是否过尖或过平」。</p>
+        <p>Agent 若用少量成功轨迹模仿学习，同样面临小样本 MLE：三次都调用了同一工具，不代表最优策略就是永远调用它。加上对原策略或人工规则的先验，相当于 MAP，能避免行为一下子走极端。</p>
+
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="continuous-probability.html"><span class="dir">上一篇</span><span class="ttl">连续概率、高斯分布与密度估计</span></a>
+      <a class="next" href="bayesian-computation.html"><span class="dir">下一篇</span><span class="ttl">绕过难算的分母：共轭先验、MCMC 与变分推断</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>
