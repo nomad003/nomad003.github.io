@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="可验证奖励如何催生自检与回溯，GRPO 如何用组内相对奖励省掉独立 Critic，以及深度思考仍是 next-token 预测。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="推理模型与 GRPO">
+  <meta property="og:description" content="可验证奖励如何催生自检与回溯，GRPO 如何用组内相对奖励省掉独立 Critic，以及深度思考仍是 next-token 预测。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/llm/reasoning-grpo.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>推理模型与 GRPO · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/llm/reasoning-grpo.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 模型笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">大模型原理</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="llm-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">大模型原理</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">推理模型与 GRPO</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>后训练与思考能力</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>四 · 3</span>
+      </p>
+      <h1>推理模型与 GRPO（DeepSeek-R1 路线）</h1>
+      <p class="deck">数学和代码题的对错可以程序核对。模型自己写出推理和答案，核对器只看最终结果。能提高正确率的习惯——检查、回溯、换一种方法——会被强化。生成机制仍是 Next-Token Prediction。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#verify">可验证奖励</a></li>
+        <li><a href="#habit">自检、回溯为什么会被留下</a></li>
+        <li><a href="#ntp">深度思考仍是 next-token</a></li>
+        <li><a href="#grpo">GRPO：组内相对奖励，省掉独立 Critic</a></li>
+        <li><a href="#r1">DeepSeek-R1 路线在做什么</a></li>
+        <li><a href="#math">数学联动</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="verify">可验证奖励</h2>
+      <p>偏好对齐依赖奖励模型或人的比较，分数是学出来的，也就可能被钻空子。数学题和代码题不一样：最终答案对不对，往往可以用规则或测试程序判定。这类信号叫<strong>可验证奖励</strong>（verifiable reward）。</p>
+      <p>训练时的一轮通常是：</p>
+      <ol>
+        <li>给模型一道题；</li>
+        <li>模型自己生成一段推理，再给出最终答案；</li>
+        <li>核对器只看最终答案或代码是否通过测试：对则高奖励，错则低奖励。</li>
+      </ol>
+      <p>中间步骤写得漂不漂亮，核对器通常不管。它只提供一个稀疏的终点信号。这和 RLHF 里「整段写完才由奖励模型打分」相似，但分数来自对错，而不是来自学出来的偏好模型。</p>
+      <div class="example">
+        <h3>同一道题，两种轨迹</h3>
+        <p>题目：求 \(17\times 24\)。轨迹甲直接写 \(408\)，核对为对。轨迹乙先写 \(17\times 20=340\)，又改口说 \(17\times 4=64\)，得到 \(404\)，核对为错。强化学习提高甲这类轨迹的概率，降低乙的概率。乙若在中途检查出 \(17\times 4\) 应是 \(68\) 并改回 \(408\)，终点奖励又会变成高分。</p>
+      </div>
+      <p>SFT 仍然常常先做：至少让模型习惯「先写步骤，再写答案」的格式。否则强化学习一开始采样到的，可能全是无法核对的闲话，奖励全是零，梯度也就没了。R1 一类工作里也讨论过少做或不做 SFT、直接上可验证强化学习的设定，那是另一条更陡的路；常见工程路线仍是先把格式立住。</p>
+
+      <h2 id="habit">自检、回溯为什么会被留下</h2>
+      <p>核对器不奖励「看起来像在思考」，只奖励最终正确。可一旦模型开始采样多种多样的长推理，某些中间习惯会系统性地提高正确率：</p>
+      <ul>
+        <li>写完一步后回头检查数字；</li>
+        <li>发现矛盾就回溯，改掉前面的假设；</li>
+        <li>一条路走不通，换一种方法重来。</li>
+      </ul>
+      <p>这些习惯本身没有单独的标签。它们被留下，是因为带有这些习惯的轨迹更常拿到高奖励，策略梯度于是提高这些 token 序列的概率。看起来像「模型学会了思考」，机制上是：通向正确终点的写法被加强了。</p>
+      <div class="note-box">
+        <h3>奖励塑形要小心</h3>
+        <p>若额外奖励「写得长」或「出现某些思考套话」，模型可能学会表演思考：步骤很长，检查是假的，答案仍错。可验证奖励的好处，正在于终点对错不容易靠套话骗过。格式奖励可以用来稳住输出结构，但权重过大时，又会回到奖励黑客。</p>
+      </div>
+      <p>长推理也带来新的失败模式：上下文被中间草稿占满、重复循环、或者在错误前提上越写越远。这些不是「思考模块坏了」，仍是条件分布的问题：当前前缀让后续 token 走进了低奖励的区域。</p>
+
+      <h2 id="ntp">深度思考仍是 next-token</h2>
+      <p>推理模型表面上多了一大段「内心独白」，有的产品还会把这段折叠起来。拆开看，每一步仍是：根据已有 token，预测下一个 token，采样或选取后再接回去。强化学习改变的是<strong>哪些 token 序列更可能被生成</strong>，没有换成另一种生成机制。</p>
+      <div class="callout">
+        <h3>机制不变，分布在变</h3>
+        <p>预训练、SFT、RLHF、可验证强化学习，最后都落在同一个 \(\pi_\theta(y_t\mid\text{前文})\) 上。差别是训练信号：网页续写的最大似然、示范回答的最大似然、偏好分数、或答案对错。所谓深度思考，是这个分布更愿意先写出检查与回溯，再给出答案；解码器并没有另外安装一个符号推理引擎。</p>
+      </div>
+      <p>因此，读推理模型时可以同时抓住两句话。第一，更长的思维链确实能提高某些题的正确率，因为中间 token 给了后续步骤更多可条件化的草稿。第二，草稿仍是模型自己生成的 token，会错、会绕、会一本正经地重复。核对最终答案，仍然必要。</p>
+
+      <h2 id="grpo">GRPO：组内相对奖励，省掉独立 Critic</h2>
+      <p>上一篇的 PPO 通常要一个 Critic 来估 \(V(s)\)，从而得到优势 \(A_t\)。对大模型来说，Critic 往往是另一份差不多大的网络，显存和训练都贵。GRPO（Group Relative Policy Optimization）换了一种 baseline：同一道题采样一组回答，用组内奖励的相对高低当优势，不再单独训练 Critic。</p>
+      <p>对题目 \(q\) 采样 \(G\) 条输出 \(\{o_1,\ldots,o_G\}\)，得到奖励 \(r_i\)。一种常见写法是把组内标准化后的分数当作该条输出的优势：</p>
+      $$
+      \hat A_i
+      =\frac{r_i-\mathrm{mean}(r_1,\ldots,r_G)}{\mathrm{std}(r_1,\ldots,r_G)}.
+      $$
+      <p>同一条输出里的各个 token 通常共享这个 \(\hat A_i\)，因为可验证奖励往往只在终点给出。高于组平均的回答被加强，低于组平均的被减弱。这正是 baseline 的思想：不看绝对分，看比同伴好多少。组内均值扮演了「这道题按当前策略大概能拿多少分」。</p>
+      <p>策略更新仍可套 PPO 的截断比率，避免一步迈太大；也仍可相对参考模型加 KL，避免为了刷题把语言分布拉坏。DeepSeekMath 里的 GRPO 目标，就是组相对优势、截断比率，再加上一项对参考策略的 KL。</p>
+      <div class="note-box">
+        <h3>省掉 Critic，并没有省掉奖励</h3>
+        <p>GRPO 不用单独的 Critic 网络，这一点对。它仍然要用奖励来估计优势：可验证对错、格式分，或其他打分。把 GRPO 说成「纯直接学策略、不再依赖奖励」会误导。它仍是奖励驱动的策略优化，只是 baseline 从「Critic 估的 \(V(s)\)」换成了「同一题其他采样的平均表现」。</p>
+      </div>
+      <p>组大小 \(G\) 太小，均值和标准差都不稳；太大，采样成本上升。若一组里全对或全错，标准化后的优势接近零，这道题这一步几乎不提供学习信号。实现里还要处理标准差为零、奖励尺度不同、以及 KL 是加在奖励上还是单独作为损失项这些细节。读公式时先抓住主干：组内相对奖励 → 优势 → 截断的策略更新。</p>
+
+      <h2 id="r1">DeepSeek-R1 路线在做什么</h2>
+      <p>DeepSeek-R1 把这条路走成了公开可核对的配方。粗线条是：在较强的基座上，用可验证奖励和 GRPO 做大规模强化学习，让模型自己拉长推理；再把得到的长思维链整理成 SFT 数据，蒸馏或微调到更小的模型上。R1-Zero 的实验强调：即使少依赖人工写好的长链示范，只靠对错信号，也可能出现自检、回溯和更长的推理。</p>
+      <p>这并不推翻前面几篇。SFT 仍是把格式和可读性立住的常用步骤；偏好对齐仍处理「人觉得哪种回答更好」；可验证强化学习处理「答案能不能核对」。R1 路线突出的是第三件事，以及 GRPO 这种更省 Critic 的优化器。最终交到用户面前的，仍是一个自回归语言模型。</p>
+      <div class="callout">
+        <h3>和 RLHF 的差别，首先是奖励从哪来</h3>
+        <p>RLHF 的奖励模型学的是人的比较，擅长开放回答的口味，也容易被长度和套话欺骗。可验证奖励学的是对错，擅长数学和代码，覆盖不到「这封邮件是否得体」。两者都可以接 PPO 或 GRPO，都可以加 KL。先问奖励是什么，再问用哪一种策略优化，顺序不要反。</p>
+      </div>
+      <p>到这里，后训练这条线可以收束：SFT 用示范改格式，偏好对齐用比较改口味，可验证强化学习用对错改解题轨迹。三段都没有改掉 next-token 预测。前面三部分——分词与表示、Transformer 内部计算、预训练——还在规划，补上之后，就能从「文本怎么变成数字」一路读到「模型为什么会写出一段思考」。</p>
+
+      <section class="ai-link" id="math">
+        <h2>数学联动</h2>
+        <p>GRPO 的组内均值是一种 baseline，优势 \(\hat A_i\) 再乘到 \(\nabla\log\pi_\theta\) 上，仍是策略梯度。梯度上升与步长，见 <a href="../math/gradient-descent.html">梯度下降与收敛证明</a>；采样平均带来的噪声，见 <a href="../math/stochastic-optimization.html">随机优化与二阶曲率</a>。</p>
+        <p>终点奖励是对错，中间步骤没有标签，这和「只观察到结果、要反推哪一段推理有用」同类。条件概率如何随证据更新，见 <a href="../math/bayes-intuition.html">条件概率、似然与贝叶斯直觉</a>。若把「正确率尽量高、同时 KL 不要太大」写成约束，\(\beta\) 仍可读成价格，见 <a href="../math/constrained-optimization.html">带约束的优化：拉格朗日乘子与 KKT</a>。</p>
+        <p>可验证奖励把「对 / 错」收成 \(0/1\) 或通过率，最大似然与经验频率的关系，见 <a href="../math/mle-map.html">参数估计：MLE 与 MAP</a>。KL 专文仍在数学专栏的信息论待补里；读 GRPO 公式时，先把那一项当成离开参考模型的罚金即可。</p>
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="rlhf-ppo-dpo.html"><span class="dir">上一篇</span><span class="ttl">偏好对齐：RLHF、PPO 与 DPO</span></a>
+      <a class="next" href="./"><span class="dir">下一篇</span><span class="ttl">回到大模型原理大纲</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">大模型原理</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="llm.js"></script>
+</body>
+</html>

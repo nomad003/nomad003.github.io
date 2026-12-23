@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="大模型原理大纲：输入与表示、Transformer 架构、预训练，以及后训练与思考能力。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="大模型原理：从输入文本到会思考的模型">
+  <meta property="og:description" content="大模型原理大纲：输入与表示、Transformer 架构、预训练，以及后训练与思考能力。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/llm/">
+  <meta property="og:locale" content="zh_CN">
+  <title>大模型原理：从输入文本到会思考的模型 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/llm/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 模型笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">大模型原理</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="llm-main wide">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">大模型原理</span>
+    </p>
+    <section class="llm-hero">
+      <p class="kicker">
+        <span>大模型原理</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>学习笔记</span>
+      </p>
+      <h1>大模型原理：从输入文本到会思考的模型</h1>
+      <p class="lede">一条线串起来：文本先变成数字，Transformer 在内部做注意力和前馈，预训练只靠猜下一个词，后训练再把续写收成对话和推理。下面按这四段排章节。后训练三篇已经写完；前面三段还没动笔，先标成待补。</p>
+    </section>
+
+    <section class="block" id="parts">
+      <div class="pillar-grid">
+        <article class="pillar" id="input">
+          <p class="pillar-k">Part I · 待补</p>
+          <h2>输入与表示：文本怎么变成数字</h2>
+          <p class="pillar-lead">模型看不见汉字，只看见词表里的编号，以及编号对应的向量。</p>
+          <ul class="chapters">
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">1. 分词（Tokenization）与词表</span><p class="ch-n">为什么不是按字也不是按词，BPE 合并直觉与词表大小权衡。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. Embedding 与语义空间</span><p class="ch-n">离散 token 怎么映射到连续向量。数学联动：线性代数 · 向量与内积。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">3. 位置编码：从绝对位置到 RoPE</span><p class="ch-n">为什么注意力天生不分先后，RoPE 怎么用旋转表达相对位置。数学联动：傅里叶 / 旋转视角。</p></div></li>
+          </ul>
+        </article>
+
+        <article class="pillar" id="architecture">
+          <p class="pillar-k">Part II · 待补</p>
+          <h2>核心架构：Transformer 内部怎么算</h2>
+          <p class="pillar-lead">一层里反复做的事：让 token 互相看见，再各自做一次非线性变换。</p>
+          <ul class="chapters">
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">1. 自注意力（Self-Attention）与 Multi-Head</span><p class="ch-n">\(Q, K, V\) 各自的角色、为什么要除以 \(\sqrt{d_k}\)、因果掩码怎么挡住未来 token。数学联动：矩阵变换 + Softmax。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. 残差流、归一化与 FFN</span><p class="ch-n">残差连接为什么让深层网络训得动，RMSNorm 与 SwiGLU 在干什么。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">3. 现代大模型架构演进（结合 DeepSeek）</span><p class="ch-n">注意力压缩：MHA → GQA → MLA。参数稀疏化：MoE 专家路由与负载均衡。训练目标扩展：MTP（多 token 预测）。</p></div></li>
+          </ul>
+        </article>
+
+        <article class="pillar" id="pretrain">
+          <p class="pillar-k">Part III · 待补</p>
+          <h2>预训练：只靠「猜下一个词」怎么学出知识</h2>
+          <p class="pillar-lead">目标看起来很窄，数据和参数足够大时，续写会逼出语法、事实和一点推理。</p>
+          <ul class="chapters">
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">1. Next-Token Prediction 与交叉熵损失</span><p class="ch-n">语言建模的本质是拟合条件概率分布。数学联动：概率分布 + 信息论 · 交叉熵。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. 训练循环：反向传播与优化器</span><p class="ch-n">一次前向 / 反向怎么更新千亿参数，AdamW、梯度裁剪与学习率预热 / 衰减。数学联动：微积分与最优化。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">3. Scaling Laws 与分布式训练直觉</span><p class="ch-n">参数量、数据量、算力的配比直觉，以及 DP / TP / PP 各自切的是什么。</p></div></li>
+          </ul>
+        </article>
+
+        <article class="pillar live" id="post-training">
+          <p class="pillar-k">Part IV · 已发布</p>
+          <h2>后训练与思考能力：从「会续写」到「会推理」</h2>
+          <p class="pillar-lead">基座会接着写。后训练教它按指令作答、按偏好说话，并在可验证的题上练思考。</p>
+          <ul class="chapters">
+            <li><a href="sft.html"><span class="ch-k">笔记</span><span class="ch-t">1. 监督微调（SFT）</span><p class="ch-n">怎么把只会续写的基座模型，变成会对话、会按步骤解题的助手。数学联动：条件概率与最大似然。</p></a></li>
+            <li><a href="rlhf-ppo-dpo.html"><span class="ch-k">笔记</span><span class="ch-t">2. 偏好对齐：RLHF、PPO 与 DPO</span><p class="ch-n">奖励模型、策略梯度（REINFORCE → Baseline → Actor-Critic → PPO 截断），DPO 的对比思路，以及为什么必须加 KL 惩罚。数学联动：拉格朗日乘子与梯度。</p></a></li>
+            <li><a href="reasoning-grpo.html"><span class="ch-k">笔记</span><span class="ch-t">3. 推理模型与 GRPO（DeepSeek-R1 路线）</span><p class="ch-n">可验证奖励如何催生自检与回溯，GRPO 如何用组内相对奖励省掉独立 Critic，以及「深度思考」本质仍是 Next-Token 预测。</p></a></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">大模型原理</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="llm.js"></script>
+</body>
+</html>

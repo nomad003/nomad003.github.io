@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="奖励模型、REINFORCE 到 PPO 截断、DPO 的对比思路，以及 KL 惩罚为什么能防止钻空子。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="偏好对齐：RLHF、PPO 与 DPO">
+  <meta property="og:description" content="奖励模型、REINFORCE 到 PPO 截断、DPO 的对比思路，以及 KL 惩罚为什么能防止钻空子。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/llm/rlhf-ppo-dpo.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>偏好对齐：RLHF、PPO 与 DPO · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/llm/rlhf-ppo-dpo.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 模型笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">大模型原理</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="llm-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">大模型原理</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">偏好对齐：RLHF、PPO 与 DPO</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>后训练与思考能力</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>四 · 2</span>
+      </p>
+      <h1>偏好对齐：RLHF、PPO 与 DPO</h1>
+      <p class="deck">SFT 只会模仿示范。偏好对齐要回答另一件事：同一问题的两种答法，人更喜欢哪一种。奖励模型把比较变成一个分数，策略梯度按分数改生成概率；KL 惩罚则防止模型钻奖励的空子。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#why">示范不够用的时候</a></li>
+        <li><a href="#rm">奖励模型：把偏好收成一个数</a></li>
+        <li><a href="#pg">策略梯度与 REINFORCE</a></li>
+        <li><a href="#baseline">Baseline 与 Actor-Critic</a></li>
+        <li><a href="#ppo">PPO：别让一步迈太大</a></li>
+        <li><a href="#kl">KL 惩罚：不要离开参考模型太远</a></li>
+        <li><a href="#dpo">DPO：不显式训练奖励模型</a></li>
+        <li><a href="#math">数学联动</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="why">示范不够用的时候</h2>
+      <p>SFT 假设「示范里的回答就是该学的」。可同一问题往往有许多合格答法：更短、更稳、更少废话、更少一本正经地胡说。人很难把每一种好答法都写成示范，却比较容易在两个现成回答里指出更好的那个。</p>
+      <p>偏好对齐就吃这种比较数据。经典的 RLHF（Reinforcement Learning from Human Feedback）分三截：先 SFT 得到一个会对话的参考策略；再用人的比较训练奖励模型；最后用强化学习提高奖励，同时拉住策略，不让它离开参考模型太远。</p>
+      <p>把语言模型放进强化学习的语言里：状态是「提示 + 已经生成的 token」，动作是下一个 token，一条回答就是一条轨迹。奖励常常要等整段写完才由奖励模型给出，中间每一步还可以扣一点 KL。动作空间就是词表，所以这里用的是直接学策略的方法，而不是给每个词维护一张 Q 表。</p>
+
+      <h2 id="rm">奖励模型：把偏好收成一个数</h2>
+      <p>人给出的是比较：对提示 \(x\)，回答 \(y_w\) 优于 \(y_l\)。奖励模型 \(r_\phi(x,y)\) 给整段回答打一个标量分。常用 Bradley–Terry 模型，把「\(y_w\) 赢」的概率写成</p>
+      $$
+      P(y_w\succ y_l\mid x)
+      =\sigma\bigl(r_\phi(x,y_w)-r_\phi(x,y_l)\bigr),
+      $$
+      <p>其中 \(\sigma\) 是 logistic 函数。训练时最大化这些比较的似然，等价于让赢家的分数高于输家。奖励模型通常从 SFT 模型改一个打分头而来，这样它和后面要优化的策略说的是同一种语言。</p>
+      <div class="note-box">
+        <h3>奖励模型不是真理</h3>
+        <p>它拟合的是标注者的比较，不是「客观上唯一正确的回答」。长度、礼貌、特定套话，都可能被标成高分。策略一旦专门去抬这个分数，就会出现奖励黑客：回答变得又长又满，奖励模型很满意，人读起来却空。后面的 KL 惩罚，首先就是为了挡住这种钻空子。</p>
+      </div>
+
+      <h2 id="pg">策略梯度与 REINFORCE</h2>
+      <p>策略就是语言模型 \(\pi_\theta\)。一条回答 \(y\) 的回报记为 \(R(x,y)\)，目标是提高期望回报</p>
+      $$
+      J(\theta)=\mathbb{E}_{y\sim\pi_\theta(\cdot\mid x)}\bigl[R(x,y)\bigr].
+      $$
+      <p>直接对 \(J\) 求导会碰到两堵墙：所有可能回答枚举不完；\(P_\theta(y\mid x)\) 对 \(\theta\) 的依赖藏在连乘的 Softmax 里。对数导数技巧把第一堵墙拆开：</p>
+      $$
+      \nabla_\theta P_\theta(y\mid x)
+      =P_\theta(y\mid x)\,\nabla_\theta\log P_\theta(y\mid x),
+      $$
+      <p>于是</p>
+      $$
+      \nabla_\theta J(\theta)
+      =\mathbb{E}\bigl[\nabla_\theta\log\pi_\theta(y\mid x)\,R(x,y)\bigr].
+      $$
+      <p>期望可以用采样平均来估：让当前模型自己写出若干回答，分高的提高其概率，分低的降低。自回归模型里</p>
+      $$
+      \log\pi_\theta(y\mid x)
+      =\sum_{t=1}^{T}\log\pi_\theta(y_t\mid x,y_{&lt;t}),
+      $$
+      <p>所以整段的对数概率梯度，就是各步 token 对数概率梯度之和。这就是 REINFORCE 在语言模型上的样子。</p>
+      <div class="example">
+        <h3>分高就提高，分低就降低</h3>
+        <p>同一提示采样两条回答。甲得分 \(+2\)，乙得分 \(-1\)。REINFORCE 会提高甲整段每个 token 的概率，降低乙的概率。它不管甲的哪一句真正贡献了高分，整段共享同一个回报，所以方差很大。</p>
+      </div>
+      <p>还有一个实际问题：如果所有回报都是正数，差的回答也会被提高概率，只是提高得少。比较合理的信号是「比平常好还是差」，这就引出 baseline。</p>
+
+      <h2 id="baseline">Baseline 与 Actor-Critic</h2>
+      <p>从回报里减去一个不依赖当前动作的基准 \(b\)，</p>
+      $$
+      \nabla_\theta J
+      =\mathbb{E}\bigl[\nabla_\theta\log\pi_\theta(y\mid x)\,\bigl(R(x,y)-b\bigr)\bigr],
+      $$
+      <p>只要 \(b\) 不依赖这次采样到的回答，减去它不改变梯度的期望，却能明显降低方差。直觉是：平均分若是 \(0.5\)，得 \(1.2\) 才是表扬，得 \(0.1\) 就是惩罚。</p>
+      <p>最好的状态基准是价值函数 \(V(s)\)：站在当前前缀，按当前策略继续写下去，期望还能拿多少回报。Actor 负责出下一个 token，Critic 负责估 \(V\)。优势</p>
+      $$
+      A_t=G_t-V(s_t)
+      $$
+      <p>表示「这一步之后的实际回报，比 Critic 事先估计的好多少」。一步估计可用 TD 误差</p>
+      $$
+      \delta_t=r_t+\gamma V(s_{t+1})-V(s_t).
+      $$
+      <p>例如 \(V(s_t)=0.4\)，这一步奖励 \(0.1\)，下一步价值 \(0.6\)，\(\gamma=1\) 时 \(\delta_t=0.3\)。有了逐步的优势，就不必等整段结束才知道每一步该不该加强。GAE 则是把一步和多步估计加权混合，在偏差和方差之间折中。</p>
+      <div class="note-box">
+        <h3>Critic 是辅助，不是另一套生成器</h3>
+        <p>部署时真正写字的仍是 Actor，也就是语言模型本身。Critic 只在训练时提供 baseline 和优势。它估得不准，策略更新就会吵；它本身也要跟着数据学。后面的 GRPO 会问：如果同一道题能采样一组回答，能不能用组内平均分代替这个独立的 Critic。</p>
+      </div>
+
+      <h2 id="ppo">PPO：别让一步迈太大</h2>
+      <p>策略梯度的数据由当前策略自己产生。一步更新过大，新策略会离开采集数据的旧策略，重要性比率失真，训练容易崩。而且旧回答用一次就丢掉，样本效率也差。PPO 用新旧策略的概率比限制这一步能走多远：</p>
+      $$
+      r_t(\theta)
+      =\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{old}}(a_t\mid s_t)},
+      $$
+      $$
+      L^{\mathrm{CLIP}}
+      =\mathbb{E}\Bigl[\min\bigl(r_t(\theta)A_t,\;
+      \mathrm{clip}(r_t(\theta),1-\varepsilon,1+\varepsilon)A_t\bigr)\Bigr].
+      $$
+      <p>\(\varepsilon\) 常取 \(0.2\)，把比率限制在 \([0.8,1.2]\) 附近再取悲观的那一侧。优势为正时，概率比再大也不给额外好处；优势为负时，概率比再小也不再继续重罚。这样同一批旧回答可以做多个 epoch 的小步更新。</p>
+      <p>在 RLHF 里，\(\pi_{\mathrm{old}}\) 是采集这批回答时的策略；参考模型 \(\pi_{\mathrm{ref}}\) 通常是 SFT 之后冻住的那一份，专门用来算 KL，两者不要混成同一个符号。PPO 管的是「相对刚才那一版不要跳太猛」，KL 管的是「相对 SFT 参考不要跑太远」。</p>
+
+      <h2 id="kl">KL 惩罚：不要离开参考模型太远</h2>
+      <p>若只最大化奖励模型的分数，策略会去找奖励模型的漏洞。RLHF 因此在目标里减去一项相对参考策略的 KL：</p>
+      $$
+      \max_\pi\;
+      \mathbb{E}_{y\sim\pi(\cdot\mid x)}\bigl[r(x,y)\bigr]
+      -\beta\,D_{\mathrm{KL}}\bigl(\pi(\cdot\mid x)\,\|\,\pi_{\mathrm{ref}}(\cdot\mid x)\bigr).
+      $$
+      <p>KL 大，说明新策略在同样提示下给出的 token 分布已经和 SFT 模型差很多。\(\beta\) 大，模型更保守；\(\beta\) 小，更容易为了奖励而改口吻、改长度、改拒绝方式。</p>
+      <div class="callout">
+        <h3>\(\beta\) 可以看成拉格朗日乘子</h3>
+        <p>若原来的问题是「奖励尽量大，同时 KL 不超过某个上限」，那么 \(\beta\) 就是这项 KL 约束的拉格朗日乘子：上限越紧，偏离参考模型的价格越高。实现里 \(\beta\) 常常手动设定，或按日程、按当前 KL 自适应调整，并不总是把约束问题精确解出来的那个乘子。把它理解成「离开参考模型的价格」，比把它理解成每次都由 KKT 解出的常数更贴近训练。</p>
+      </div>
+      <p>同一图像也出现在 TRPO：策略更新被限制在 KL 球里。PPO 用截断近似这件事，RLHF 再额外相对 \(\pi_{\mathrm{ref}}\) 收一笔 KL 税。三者都在说：提高分数可以，但一步或一轮之内不要把分布改得面目全非。</p>
+
+      <h2 id="dpo">DPO：不显式训练奖励模型</h2>
+      <p>上面那条带 KL 的目标，对每个提示有闭式最优策略：</p>
+      $$
+      \pi^*(y\mid x)
+      =\frac{1}{Z(x)}\,\pi_{\mathrm{ref}}(y\mid x)\,
+      \exp\bigl(r(x,y)/\beta\bigr).
+      $$
+      <p>反过来解奖励：</p>
+      $$
+      r(x,y)
+      =\beta\log\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
+      +\beta\log Z(x).
+      $$
+      <p>\(Z(x)\) 只依赖提示。把它代回 Bradley–Terry，比较 \(y_w\) 和 \(y_l\) 时 \(Z(x)\) 消掉，奖励差只剩下两个策略的对数比。DPO（Direct Preference Optimization）不再单独训练 \(r_\phi\)，也不再跑 PPO 采样循环，而是直接让当前策略 \(\pi_\theta\) 去拟合这种隐含奖励：</p>
+      $$
+      \mathcal L_{\mathrm{DPO}}
+      =-\log\sigma\Biggl(
+      \beta\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}
+      -\beta\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}
+      \Biggr).
+      $$
+      <p>直觉很直接：相对参考模型，提高赢家回答的概率，压低输家回答的概率；\(\beta\) 仍扮演「不要离参考太远」的温度。DPO 实现更短，没有独立奖励模型和 Critic，但它吃的是离线比较对。若偏好数据覆盖不到当前策略会写出的新花样，它也没有 PPO 那种「边生成边打分」的机会去纠正。</p>
+      <div class="note-box">
+        <h3>DPO 不是「没有 KL」</h3>
+        <p>推导起点仍是带 KL 的 RLHF 目标。\(\beta\) 出现在损失里，继续标出偏离 \(\pi_{\mathrm{ref}}\) 的价格。它省掉的是显式奖励模型和在线强化学习，不是「对齐可以不管参考模型」。</p>
+      </div>
+      <p>无论 PPO 还是 DPO，生成机制都没有换成另一种解码器。它们改变的是 \(\pi_\theta\) 在各个 token 上的概率：更像高奖励或更受偏好的那些序列，变得更容易被 next-token 采样出来。</p>
+
+      <section class="ai-link" id="math">
+        <h2>数学联动</h2>
+        <p>策略梯度是梯度上升：最大化 \(J(\theta)\) 时沿 \(+\nabla J\) 走。步长、地形和「一步迈太大就会越过」，见 <a href="../math/gradient-descent.html">梯度下降与收敛证明</a>。对数导数、Softmax 对 logits 的局部斜率，最终都要靠链式法则传回参数，见 <a href="../math/partial-derivatives.html">偏导数、梯度与多元链式法则</a>。</p>
+        <p>KL 惩罚系数 \(\beta\) 与约束优化的关系，见 <a href="../math/constrained-optimization.html">带约束的优化：拉格朗日乘子与 KKT</a>。那一篇已经写过：把 \(\beta\) 先看成 KL 约束的价格，再看实现里它是固定超参还是自适应量。奖励模型的比较似然，则回到 <a href="../math/bayes-intuition.html">条件概率、似然与贝叶斯直觉</a> 和 <a href="../math/mle-map.html">MLE 与 MAP</a>。</p>
+        <p>信息论支柱里的 KL 散度专文还在规划。目前可以先把 \(D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})\) 读成「新策略相对参考策略多付的编码代价」：分布越不像，惩罚越大。</p>
+        <p>下一篇把奖励换成可核对的对错，看推理模型怎样在数学和代码上练出更长的思考，以及 GRPO 怎样用组内相对奖励省掉独立 Critic。</p>
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="sft.html"><span class="dir">上一篇</span><span class="ttl">监督微调（SFT）</span></a>
+      <a class="next" href="reasoning-grpo.html"><span class="dir">下一篇</span><span class="ttl">推理模型与 GRPO</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">大模型原理</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="llm.js"></script>
+</body>
+</html>
