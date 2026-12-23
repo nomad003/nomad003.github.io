@@ -56,13 +56,6 @@
     });
   }
 
-  var today = document.getElementById("today");
-  if (today) {
-    var d = new Date();
-    var weeks = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-    today.textContent = (d.getMonth() + 1) + "月" + d.getDate() + "日 " + weeks[d.getDay()];
-  }
-
   function esc(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;")
@@ -76,21 +69,18 @@
     if (!items.length) {
       return '<p class="empty">持续整理中</p>';
     }
-    var html = '<ul class="notes">';
+    var html = '<div class="note-chips">';
     for (var i = 0; i < items.length; i++) {
       var item = items[i] || {};
       var title = esc(item.title || "");
-      var note = item.note ? '<p class="note-n">' + esc(item.note) + "</p>" : "";
-      var inner = '<span class="note-t">' + title + "</span>" + note;
-      var compact = item.note ? "" : " compact";
       if (item.href) {
         var extra = /^https?:/i.test(item.href) ? ' rel="noreferrer"' : "";
-        html += '<li><a class="note' + compact + '" href="' + esc(item.href) + '"' + extra + ">" + inner + "</a></li>";
+        html += '<a class="note-chip" href="' + esc(item.href) + '"' + extra + ">" + title + "</a>";
       } else {
-        html += '<li><div class="note' + compact + '">' + inner + "</div></li>";
+        html += '<span class="note-chip">' + title + "</span>";
       }
     }
-    html += "</ul>";
+    html += "</div>";
     return html;
   }
 
@@ -104,12 +94,11 @@
       var href = esc(col.href || "#");
       html += '<article class="note-col" id="learn-' + esc(col.id) + '">';
       html += '<header class="note-h">';
-      html += '<h3><a href="' + href + '">' + esc(col.title) + "</a></h3>";
+      html += '<h3><a href="' + href + '">' + esc(col.title) + " →</a></h3>";
       if (col.count) html += '<span class="count">' + esc(col.count) + "</span>";
       html += "</header>";
       if (col.blurb) html += '<p class="note-blurb">' + esc(col.blurb) + "</p>";
       html += renderNotes(col);
-      html += '<a class="note-go" href="' + href + '">进入专栏 →</a>';
       html += "</article>";
     }
     grid.innerHTML = html;

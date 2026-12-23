@@ -48,7 +48,7 @@
   }
   </script>
 </head>
-<body>
+<body class="home">
   <a class="skip" href="#learn">跳到学习</a>
 
   <header class="top">
@@ -80,15 +80,14 @@
   <main id="top">
     <section class="hero" aria-labelledby="hero-name">
       <p class="kicker">
-        <span id="today">公开主页</span>
+        <span>上海</span>
         <span class="dot" aria-hidden="true"></span>
         <span>游戏后端</span>
         <span class="dot" aria-hidden="true"></span>
         <a rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
       </p>
       <h1 id="hero-name">Nomad</h1>
-      <p class="lede">在上海做游戏服务器。也看内核和 Linux。正在整理数学、大模型原理、AI Infra 和 Agent 的笔记。</p>
-      <p class="lede en" lang="en">Game backend in Shanghai. Notes on math, models, AI infra, and agents.</p>
+      <p class="lede">做游戏服务器，也看内核和 Linux。这里整理数学、大模型原理、AI Infra 与 Agent 的系统笔记。</p>
     </section>
 
     <section id="learn" class="block">
@@ -97,91 +96,46 @@
           <p class="sec-k">Knowledge</p>
           <h2>学习</h2>
         </div>
-        <p class="sec-s">四个专栏。点标题进入目录，下面是系列和已发布的篇目。</p>
       </div>
 
       <div class="learn-grid" id="learn-grid">
         <noscript>
           <article class="note-col">
-            <header class="note-h"><h3><a href="math/">数学</a></h3><span class="count">8 篇</span></header>
+            <header class="note-h"><h3><a href="math/">数学 →</a></h3><span class="count">8 篇</span></header>
             <p class="note-blurb">AI 的四大数学基石：骨架、训练引擎、世界观与尺子。</p>
-            <ul class="notes">
-              <li>
-                <a class="note" href="math/#calculus">
-                  <span class="note-t">微积分与最优化</span>
-                  <p class="note-n">训练引擎。四篇。</p>
-                </a>
-              </li>
-              <li>
-                <a class="note" href="math/#bayes">
-                  <span class="note-t">概率统计与贝叶斯</span>
-                  <p class="note-n">世界观。四篇。</p>
-                </a>
-              </li>
-            </ul>
-            <a class="note-go" href="math/">进入专栏 →</a>
+            <div class="note-chips">
+              <a class="note-chip" href="math/#calculus">微积分与最优化</a>
+              <a class="note-chip" href="math/#bayes">概率统计与贝叶斯</a>
+            </div>
           </article>
           <article class="note-col">
-            <header class="note-h"><h3><a href="llm/">大模型原理</a></h3><span class="count">3 篇</span></header>
+            <header class="note-h"><h3><a href="llm/">大模型原理 →</a></h3><span class="count">3 篇</span></header>
             <p class="note-blurb">结构、训练，以及模型为什么能工作。</p>
-            <ul class="notes">
-              <li>
-                <a class="note" href="llm/sft.html">
-                  <span class="note-t">监督微调（SFT）</span>
-                  <p class="note-n">把续写收成对话和按步骤解题。</p>
-                </a>
-              </li>
-              <li>
-                <a class="note" href="llm/rlhf-ppo-dpo.html">
-                  <span class="note-t">偏好对齐：RLHF、PPO 与 DPO</span>
-                  <p class="note-n">奖励模型、策略梯度与 KL 惩罚。</p>
-                </a>
-              </li>
-              <li>
-                <a class="note" href="llm/reasoning-grpo.html">
-                  <span class="note-t">推理模型与 GRPO</span>
-                  <p class="note-n">可验证奖励与组内相对优势。</p>
-                </a>
-              </li>
-            </ul>
-            <a class="note-go" href="llm/">进入专栏 →</a>
+            <div class="note-chips">
+              <a class="note-chip" href="llm/sft.html">监督微调 SFT</a>
+              <a class="note-chip" href="llm/rlhf-ppo-dpo.html">RLHF / PPO / DPO</a>
+              <a class="note-chip" href="llm/reasoning-grpo.html">推理模型与 GRPO</a>
+            </div>
           </article>
           <article class="note-col">
-            <header class="note-h"><h3><a href="infra/">AI Infra</a></h3><span class="count">33 课</span></header>
+            <header class="note-h"><h3><a href="infra/">AI Infra →</a></h3><span class="count">33 课</span></header>
             <p class="note-blurb">推理引擎、多卡并行、训练通信、集群调度，以及在线部署。</p>
-            <ul class="notes">
-              <li><a class="note compact" href="infra/#engine"><span class="note-t">单卡与引擎</span></a></li>
-              <li><a class="note compact" href="infra/#parallel"><span class="note-t">多卡并行</span></a></li>
-              <li><a class="note compact" href="infra/#train"><span class="note-t">训练与通信</span></a></li>
-              <li><a class="note compact" href="infra/#sched"><span class="note-t">调度容错</span></a></li>
-              <li><a class="note compact" href="infra/#serve"><span class="note-t">部署可观测</span></a></li>
-            </ul>
-            <a class="note-go" href="infra/">进入专栏 →</a>
+            <div class="note-chips">
+              <a class="note-chip" href="infra/#engine">单卡与引擎</a>
+              <a class="note-chip" href="infra/#parallel">多卡并行</a>
+              <a class="note-chip" href="infra/#train">训练与通信</a>
+              <a class="note-chip" href="infra/#sched">调度容错</a>
+              <a class="note-chip" href="infra/#serve">部署可观测</a>
+            </div>
           </article>
           <article class="note-col">
-            <header class="note-h"><h3><a href="agent/">Agent</a></h3><span class="count">2 篇 · 1 专题</span></header>
+            <header class="note-h"><h3><a href="agent/">Agent →</a></h3><span class="count">2 篇 · 1 专题</span></header>
             <p class="note-blurb">运行时、工具调用，以及代码助手。</p>
-            <ul class="notes">
-              <li>
-                <a class="note" rel="noreferrer" href="https://pi-analysis-apv.pages.dev">
-                  <span class="note-t">图解 Pi Agent</span>
-                  <p class="note-n">开源项目 pi 的架构图解。</p>
-                </a>
-              </li>
-              <li>
-                <a class="note" href="agent/security-sandbox.html">
-                  <span class="note-t">Agent 安全与沙箱</span>
-                  <p class="note-n">把模型当不可信组件，约束放在系统层。</p>
-                </a>
-              </li>
-              <li>
-                <a class="note" href="agent/five-year-papers.html">
-                  <span class="note-t">近五年 Agent 论文与方向全景</span>
-                  <p class="note-n">十二个方向、代表论文与未解难题。</p>
-                </a>
-              </li>
-            </ul>
-            <a class="note-go" href="agent/">进入专栏 →</a>
+            <div class="note-chips">
+              <a class="note-chip" rel="noreferrer" href="https://pi-analysis-apv.pages.dev">图解 Pi Agent ↗</a>
+              <a class="note-chip" href="agent/security-sandbox.html">安全与沙箱</a>
+              <a class="note-chip" href="agent/five-year-papers.html">近五年论文全景</a>
+            </div>
           </article>
         </noscript>
       </div>
@@ -193,64 +147,33 @@
           <p class="sec-k">Work</p>
           <h2>项目</h2>
         </div>
-        <p class="sec-s">公开仓库和可以打开的页面。</p>
       </div>
-      <div class="proj-grid">
-        <article class="proj featured">
-          <div class="proj-top">
-            <h3>n-workspace</h3>
-            <a class="quiet" rel="noreferrer" href="https://github.com/nomad003/n-workspace">GitHub</a>
-          </div>
-          <p class="proj-lead">个人生活与工作面板。</p>
-          <p>Vanilla JavaScript。今天、计划、知识与 Agent 放在同一套界面里。本页沿用它的中性色和靛蓝。</p>
-          <p class="proj-meta">JavaScript · CSS · <a rel="noreferrer" href="https://github.com/nomad003/n-workspace">github.com/nomad003/n-workspace</a></p>
-        </article>
-        <article class="proj">
-          <div class="proj-top">
-            <h3>pi-analysis</h3>
-            <a class="quiet" rel="noreferrer" href="https://github.com/nomad003/pi-analysis">GitHub</a>
-          </div>
-          <p>开源项目 earendil-works/pi 的架构图解。中英双语、手工 SVG 和幻灯片。</p>
-          <p class="proj-meta"><a rel="noreferrer" href="https://pi-analysis-apv.pages.dev">pi-analysis-apv.pages.dev</a></p>
-        </article>
-        <article class="proj">
-          <div class="proj-top">
-            <h3>本站</h3>
-            <a class="quiet" rel="noreferrer" href="https://github.com/nomad003/nomad003.github.io">源码</a>
-          </div>
-          <p>nomad003.github.io。静态 HTML，由 GitHub Pages 从 main 根目录发布。</p>
-          <p class="proj-meta">HTML · CSS · JS</p>
-        </article>
-      </div>
-    </section>
-
-    <section id="about" class="block">
-      <div class="sec-h">
-        <div>
-          <p class="sec-k">Profile</p>
-          <h2>关于</h2>
+      <div class="proj-list">
+        <div class="proj-row">
+          <a class="proj-name" rel="noreferrer" href="https://github.com/nomad003/n-workspace">n-workspace</a>
+          <span class="proj-desc">个人生活与工作面板。</span>
+          <a class="proj-tag" rel="noreferrer" href="https://github.com/nomad003/n-workspace">GitHub</a>
         </div>
-      </div>
-      <div class="about-grid">
-        <div class="about-copy">
-          <p>在上海做游戏服务器。也看操作系统内核和 Linux。最近在看 Agent 的运行时和代码助手。</p>
-          <p><a href="#projects">n-workspace</a> 是自己用的面板。学习笔记按四个专栏放在本页。</p>
+        <div class="proj-row">
+          <a class="proj-name" rel="noreferrer" href="https://github.com/nomad003/pi-analysis">pi-analysis</a>
+          <span class="proj-desc">开源项目 pi 的架构图解。</span>
+          <a class="proj-tag" rel="noreferrer" href="https://pi-analysis-apv.pages.dev">pages.dev</a>
         </div>
-        <dl class="facts">
-          <div><dt>所在</dt><dd>上海</dd></div>
-          <div><dt>工作</dt><dd>游戏后端</dd></div>
-          <div><dt>内核</dt><dd>Linux</dd></div>
-          <div><dt>在读</dt><dd>数学 · 模型 · Infra · Agent</dd></div>
-          <div><dt>GitHub</dt><dd><a rel="noreferrer" href="https://github.com/nomad003">nomad003</a></dd></div>
-        </dl>
+        <div class="proj-row">
+          <a class="proj-name" href="./">本站</a>
+          <span class="proj-desc">nomad003.github.io，静态页面。</span>
+          <a class="proj-tag" rel="noreferrer" href="https://github.com/nomad003/nomad003.github.io">源码</a>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="foot">
     <span>© 2026 Nomad</span>
-    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+    <span aria-hidden="true">·</span>
     <span>上海</span>
+    <span aria-hidden="true">·</span>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
   </footer>
 
   <script src="learning.js"></script>

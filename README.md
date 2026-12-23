@@ -19,14 +19,12 @@ python3 -m http.server 4173
 ```js
 {
   title: "条目名称",
-  href: "https://example.com/note",
-  note: "一句说明。",
-  kind: "笔记"
+  href: "https://example.com/note"
 }
 ```
 
 - `title` 必填。
-- `href`、`note`、`kind` 可省略。没有链接时只显示文字。
+- `href` 可省略。没有链接时只显示文字。
 - 栏目还是空的就保持 `items: []`，页面显示「持续整理中」。
 - 不要为还没写好的内容编造标题、日期或链接。
 

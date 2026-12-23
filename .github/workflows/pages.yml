@@ -41,7 +41,7 @@ jobs:
               "Nomad", "nomad003", "n-workspace", "pi-analysis", "游戏后端", "内核",
               "#5b63d3", "数学", "大模型原理", "AI Infra", "Agent",
               "https://pi-analysis-apv.pages.dev", "图解 Pi Agent", "infra/", "agent/",
-              "Agent 安全与沙箱", "近五年 Agent 论文", "进入专栏",
+              "安全与沙箱", "近五年论文全景",
           ]
           for item in required:
               if item not in text:
