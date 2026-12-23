@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Nomad，上海。游戏后端，内核与 Linux，Agent。GitHub：nomad003。">
-  <meta name="theme-color" content="#FBFBFA">
+  <meta name="description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：数学、大模型原理、大模型推理、Agent。GitHub：nomad003。">
+  <meta name="theme-color" content="#F7F6F3">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="Nomad">
-  <meta property="og:description" content="Nomad，上海。游戏后端，内核与 Linux，Agent。">
+  <meta property="og:description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：数学、大模型原理、大模型推理、Agent。">
   <meta property="og:type" content="profile">
   <meta property="og:url" content="https://nomad003.github.io/">
   <meta property="og:locale" content="zh_CN">
@@ -28,7 +28,7 @@
         el.setAttribute("data-theme", t);
         el.style.colorScheme = t;
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", t === "dark" ? "#111113" : "#FBFBFA");
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
       } catch (e) {}
     })();
   </script>
@@ -49,229 +49,166 @@
   </script>
 </head>
 <body>
-  <a class="skip" href="#about">跳到内容</a>
-  <aside class="side">
-    <a class="me" href="#top">
-      <span class="av" aria-hidden="true">n</span>
-      <span>
-        <span class="nm">Nomad</span>
-        <span class="ns">公开主页</span>
-      </span>
-    </a>
-    <div class="navh">页面</div>
-    <nav aria-label="页面">
-      <a class="ni on" href="#top" aria-current="true">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="2.2" width="4.6" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9.2" y="2.2" width="4.6" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.2" y="9.2" width="4.6" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9.2" y="9.2" width="4.6" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
-        <span>概览</span>
+  <a class="skip" href="#learn">跳到学习</a>
+
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="#top">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
       </a>
-      <a class="ni" href="#about">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.2" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.4 13.2c.7-2.2 2.3-3.3 4.6-3.3s3.9 1.1 4.6 3.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-        <span>关于</span>
-      </a>
-      <a class="ni" href="#focus">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13.4 4.6 8 7.4 2.6 4.6 8 1.8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.6 8 8 10.8 13.4 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.6 11.2 8 14 13.4 11.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>方向</span>
-        <span class="c">4</span>
-      </a>
-      <a class="ni" href="#projects">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 4.2h4.1l1.3 1.6H14.2V13H1.8V4.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-        <span>项目</span>
-        <span class="c">3</span>
-      </a>
-    </nav>
-    <div class="side-foot">
-      <a class="mono" rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
-      <div>公开页面</div>
+      <nav class="top-nav" aria-label="页面">
+        <a href="#learn">学习</a>
+        <a href="#projects">项目</a>
+        <a href="#about">关于</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
     </div>
-  </aside>
+  </header>
 
   <main id="top">
-    <header class="ph">
-      <div class="ph-row">
-        <div class="ph-main">
-          <p class="ctx">
-            <span id="today">公开主页</span>
-            <span class="sep" aria-hidden="true">/</span>
-            <span>上海 Shanghai</span>
-            <span class="sep" aria-hidden="true">/</span>
-            <a rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
-          </p>
-          <h1>Nomad</h1>
-          <p class="lede">游戏后端。内核、Linux，以及 Agent。 <span class="en" lang="en">Game backend, kernels, and agents.</span></p>
-        </div>
-        <div class="ph-act">
-          <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
-            <span class="when-light">深色</span>
-            <span class="when-dark">浅色</span>
-          </button>
-          <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
-        </div>
+    <section class="hero" aria-labelledby="hero-name">
+      <p class="kicker">
+        <span id="today">公开主页</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>游戏后端</span>
+        <span class="dot" aria-hidden="true"></span>
+        <a rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
+      </p>
+      <h1 id="hero-name">Nomad</h1>
+      <p class="lede">在上海做游戏服务器。也看内核和 Linux。正在整理数学、大模型原理、大模型推理和 Agent 的笔记。</p>
+      <p class="lede en" lang="en">Game backend in Shanghai. Notes on math, models, inference, and agents.</p>
+      <div class="hero-links">
+        <a class="chip" href="#learn">学习笔记</a>
+        <a class="chip" href="#projects">公开项目</a>
+        <a class="chip" rel="noreferrer" href="https://github.com/nomad003">github.com/nomad003</a>
       </div>
-      <div class="kpis">
-        <a class="kpi focus" href="#focus">
-          <div class="kpi-k">方向</div>
-          <div class="kpi-n">4</div>
-          <div class="kpi-s">游戏 · 内核 · Agent · 工具</div>
-        </a>
-        <a class="kpi" href="#projects">
-          <div class="kpi-k">公开仓库</div>
-          <div class="kpi-n">3</div>
-          <div class="kpi-s">n-workspace 等</div>
-        </a>
-        <a class="kpi" rel="noreferrer" href="https://github.com/nomad003">
-          <div class="kpi-k">开始</div>
-          <div class="kpi-n">2018</div>
-          <div class="kpi-s">GitHub · nomad003</div>
-        </a>
-        <div class="kpi">
-          <div class="kpi-k">所在</div>
-          <div class="kpi-n">上海</div>
-          <div class="kpi-s">Shanghai</div>
+    </section>
+
+    <section id="learn" class="block">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">Knowledge</p>
+          <h2>学习</h2>
         </div>
+        <p class="sec-s">四栏笔记。有内容的条目会列在对应栏目下。</p>
       </div>
-    </header>
 
-    <div class="body">
-      <section id="about">
-        <div class="sstrip">
-          <b>关于</b>
-          <span lang="en">About</span>
-        </div>
-        <div class="g12">
-          <article class="box c8">
-            <div class="box-h">
-              <h2>Nomad</h2>
-              <a class="box-m" rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
-            </div>
-            <div class="box-b prose">
-              <p>在上海做游戏服务器。也看操作系统内核和 Linux。最近在看 Agent 的运行时和代码助手。</p>
-              <p><a href="#projects">n-workspace</a> 是自己用的面板，vanilla JavaScript。这个主页用的是同一套字体和颜色。</p>
-            </div>
-          </article>
-          <article class="box c4">
-            <div class="box-h">
-              <h2>档案</h2>
-              <span class="box-m" lang="en">Profile</span>
-            </div>
-            <div class="rows">
-              <div class="row"><span class="k">所在</span><span class="v">上海</span></div>
-              <div class="row"><span class="k">工作</span><span class="v">游戏后端</span></div>
-              <div class="row"><span class="k">内核</span><span class="v">Linux</span></div>
-              <div class="row"><span class="k">Agent</span><span class="v">运行时、代码助手</span></div>
-              <a class="row" rel="noreferrer" href="https://github.com/nomad003"><span class="k">GitHub</span><span class="v">nomad003</span></a>
-              <a class="row" href="#projects"><span class="k">公开仓库</span><span class="v">3</span></a>
-            </div>
-          </article>
-        </div>
-      </section>
+      <div class="filters" id="learn-filters" role="tablist" aria-label="学习栏目">
+        <button class="filter on" type="button" role="tab" aria-selected="true" data-topic="all">全部</button>
+        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="math">数学</button>
+        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="llm">大模型原理</button>
+        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="infer">大模型推理</button>
+        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="agent">Agent</button>
+      </div>
 
-      <section id="focus">
-        <div class="sstrip">
-          <b>方向</b>
-          <span lang="en">Focus</span>
-          <span class="muted">4</span>
-        </div>
-        <div class="tgrid">
-          <article class="box focus">
-            <div class="box-h">
-              <h2>游戏后端</h2>
-              <span class="box-m" lang="en">Game backend</span>
-            </div>
-            <div class="box-b">
-              <p>游戏服务器。房间、状态同步，以及负载上来之后才会碰到的问题。</p>
-            </div>
-            <div class="box-f">服务器</div>
+      <div class="learn-grid" id="learn-grid">
+        <noscript>
+          <article class="note-col">
+            <header class="note-h"><h3>数学</h3><span>Math</span></header>
+            <p class="note-blurb">线性代数、概率，以及读模型时用到的推导。</p>
+            <p class="empty">持续整理中</p>
           </article>
-          <article class="box">
-            <div class="box-h">
-              <h2>内核与 Linux</h2>
-              <span class="box-m" lang="en">Kernels</span>
-            </div>
-            <div class="box-b">
-              <p>操作系统内核和 Linux。调度、内存、可观察性。</p>
-            </div>
-            <div class="box-f">内核 · Linux</div>
+          <article class="note-col">
+            <header class="note-h"><h3>大模型原理</h3><span>Models</span></header>
+            <p class="note-blurb">结构、训练，以及模型为什么能工作。</p>
+            <p class="empty">持续整理中</p>
           </article>
-          <article class="box">
-            <div class="box-h">
-              <h2>Agent</h2>
-              <span class="box-m" lang="en">Agents</span>
-            </div>
-            <div class="box-b">
-              <p>运行时、代码助手、知识库。工具调用和上下文。</p>
-            </div>
-            <div class="box-f">运行时</div>
+          <article class="note-col">
+            <header class="note-h"><h3>大模型推理</h3><span>Inference</span></header>
+            <p class="note-blurb">解码、缓存、批处理，以及延迟和吞吐。</p>
+            <p class="empty">持续整理中</p>
           </article>
-          <article class="box">
-            <div class="box-h">
-              <h2>个人工具</h2>
-              <span class="box-m" lang="en">Tooling</span>
-            </div>
-            <div class="box-b">
-              <p>自己用的面板和静态页面。Vanilla JS。</p>
-            </div>
-            <div class="box-f"><a href="#projects">n-workspace</a></div>
+          <article class="note-col">
+            <header class="note-h"><h3>Agent</h3><span>Agents</span></header>
+            <p class="note-blurb">运行时、工具调用，以及代码助手。</p>
+            <ul class="notes">
+              <li>
+                <a rel="noreferrer" href="https://pi-analysis-apv.pages.dev">图解 Pi Agent</a>
+                <p>开源项目 pi 的架构图解。</p>
+              </li>
+            </ul>
           </article>
-        </div>
-      </section>
+        </noscript>
+      </div>
+    </section>
 
-      <section id="projects">
-        <div class="sstrip">
-          <b>项目</b>
-          <span lang="en">Projects</span>
-          <span class="muted">3</span>
+    <section id="projects" class="block">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">Work</p>
+          <h2>项目</h2>
         </div>
-        <div class="g12">
-          <article class="box focus c8">
-            <div class="box-h">
-              <h2>n-workspace</h2>
-              <span class="box-m">重点</span>
-              <a class="link" rel="noreferrer" href="https://github.com/nomad003/n-workspace">GitHub</a>
-            </div>
-            <div class="box-b">
-              <p class="lead">个人生活与工作面板。</p>
-              <p class="prose">Vanilla JavaScript。今天、计划、知识与 Agent 放在同一套界面里：中性色，一种靛蓝，明暗主题。本页的字号、间距和颜色与它对齐。</p>
-              <div class="pills">
-                <span class="pill accent">JavaScript</span>
-                <span class="pill">CSS</span>
-                <span class="pill">vanilla</span>
-              </div>
-            </div>
-            <div class="box-f">最近更新 10/17 · <a rel="noreferrer" href="https://github.com/nomad003/n-workspace">github.com/nomad003/n-workspace</a></div>
-          </article>
-          <div class="stack c4">
-            <article class="box">
-              <div class="box-h">
-                <h2>pi-analysis</h2>
-                <a class="box-m" rel="noreferrer" href="https://github.com/nomad003/pi-analysis">GitHub</a>
-              </div>
-              <div class="box-b">
-                <p>开源项目 earendil-works/pi 的架构图解。中英双语、手工 SVG 和幻灯片，静态页面可离线阅读。</p>
-                <p><a rel="noreferrer" href="https://pi-analysis.pages.dev/">pi-analysis.pages.dev</a></p>
-              </div>
-              <div class="box-f">HTML · 最近更新 10/15</div>
-            </article>
-            <article class="box">
-              <div class="box-h">
-                <h2>本站</h2>
-                <a class="box-m" rel="noreferrer" href="https://github.com/nomad003/nomad003.github.io">源码</a>
-              </div>
-              <div class="box-b">
-                <p>nomad003.github.io。静态 HTML，由 GitHub Pages 从 main 根目录发布。</p>
-              </div>
-              <div class="box-f">HTML · CSS · JS</div>
-            </article>
+        <p class="sec-s">公开仓库和可以打开的页面。</p>
+      </div>
+      <div class="proj-grid">
+        <article class="proj featured">
+          <div class="proj-top">
+            <h3>n-workspace</h3>
+            <a class="quiet" rel="noreferrer" href="https://github.com/nomad003/n-workspace">GitHub</a>
           </div>
-        </div>
-      </section>
+          <p class="proj-lead">个人生活与工作面板。</p>
+          <p>Vanilla JavaScript。今天、计划、知识与 Agent 放在同一套界面里。本页沿用它的中性色和靛蓝。</p>
+          <p class="proj-meta">JavaScript · CSS · <a rel="noreferrer" href="https://github.com/nomad003/n-workspace">github.com/nomad003/n-workspace</a></p>
+        </article>
+        <article class="proj">
+          <div class="proj-top">
+            <h3>pi-analysis</h3>
+            <a class="quiet" rel="noreferrer" href="https://github.com/nomad003/pi-analysis">GitHub</a>
+          </div>
+          <p>开源项目 earendil-works/pi 的架构图解。中英双语、手工 SVG 和幻灯片。</p>
+          <p class="proj-meta"><a rel="noreferrer" href="https://pi-analysis-apv.pages.dev">pi-analysis-apv.pages.dev</a></p>
+        </article>
+        <article class="proj">
+          <div class="proj-top">
+            <h3>本站</h3>
+            <a class="quiet" rel="noreferrer" href="https://github.com/nomad003/nomad003.github.io">源码</a>
+          </div>
+          <p>nomad003.github.io。静态 HTML，由 GitHub Pages 从 main 根目录发布。</p>
+          <p class="proj-meta">HTML · CSS · JS</p>
+        </article>
+      </div>
+    </section>
 
-      <footer class="colophon">
-        <span>© 2026 Nomad</span>
-        <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
-        <span>上海</span>
-      </footer>
-    </div>
+    <section id="about" class="block">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">Profile</p>
+          <h2>关于</h2>
+        </div>
+      </div>
+      <div class="about-grid">
+        <div class="about-copy">
+          <p>在上海做游戏服务器。也看操作系统内核和 Linux。最近在看 Agent 的运行时和代码助手。</p>
+          <p><a href="#projects">n-workspace</a> 是自己用的面板。学习笔记按四个栏目放在本页。</p>
+        </div>
+        <dl class="facts">
+          <div><dt>所在</dt><dd>上海</dd></div>
+          <div><dt>工作</dt><dd>游戏后端</dd></div>
+          <div><dt>内核</dt><dd>Linux</dd></div>
+          <div><dt>在读</dt><dd>数学 · 模型 · 推理 · Agent</dd></div>
+          <div><dt>GitHub</dt><dd><a rel="noreferrer" href="https://github.com/nomad003">nomad003</a></dd></div>
+        </dl>
+      </div>
+    </section>
   </main>
+
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+    <span>上海</span>
+  </footer>
+
+  <script src="learning.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
