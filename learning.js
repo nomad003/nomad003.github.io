@@ -48,7 +48,20 @@ window.LEARNING = [
     title: "大模型原理",
     en: "Models",
     blurb: "结构、训练，以及模型为什么能工作。",
-    items: []
+    items: [
+      {
+        title: "大模型原理总览",
+        href: "llm/",
+        note: "大纲总览。输入、架构与预训练仍在规划，后训练已有正文。",
+        kind: "大纲"
+      },
+      {
+        title: "后训练与思考能力",
+        href: "llm/#post-training",
+        note: "从会续写到会推理。SFT、RLHF / PPO / DPO 与 GRPO，三篇。",
+        kind: "系列"
+      }
+    ]
   },
   {
     id: "infer",

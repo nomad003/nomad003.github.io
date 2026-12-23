@@ -601,12 +601,14 @@ main {
   .empty { margin-top: 8px; padding-top: 4px; }
 }
 
-/* Math notes: overview and article pages. Same paper, type, and indigo. */
+/* Math and model notes: overview and article pages. Same paper, type, and indigo. */
 
-.math-main {
+.math-main,
+.llm-main {
   max-width: 760px;
 }
-.math-main.wide {
+.math-main.wide,
+.llm-main.wide {
   max-width: var(--page);
 }
 
@@ -627,15 +629,18 @@ main {
 .crumb a:hover { color: var(--accent); }
 .crumb .here { color: var(--text-2); }
 
-.math-hero {
+.math-hero,
+.llm-hero {
   padding: 18px 0 8px;
 }
-.math-hero h1 {
+.math-hero h1,
+.llm-hero h1 {
   margin: 0;
   font-size: clamp(28px, 5vw, 36px);
   font-weight: 650;
 }
-.math-hero .lede {
+.math-hero .lede,
+.llm-hero .lede {
   max-width: 40rem;
 }
 
@@ -893,7 +898,8 @@ main {
 }
 
 @media (max-width: 720px) {
-  .math-hero { padding-top: 8px; }
+  .math-hero,
+  .llm-hero { padding-top: 8px; }
   .article .deck { font-size: var(--fs-3); }
   .pager { grid-template-columns: 1fr; }
   .pager .next { text-align: left; }

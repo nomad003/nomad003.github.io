@@ -1,6 +1,6 @@
 # nomad003.github.io
 
-[Nomad](https://nomad003.github.io) 的公开主页。游戏后端，也看内核、Linux。学习笔记分成四栏：数学、大模型原理、大模型推理、Agent。数学专栏在 [`/math/`](math/)：大纲是「AI 的四大数学基石」，微积分与最优化、概率统计与贝叶斯已有正文。公式用本仓库内的 KaTeX 渲染。静态 HTML / CSS / JS，无构建，无统计。
+[Nomad](https://nomad003.github.io) 的公开主页。游戏后端，也看内核、Linux。学习笔记分成四栏：数学、大模型原理、大模型推理、Agent。数学专栏在 [`/math/`](math/)：大纲是「AI 的四大数学基石」，微积分与最优化、概率统计与贝叶斯已有正文。大模型原理在 [`/llm/`](llm/)：大纲是「从输入文本到会思考的模型」，后训练三篇已有正文。公式用本仓库内的 KaTeX 渲染。静态 HTML / CSS / JS，无构建，无统计。
 
 ## 预览
 
@@ -32,7 +32,7 @@ python3 -m http.server 4173
 
 四个栏目的 `id` 是 `math`、`llm`、`infer`、`agent`。页上的筛选按钮按这些 `id` 工作。
 
-数学文章页共用 [`styles.css`](styles.css)、[`main.js`](main.js) 和 [`math/math.js`](math/math.js)。KaTeX 放在 [`vendor/katex/`](vendor/katex/)。
+数学文章页共用 [`styles.css`](styles.css)、[`main.js`](main.js) 和 [`math/math.js`](math/math.js)。大模型原理页同样共用这些样式与脚本，公式渲染在 [`llm/llm.js`](llm/llm.js)。KaTeX 放在 [`vendor/katex/`](vendor/katex/)。
 
 ## GitHub Pages
 

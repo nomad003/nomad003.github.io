@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="基座只会续写。SFT 用示范把续写收成对话和按步骤解题，损失仍是 next-token 交叉熵。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="监督微调（SFT）">
+  <meta property="og:description" content="基座只会续写。SFT 用示范把续写收成对话和按步骤解题，损失仍是 next-token 交叉熵。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/llm/sft.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>监督微调（SFT） · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/llm/sft.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 模型笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">大模型原理</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="llm-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">大模型原理</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">监督微调（SFT）</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>后训练与思考能力</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>四 · 1</span>
+      </p>
+      <h1>监督微调（SFT）</h1>
+      <p class="deck">预训练结束时，模型已经会接着写。它还不会稳定地当助手：看见问题，可能继续把问题写长，而不是作答。SFT 给它看示范，把「续写」收成「按指令回答」。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#base">基座只会续写</a></li>
+        <li><a href="#demo">示范：先写步骤，再写答案</a></li>
+        <li><a href="#loss">损失仍是 next-token</a></li>
+        <li><a href="#template">对话模板与角色</a></li>
+        <li><a href="#limit">SFT 改了什么，没改什么</a></li>
+        <li><a href="#math">数学联动</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="base">基座只会续写</h2>
+      <p>预训练的目标很窄：给定前面的 token，预测下一个。语料是网页、书籍、代码，模型学到的是「这段文字后面通常接什么」。所以你丢给它一句</p>
+      <div class="example">
+        <h3>同一句话，两种续写</h3>
+        <p>「请计算 \(17\times 24\)。」基座可能接着写「请计算 \(18\times 24\)。」或者「这是小学乘法。」因为它在训练时见过的，多半是题目列表、教材段落，而不是「用户提问、助手作答」这种轮次。</p>
+      </div>
+      <p>知识往往已经在参数里。缺的是<strong>行为格式</strong>：把输入当成指令，把输出收成回答，需要时先写步骤再给结论。SFT（Supervised Fine-Tuning，监督微调）做的就是这件事：用人工或模型写好的「指令 → 回答」对，继续做语言模型训练。</p>
+
+      <h2 id="demo">示范：先写步骤，再写答案</h2>
+      <p>一条 SFT 样本通常长这样：用户提出问题，助手给出完整回答。对数学题，好的示范不是只写「\(408\)」，而是先写步骤，再写答案：</p>
+      <div class="example">
+        <h3>一条解题示范</h3>
+        <p>用户：计算 \(17\times 24\)。<br>
+        助手：先把 \(24\) 拆成 \(20+4\)。\(17\times 20=340\)，\(17\times 4=68\)，相加得 \(408\)。所以答案是 \(408\)。</p>
+      </div>
+      <p>模型在这些示范上做 next-token 预测时，会反复看到：接到「计算」这类指令后，应该展开中间步骤，最后给出可核对的结果。步骤本身也变成了要拟合的 token 序列。这就是常说的把基座的「生续写」对齐成指令跟随和结构化思考。</p>
+      <p>示范从哪来，决定模型会模仿谁。人工写的步骤干净，但贵；用更强的模型生成再人工抽检，量大，但会把教师模型的口癖和错误一起蒸进去。SFT 不会自动判断示范对不对，它只负责把示范里的写法变得更可能被生成出来。</p>
+
+      <h2 id="loss">损失仍是 next-token</h2>
+      <p>SFT 没有换一套新的学习规则。对一条已经分好词的回答 \(y=(y_1,\ldots,y_T)\)，在提示 \(x\) 之后，损失仍是负对数似然，也就是交叉熵：</p>
+      $$
+      \mathcal L_{\mathrm{SFT}}(\theta)
+      =-\sum_{t=1}^{T}\log\pi_\theta(y_t\mid x,y_{&lt;t}).
+      $$
+      <p>每一项都在说：示范里真正出现的那个 token，模型当时给它的概率应该更高。整段回答的概率是这些条件概率的乘积，取对数后变成求和。这和预训练是同一件事，只是数据从「任意网页续写」换成了「指令后面的助手回复」。</p>
+      <div class="note-box">
+        <h3>通常只在回答上算损失</h3>
+        <p>提示 \(x\) 是用户给的，不是模型要学着生成的。实现里常常把提示位置的损失屏蔽掉，只对助手 token 反传。有的配方也会让模型看见系统提示、多轮历史，但监督信号仍落在「这一轮该怎么答」上。屏蔽与否是工程选择，不改变「拟合条件概率」这件事。</p>
+      </div>
+      <p>因为损失还是最大似然，SFT 会把概率质量推向示范分布。示范覆盖到的问法，模型更容易答得像；示范没覆盖的问法，它仍可能退回基座的续写习惯。数据配比、多轮对话、拒绝回答的示范，都是在补这张覆盖表，而不是另发明一种生成机制。</p>
+
+      <h2 id="template">对话模板与角色</h2>
+      <p>模型内部仍然只看见一条 token 序列。所谓「用户」「助手」「系统」，是模板事先插进去的特殊标记或固定前缀。推理时必须用同一套模板，否则模型会对不齐训练时的条件。</p>
+      <div class="callout">
+        <h3>模板是条件的一部分</h3>
+        <p>训练时若写成「用户：… / 助手：…」，推理时却直接丢一句裸问题，条件分布 \(\pi_\theta(\cdot\mid\text{上下文})\) 就变了。看起来像「模型突然不会对话」，其实是提示格式和 SFT 时不一致。系统提示、工具说明、多轮历史，都是同一条序列上的前文。</p>
+      </div>
+      <p>SFT 之后，模型通常已经能按轮次说话，也能在简单题上先写步骤。它仍可能：步骤写得很像样，最后算错；为了像示范而编造中间量；或者对没见过的指令格式不知所措。这些不是「还没做 SFT」，而是模仿学习的上限：它学会了示范的样子，还没有一个独立的对错信号告诉它「这样答更好」。</p>
+
+      <h2 id="limit">SFT 改了什么，没改什么</h2>
+      <p>SFT 改变的是条件分布：哪些续写更可能出现。生成机制没有换，仍然是一次吐一个 token，再把新 token 接回上下文。所谓「会对话」「会按步骤解题」，是这个分布被示范拉过去之后的表现。</p>
+      <ul>
+        <li>它强化示范里出现过的写法，包括正确步骤，也包括啰嗦、套话和教师模型的偏见。</li>
+        <li>它没有直接优化「最终答案对不对」。步骤写错但文风很像，损失仍可能不高。</li>
+        <li>它也没有直接优化「人类更喜欢哪一种回答」。两个都通顺的答案，SFT 只知道示范里写了哪一个。</li>
+      </ul>
+      <p>所以后面还要两步。偏好对齐用比较数据告诉模型：同样的问题，哪一种回答更好，同时用 KL 惩罚防止它为了讨好评分而离开原来的语言。推理向的强化学习则在答案可核对的题上，让模型自己生成步骤，对了给高奖励、错了给低奖励。SFT 是这两步的起点：先把格式和基本解题腔调立住，后面的优化才有一个像样的参考策略。</p>
+      <div class="note-box">
+        <h3>不要把 SFT 理解成「注入新知识」的主通道</h3>
+        <p>微调当然会改参数，少量新事实也可能被写进去。但 SFT 的主效应是行为对齐：同样的基座知识，换一种更像助手的方式说出来。指望只靠一小撮指令数据补齐预训练没见过的领域，通常会失望；那是数据与预训练覆盖的问题，不是把损失从交叉熵换成别的名字就能解决的。</p>
+      </div>
+
+      <section class="ai-link" id="math">
+        <h2>数学联动</h2>
+        <p>SFT 的每一项 \(-\log\pi_\theta(y_t\mid x,y_{&lt;t})\) 都是在抬高「已经发生的下一个 token」的条件概率。条件概率怎么改判断，见 <a href="../math/bayes-intuition.html">条件概率、似然与贝叶斯直觉</a>。把整段示范的似然乘起来再取对数，就是最大似然；小数据上为什么容易把分布推得过尖，见 <a href="../math/mle-map.html">参数估计：MLE 与 MAP</a>。</p>
+        <p>真正改参数的，仍是对 \(\mathcal L_{\mathrm{SFT}}\) 做梯度下降。学习率、步长和地形，见 <a href="../math/gradient-descent.html">梯度下降与收敛证明</a>；每一层怎么把 \(\partial L/\partial\hat y\) 传回去，见 <a href="../math/partial-derivatives.html">偏导数、梯度与多元链式法则</a>。</p>
+        <p>下一篇进入偏好对齐：示范告诉模型「该怎么答」，比较数据告诉它「两种答法里哪一种更好」。</p>
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="./"><span class="dir">上一篇</span><span class="ttl">大模型原理大纲</span></a>
+      <a class="next" href="rlhf-ppo-dpo.html"><span class="dir">下一篇</span><span class="ttl">偏好对齐：RLHF、PPO 与 DPO</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">大模型原理</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="llm.js"></script>
+</body>
+</html>
