@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="流水线并行能放下更大的模型，却几乎不缩短单条 decode 的步时。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="推理中的流水线并行——能放下，却不必更快">
+  <meta property="og:description" content="流水线并行能放下更大的模型，却几乎不缩短单条 decode 的步时。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-13.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>推理中的流水线并行——能放下，却不必更快 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-13.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 13 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>二、推理多卡并行</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 13 课</span>
+      </p>
+      <h1>推理中的流水线并行——能放下，却不必更快</h1>
+      <p class="deck">第 12 课末尾有人把「把 32 层均分到 4 张卡」误当成张量并行：每卡只搬 1/4 权重，decode 步时就会变成约 1/4。今天把这种切法单独拿出来看：它叫流水线并行。权重确实按层切开了，但一条请求的一个新 token，仍然要按层走完整个模型。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-同一层一起算-还是不同层依次算">同一层一起算，还是不同层依次算？</a></li>
+        <li><a href="#2-单条-decode-的步时-为什么几乎不降">单条 decode 的步时，为什么几乎不降？</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-同一层一起算-还是不同层依次算">1. 同一层一起算，还是不同层依次算？</h2>
+
+<p>第 12 课的张量并行（TP），是把<strong>同一层</strong>的矩阵乘切到多张卡上，它们同时算<strong>同一批</strong>请求，算完要做 all-reduce。所以单步里的搬运和计算都可以按卡数缩小，再补上同步时间。</p>
+<p><strong>流水线并行（pipeline parallelism, PP）</strong>是另一种切法：按<strong>层</strong>分段。比如 32 层、4 张卡，每张卡固定负责连续的 8 层。每张卡只存自己这几层的权重，也只存这几层的 KV。一张卡装不下的模型，常常靠这种方式先「放下」。</p>
+<p>一条请求要得到下一个 token，隐状态必须从第 1 层走到第 32 层。于是在流水线里，它只能<strong>先在第 1 段算完，再送到第 2 段，再送到第 3 段……</strong>。这 4 张卡不是同时算这一层，而是沿着这条请求的关键路径<strong>依次</strong>上场。某一刻，通常只有一段在为这条请求工作，其余段在等——这就是流水线里的<strong>空泡（bubble）</strong>。</p>
+<p>阶段之间只需把隐状态做一次点对点传输，不必像张量并行那样每层做两次 all-reduce。通信次数少、对互联也宽松得多；但单条 decode 的步时，并不会因此变成原来的 1/4。</p>
+
+<h2 id="2-单条-decode-的步时-为什么几乎不降">2. 单条 decode 的步时，为什么几乎不降？</h2>
+
+<p>沿用第 12 课的步时思路，写到流水线里。一张卡上，一步仍是 <code>max(计算时间, 搬运时间)</code>；但现在要走完 P 个阶段：</p>
+<p><code>t_step ≈ P × t_stage + (P − 1) × t_p2p</code></p>
+<p>其中 <code>t_stage</code> 是「这一段的 1/P 权重」在一张卡上的计算或搬运时间，<code>t_p2p</code> 是相邻两段之间传送隐状态的时间。</p>
+<p>Decode、batch = 1、仍是带宽瓶颈时：单卡要搬完全部权重，约 <code>W / B_hbm</code>。流水线里，每段只搬 <code>W/P</code>，所以 <code>t_stage ≈ (W/P) / B_hbm</code>。可这 P 段是<strong>串在同一条请求的关键路径上</strong>的：</p>
+<p><code>P × (W/P) / B_hbm = W / B_hbm</code></p>
+<p>也就是说，权重还是要全部读一遍，只是改成了「先读前 8 层，再读接下来 8 层……」。总搬运时间回到单卡的那个 7 ms，再外加几次很小的点对点传输。张量并行能缩短步时，是因为多张卡<strong>同时</strong>在读被切开的同一层；流水线没有这种同时性。</p>
+<p>反过来，这也是它更适合「先把模型放下」的原因：权重和对应层的 KV 都按层分摊，不用每张卡都放一份完整模型。和「复制 P 份完整模型」相比，同样 P 张卡能腾出的 KV 总容量是 <code>P × M − W</code>，而复制是 <code>P × (M − W)</code>，前者更大。第 12 课比较张量并行和复制时，已经见过同一笔账。</p>
+<p>还要注意：如果一条长 prefill 也当成「一整块」依次走过各段，首字延迟同样几乎不会按卡数下降——计算总量没变，只是换卡去做后面的层。要把多张卡的算力同时用上，需要把许多 token 或许多请求错开填进管道；单步只有 1 个新 token 的 decode，单靠这一条请求填不满。怎样把管道填满，下一课再展开。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某代互联的实测）：</strong></p>
+<ul>
+<li>沿用前几课：7B、32 层、FP16，权重 <strong>14×10⁹ 字节</strong>，隐大小 <strong>4096</strong>；示例 GPU 峰值 <strong>300 TFLOP/s</strong>、显存带宽 <strong>2 TB/s</strong>；仍只计线性层下界</li>
+<li>流水线并行度 P，层数均分（P = 4 则每卡 8 层）；权重与对应层的 KV 都按层均分</li>
+<li>相邻阶段点对点传送隐状态：<code>t_p2p = α + M / B_link</code>，decode、batch = 1 时 M = 4096 × 2 = <strong>8,192 字节</strong>；共 (P − 1) 次</li>
+<li>节点内互联先用与第 12 课相同的 <strong>300 GB/s</strong>、<strong>α = 5 μs</strong>（把启动和同步摊进去的假设）</li>
+<li>步时：<code>t_step ≈ P × max(t_compute_stage, t_hbm_stage) + (P − 1) × t_p2p</code>，阶段间通信与下一段计算先按不重叠来估</li>
+<li>谈容量时，再多一个假设：每张卡可用显存 <strong>24×10⁹ 字节（24 GB）</strong>，只从中扣除权重，不计激活和工作区，因此是一个偏宽松的上界</li>
+</ul>
+<p>单卡 decode（batch = 1，暂不计 KV）仍是带宽瓶颈：<strong>7.00 ms</strong>。</p>
+<ul>
+<li><strong>PP = 2</strong>：每段搬运 3.50 ms，通信约 0.005 ms，步时约 <strong>7.01 ms</strong></li>
+<li><strong>PP = 4</strong>：每段搬运 1.75 ms，通信约 0.015 ms，步时约 <strong>7.02 ms</strong></li>
+<li><strong>PP = 8</strong>：每段搬运 0.875 ms，通信约 0.035 ms，步时约 <strong>7.04 ms</strong></li>
+</ul>
+<p>对照第 12 课同一套快链路假设：TP = 4 的 decode 步时约 <strong>3.67 ms</strong>。流水线这边几乎还是 7 ms——段变短了，但段数变多了，乘回去差不多。</p>
+<p>几件要紧的事：</p>
+<ol>
+<li><strong>单条请求的字间隔不会按 P 下降。</strong> 这个假设下，PP = 8 只比单卡多了几十微秒量级的点对点时间，既没有明显变快，也没有明显变慢。</li>
+<li><strong>放下模型和腾出 KV，才是它立刻能兑现的收益。</strong> 在 24 GB 的假设下，单卡扣掉 14 GB 权重，大约剩 10 GB 给 KV，约 <strong>19,073</strong> 个 token（每 token 仍按 512 KiB）。PP = 4 时每卡只放 3.5 GB 权重，四张卡一共约 82 GB 给 KV，约 <strong>156,402</strong> 个 token。若改成 4 份完整复制，每卡仍要放 14 GB 权重，KV 总共只有约 40 GB，约 <strong>76,293</strong> 个 token。模型更大、单卡根本放不下时，复制这条路会直接走不通，流水线却仍可能先让服务跑起来。</li>
+<li><strong>对较慢互联宽容得多。</strong> 第 12 课里，50 GB/s、α = 20 μs 时，TP = 4 的 decode 已经慢到约 9.45 ms，不如单卡。同一条慢链路上，PP = 4 只多 3 次点对点，步时约 <strong>7.06 ms</strong>，仍然贴近 7 ms。原因很具体：这里是 (P − 1) 次点对点，不是每层两次、一个 token 64 次 all-reduce。</li>
+<li><strong>单条请求时，利用率大约是 1/P。</strong> PP = 4、只有一条请求在生成时，同一时刻大约只有一张卡在算，另外三张在等隐状态。卡没有闲着，是因为管道被别的请求填满了——那是下一课的主题，不是流水线的默认状态。</li>
+</ol>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的公式和假设。Decode、batch = 1、忽略 KV 对步时的影响，只计各段的权重搬运和阶段间传输。</p>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>W, B_hbm = 14e9, 2e12
+hidden, KV = 4096, 512 * 1024
+MEM = 24e9  # 每卡 24×10⁹ 字节，示例假设
+
+def step_pp(P, B_link, alpha_us, seq=1, batch=1):
+    t_stage = (W / P) / B_hbm * 1e3  # ms，本例 decode 仍是带宽瓶颈
+    if P == 1:
+        return t_stage, 0.0, t_stage
+    M = batch * seq * hidden * 2
+    t_p2p = alpha_us * 1e-3 + M / B_link * 1e3
+    t_comm = (P - 1) * t_p2p
+    return t_stage, t_comm, P * t_stage + t_comm
+
+for P in (2, 4, 8):
+    print("快链路", P, [round(x, 3) for x in step_pp(P, 300e9, 5)])
+print("慢链路 PP=4", [round(x, 3) for x in step_pp(4, 50e9, 20)])
+
+def kv_tokens(n, split_weights):
+    w_each = (W / n) if split_weights else W
+    return int((MEM - w_each) * n // KV)
+
+print("单卡 / PP=4 / 4 份复制:", kv_tokens(1, False), kv_tokens(4, True), kv_tokens(4, False))
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>在 300 GB/s、α = 5 μs 时，PP = 2、4、8 的 t_stage、t_comm、t_step（毫秒）各是多少？有没有哪一个明显短于单卡的 7.00 ms？和第 12 课快链路上 TP = 4 的约 3.67 ms 比对一下。</li>
+<li>在「每卡 24×10⁹ 字节、只扣权重」的假设下，单卡、PP = 4、4 份完整复制，各能放下大约多少个 token 的 KV？谁的容量更大，为什么？</li>
+<li>改成 50 GB/s、α = 20 μs 后，PP = 4 的 t_step 是多少？和第 12 课同一条慢链路上 TP = 4 的约 9.45 ms、以及单卡 7.00 ms 相比，说明了什么？</li>
+</ol>
+<p>自检：约 3.50 / 0.005 / 7.01，1.75 / 0.015 / 7.02，0.875 / 0.035 / 7.04，都不明显短于 7.00 ms，也明显慢于 TP = 4 的约 3.67 ms；KV 约 19,073、156,402、76,293 个 token，PP = 4 最大，因为权重只存一份切开的拷贝；慢链路 PP = 4 约 7.06 ms，仍贴近单卡，远好于同一链路上已经慢于单卡的 TP = 4——差在几次点对点，而不是每层都要同步。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「单卡已经能装下这个 7B，再加流水线并行到 4 张卡，即使现在只有一条请求在生成，字间隔也会接近原来的 1/4，因为每张卡只读 1/4 的权重；反正 4 张卡都买了，总会一起加快这一条请求。」你同意吗？试着用「这一步的 P 段是同时发生，还是排在同一条关键路径上」以及「另外三张卡这时在做什么」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-12.html"><span class="dir">上一课</span><span class="ttl">推理中的张量并行——把同一层拆到多张 GPU</span></a>
+      <a class="next" href="lesson-14.html"><span class="dir">下一课</span><span class="ttl">流水线空泡——填满管道，decode 吞吐却未必翻倍</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

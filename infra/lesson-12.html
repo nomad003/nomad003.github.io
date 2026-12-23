@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="张量并行把同一层拆到多张卡，步时模型里要加上同步。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="推理中的张量并行——把同一层拆到多张 GPU">
+  <meta property="og:description" content="张量并行把同一层拆到多张卡，步时模型里要加上同步。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-12.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>推理中的张量并行——把同一层拆到多张 GPU · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-12.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 12 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>二、推理多卡并行</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 12 课</span>
+      </p>
+      <h1>推理中的张量并行——把同一层拆到多张 GPU</h1>
+      <p class="deck">前几课把 prefill 和 decode 拆到不同实例，是为了不让两种瓶颈挤在同一步里。今天换一条线：如果同一层计算要由多张 GPU 一起做，步时模型里就要加上同步。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-多卡有两种完全不同的用法">多卡有两种完全不同的用法</a></li>
+        <li><a href="#2-一层怎样切-为什么会多出同步">一层怎样切，为什么会多出同步？</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-多卡有两种完全不同的用法">1. 多卡有两种完全不同的用法</h2>
+
+<p>一张卡上，我们一直用这个下界：一步的时间大约是 <code>max(计算时间, 搬运时间)</code>。多卡之后，先要分清在做什么：</p>
+<ul>
+<li><strong>复制（replica）</strong>：每张卡放一份完整模型，各自接待不同请求。单条请求的步时模型和单卡差不多，吞吐靠「多接几条」。</li>
+<li><strong>张量并行（tensor parallelism, TP）</strong>：把<strong>同一层</strong>的矩阵乘切开，多张卡同时算<strong>同一批</strong>请求。每张卡只存 1/P 的权重，注意力头也按组切开，所以 KV cache 也按头分摊到各卡——这和第 1、6 课里「占用取决于 KV 头数」是同一件事。</li>
+</ul>
+<p>今天只讲第二种。它能降低单步要搬的字节，也能让单卡装不下的模型跑起来；代价是：每一层算完，各卡必须把切开的结果合成完整的隐状态，下一层才能继续。</p>
+
+<h2 id="2-一层怎样切-为什么会多出同步">2. 一层怎样切，为什么会多出同步？</h2>
+
+<p>常见的切法（Megatron 风格，今天只建立直觉，不展开实现细节）：</p>
+<ul>
+<li>一层里的两段线性层，一段按列切、一段按行切。注意力的头随列切分到不同卡，每张卡只算自己那几头，也只存自己那几头的 KV。</li>
+<li>每层通常有<strong>两次 all-reduce</strong>（注意力输出一次，前馈输出一次），把各卡手里的部分结果加总成完整向量。</li>
+<li>32 层就是每生成一个 token、沿关键路径同步 <strong>64 次</strong>。下一层要用这个完整向量，所以这次通信很难被「同一步里别的计算」盖住。今天按<strong>不算重叠</strong>来估。</li>
+</ul>
+<p>All-reduce 的时间可以拆成两项（环算法的常用下界，P 张卡、消息 M 字节）：</p>
+<p><code>t_AR = 2(P − 1) × α + [2(P − 1)/P] × (M / B_link)</code></p>
+<p>前一项是 hop 数带来的延迟，后一项是要走的字节。Decode 时 M 只是一根隐向量，常常是前一项说了算。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某代互联的实测延迟）：</strong></p>
+<ul>
+<li>沿用前几课：7B、32 层、FP16，权重 <strong>14×10⁹ 字节</strong>；由第 1 课的头设定可知隐大小为 <strong>4096</strong>（32 头 × 128 维）</li>
+<li>示例 GPU：峰值 <strong>300 TFLOP/s</strong>、显存带宽 <strong>2 TB/s</strong>（2×10¹² 字节/秒）；仍只计线性层下界，忽略注意力计算、kernel 启动等</li>
+<li>张量并行度 P，权重与 KV 都按 1/P 均分（忽略少量未切分参数）</li>
+<li>每层 2 次 all-reduce；decode、batch = 1 时，每次消息 M = 4096 × 2 = <strong>8,192 字节</strong></li>
+<li>节点内互联：<strong>300 GB/s</strong>（300×10⁹ 字节/秒），有效逐 hop 延迟 <strong>α = 5 μs</strong>（把启动和同步开销摊进去的假设，不是某条链路的标称延迟）</li>
+<li>步时：<code>t_step ≈ max(t_compute, t_hbm) + t_comm</code>，其中 <code>t_comm = 64 × t_AR</code>，通信与计算不重叠</li>
+</ul>
+<p>单卡 decode（batch = 1，暂不计 KV）：搬完 14 GB 权重要 <strong>7.00 ms</strong>，计算只有约 0.047 ms，仍是带宽瓶颈。</p>
+<ul>
+<li><strong>TP = 1</strong>：t_hbm 7.00 ms，无通信，步时 <strong>7.00 ms</strong></li>
+<li><strong>TP = 2</strong>：t_hbm 3.50 ms，t_comm 约 0.64 ms，步时约 <strong>4.14 ms</strong></li>
+<li><strong>TP = 4</strong>：t_hbm 1.75 ms，t_comm 约 1.92 ms，步时约 <strong>3.67 ms</strong></li>
+<li><strong>TP = 8</strong>：t_hbm 0.875 ms，t_comm 约 4.48 ms，步时约 <strong>5.36 ms</strong></li>
+</ul>
+<p>（t_comm 里带宽项只有千分之几毫秒，几乎全是 64 次延迟：TP = 2 时每次约 10 μs，TP = 8 时每次约 70 μs。）</p>
+<p>几件要紧的事：</p>
+<ol>
+<li><strong>有拐点。</strong> 搬运时间按 1/P 下降，但环上的 hop 数随 P 增加。这个假设下，TP = 4 最快，TP = 8 反而慢于 TP = 4——多出来的同步，把省下的显存带宽又吃回去了。</li>
+<li><strong>Prefill 的账不同。</strong> 提示词 2,048 时，单卡仍是算力瓶颈，约 <strong>95.57 ms</strong>。TP = 2 后计算约 47.79 ms，但每次 all-reduce 的消息变成 16 MiB，通信约 <strong>4.22 ms</strong>（其中带宽项约 3.58 ms），合计约 <strong>52.01 ms</strong>，接近按卡数减半。Decode 里那根 8 KB 的向量几乎走不满带宽，同步次数和延迟才是主因。</li>
+<li><strong>互联质量会改结论。</strong> 同一套公式，若只能用 50 GB/s、α = 20 μs 的较慢链路，TP = 4 的 decode 步时会到约 <strong>9.45 ms</strong>，已经慢于单卡的 7 ms。这就是推理里的张量并行几乎总做在节点内高速互联上的原因：它每一步、每一层都要同步，对延迟极敏感。</li>
+<li><strong>和「复制两份模型」不是同一笔买卖。</strong> TP = 2 的两张卡在合力服务同一批请求，单步可能更快，但这两张卡不能同时各接一套完全独立的负载。另一方面，权重只存一份切开的拷贝，两张卡腾出的 KV 总容量是 <code>2M − W</code>，而两份完整副本是 <code>2(M − W)</code>，前者更大。容量、延迟、吞吐，要分开看。</li>
+</ol>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的公式和假设。Decode、batch = 1、忽略 KV，只计权重搬运和通信。</p>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>W, B_hbm = 14e9, 2e12
+hidden, n_ar = 4096, 64
+
+def step(P, B_link, alpha_us, seq=1, batch=1):
+    t_hbm = (W / P) / B_hbm * 1e3  # ms
+    if P == 1:
+        return t_hbm, 0.0, t_hbm
+    M = batch * seq * hidden * 2
+    t_ar = 2 * (P - 1) * alpha_us * 1e-3 + 2 * (P - 1) / P * M / B_link * 1e3
+    t_comm = n_ar * t_ar
+    return t_hbm, t_comm, t_hbm + t_comm
+
+for P in (2, 4, 8):
+    print("快链路", P, [round(x, 3) for x in step(P, 300e9, 5)])
+for P in (2, 4, 8):
+    th, tc, ts = step(P, 50e9, 20)
+    bw = tc - n_ar * 2 * (P - 1) * 20 * 1e-3
+    print("慢链路", P, [round(x, 3) for x in (th, tc, ts)],
+          f"带宽项占比 {100 * bw / tc:.2f}%")
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>在 300 GB/s、α = 5 μs 时，TP = 2、4、8 的 t_hbm、t_comm、t_step（毫秒）各是多少？哪一个 TP 步时最低？</li>
+<li>改成 50 GB/s、α = 20 μs 后，三个 TP 的 t_step 各是多少？这时还值得用 TP = 4 吗？</li>
+<li>第 2 问的 TP = 4 里，通信时间中「带宽项」大约占 t_comm 的百分之几？这说明 decode 的同步主要受什么限制？</li>
+</ol>
+<p>自检：约 3.50 / 0.64 / 4.14，1.75 / 1.92 / 3.67，0.875 / 4.48 / 5.36，最低是 TP = 4；慢链路步时约 6.07、9.45、18.81 ms，TP = 4 已慢于单卡 7 ms，不值得；带宽项大约只占 0.2%，几乎全是延迟。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「把 32 层均分到 4 张 GPU 上（每卡 8 层），每张卡要搬的权重也只有 1/4，所以 decode 每一步的时间会像今天的张量并行一样，近似变成原来的 1/4。」你同意吗？试着用「这些卡是同时算同一层，还是依次算不同层」以及「一条请求的一个新 token 要不要走完所有层」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-11.html"><span class="dir">上一课</span><span class="ttl">让 KV 传输和计算重叠</span></a>
+      <a class="next" href="lesson-13.html"><span class="dir">下一课</span><span class="ttl">推理中的流水线并行——能放下，却不必更快</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

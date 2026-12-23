@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="两个节点里的 8 张卡，TP、PP、DP 应该绑在哪条互联上。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="两个节点里的 8 张卡——TP、PP、DP 绑在哪条互联上">
+  <meta property="og:description" content="两个节点里的 8 张卡，TP、PP、DP 应该绑在哪条互联上。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-21.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>两个节点里的 8 张卡——TP、PP、DP 绑在哪条互联上 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-21.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 21 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 21 课</span>
+      </p>
+      <h1>两个节点里的 8 张卡——TP、PP、DP 绑在哪条互联上</h1>
+      <p class="deck">第 20 课把训练里的 TP / PP 和 ZeRO 叠在同一组 8 张卡上。账面模型状态都可以降到 14 GB，但通信搬的东西不一样，有的搬激活，有的搬参数。那一课末尾留了一个放置原则：每层都要同步的 TP 适合放在节点内的快链路上。今天把这 8 张卡摆成「2 个节点 × 每节点 4 张卡」，看同一个并行度一旦跨了节点，一个微批次的关键路径会怎么变。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-放置看的是-这个通信组有没有跨节点">放置看的是：这个通信组有没有跨节点</a></li>
+        <li><a href="#2-三种摆法-显存下限可以相同-关键路径不同">三种摆法，显存下限可以相同，关键路径不同</a></li>
+        <li><a href="#3-一个标注了假设的例子">一个标注了假设的例子</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。激活值仍另外算。训练流水线的空泡和 1F1B 放到下一课。今天只比一个微批次走完前向加反向的关键路径。</p>
+
+<h2 id="1-放置看的是-这个通信组有没有跨节点">1. 放置看的是：这个通信组有没有跨节点</h2>
+
+<p>总卡数仍然拆成：</p>
+<p><code>N = TP × PP × DP</code></p>
+<p>今天多了一个约束：拓扑。一个节点里有 4 张卡，节点内链路快，节点之间链路慢。</p>
+<p>一个通信组（一个 TP 组、一对相邻的 PP 阶段，或者一个 DP / ZeRO 组）的成员如果都在同一个节点，这段通信走快链路。只要组里有一张卡在另一个节点，就按慢链路算。</p>
+<p>这是简化。真实的分层集合通信会把节点内那部分留在快链路上，跨节点的只有少数几跳。按「整段都走慢链路」来估会偏悲观，但方向不变：跨节点那几跳的时间由慢链路决定。</p>
+<p>每个节点只有 4 张卡，所以：</p>
+<ul>
+<li><strong>TP = 4</strong> 刚好能放进一个节点；<strong>TP = 8</strong> 必须跨两个节点。</li>
+<li><strong>PP = 2</strong> 可以让一段放在一个节点，另一段放在另一个节点。边界上的点对点传输走慢链路，但一个微批次在这个边界上，前向只传一次，反向也只传一次。</li>
+<li><strong>DP = 2</strong> 可以让两个副本各占一个节点，这时 ZeRO-3 的参数集合通信会跨节点。</li>
+</ul>
+
+<h2 id="2-三种摆法-显存下限可以相同-关键路径不同">2. 三种摆法，显存下限可以相同，关键路径不同</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>摆法</th><th>节点内</th><th>跨节点</th><th>单卡模型状态</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>—</td><td>TP = 8</td><td>14 GB</td></tr>
+<tr><td>B</td><td>TP = 4</td><td>DP = 2，叠 ZeRO-3</td><td>不叠 ZeRO：28 GB；ZeRO-3：14 GB</td></tr>
+<tr><td>C</td><td>TP = 4</td><td>PP = 2</td><td>14 GB</td></tr>
+</tbody></table></div>
+<p>B 不叠 ZeRO-3 时是 28 GB，超过每卡可用的 24 GB。要放得下，就得在 DP 这根轴上用 ZeRO-3。</p>
+<p>计算怎么分：</p>
+<ul>
+<li><strong>TP</strong> 把一层的计算切开，一个微批次的计算除以 TP。</li>
+<li><strong>PP</strong> 的两段是先后关系。一个微批次仍然要走完两段，所以计算不会因为 PP 再除一次。</li>
+<li><strong>DP</strong> 让另一个副本去算另一份数据，不会缩短「这一个」微批次。</li>
+</ul>
+<p>通信怎么分：</p>
+<ul>
+<li><strong>TP</strong>：每层 4 次激活 all-reduce，32 层就是 128 次，而且都在关键路径上。下一层要用合成后的激活，所以很难把这段通信藏进计算里。</li>
+<li><strong>PP</strong>：只在阶段边界发生。PP = 2 只有 1 个边界，前向加反向一共 2 次点对点传输。</li>
+<li><strong>ZeRO-3</strong>：每层 3 次参数集合通信。可以按层预取，和本层计算重叠，重叠不完的部分留下残差。</li>
+</ul>
+
+<h2 id="3-一个标注了假设的例子">3. 一个标注了假设的例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个框架或某条互联的实测：</strong></p>
+<ul>
+<li>沿用前几课的设定：7B 模型、32 层、隐层大小 4096、混合精度 Adam，模型状态 112 GB。8 张卡分成 2 个节点，每个节点 4 张卡，每卡可用 24 GB。</li>
+<li>不算激活值、框架开销，也不算 ZeRO-3 临时凑齐的那一层权重。</li>
+<li>微批次 b = 1，序列长度 s = 2048。整网一个微批次的训练计算约 <strong>286.72 ms</strong>，TP 会把它除以 TP。</li>
+<li>环算法沿用第 12、19 课。节点内带宽 <strong>300 GB/s，α = 5 μs</strong>；跨节点 <strong>50 GB/s，α = 20 μs</strong>。通信组只要跨节点，整段都按慢链路算。</li>
+<li>TP 的激活消息大小：2048 × 4096 × 2 = <strong>16 MiB</strong>，每层 4 次 all-reduce。</li>
+<li>PP 边界消息同样是 16 MiB，前向、反向各传一次。</li>
+<li>ZeRO-3 每层 3 次参数集合通信。有 TP 时，消息是这一层的 FP16 权重 0.4375 GB 再除以 TP。</li>
+<li>预取能重叠的时间只算本层训练计算，不把 TP 通信算进去。</li>
+</ul>
+<p><strong>每层（ms）：</strong></p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th></th><th>本层训练计算</th><th>本层 TP 激活通信</th><th>合计</th></tr></thead>
+<tbody>
+<tr><td>A：TP = 8，跨节点</td><td>1.12</td><td>3.47</td><td>4.59</td></tr>
+<tr><td>B / C：TP = 4，节点内</td><td>2.24</td><td>0.46</td><td>2.70</td></tr>
+</tbody></table></div>
+<p>A 的计算确实只有 B / C 的一半，但这一层的 4 次激活同步走的是慢链路，通信 3.47 ms 已经超过了计算的 1.12 ms。</p>
+<p><strong>一个微批次，整网（ms）：</strong></p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>摆法</th><th>计算</th><th>节点内 TP 通信</th><th>跨节点那一笔</th><th>关键路径合计</th></tr></thead>
+<tbody>
+<tr><td>A：TP = 8</td><td>35.84</td><td>—</td><td>TP 通信 111.00</td><td>146.84</td></tr>
+<tr><td>B：TP = 4 × DP = 2，ZeRO-3 串行</td><td>71.68</td><td>14.58</td><td>参数通信 106.92</td><td>193.18</td></tr>
+<tr><td>B：同上，按层预取</td><td>71.68</td><td>14.58</td><td>残差 35.24</td><td>121.50</td></tr>
+<tr><td>C：TP = 4 × PP = 2</td><td>71.68</td><td>14.58</td><td>边界 0.71</td><td>86.97</td></tr>
+</tbody></table></div>
+<p>B 的一层参数通信约 3.34 ms，本层计算约 2.24 ms，所以预取每层留下约 1.10 ms，32 层约 35.24 ms。</p>
+<p>这张表可以这样读：</p>
+<ol>
+<li><strong>A 的计算最短，关键路径却不是最短。</strong> 128 次激活 all-reduce 走慢链路，花掉 111 ms，把「计算除以 8」的优势抵消了。</li>
+<li><strong>C 最短。</strong> 它的计算是 A 的两倍，但 TP 留在节点内，只花 14.58 ms；跨节点只在一个边界上花 0.71 ms。</li>
+<li><strong>B 和 C 的计算加上节点内 TP 通信是一样的，都是 86.26 ms。</strong> B 多出来的是跨节点的 ZeRO-3。链路慢到一层参数通信比一层计算还长时，预取也盖不住，重叠之后仍是 121.50 ms。</li>
+</ol>
+<p>取舍可以归纳成三句：</p>
+<ol>
+<li>先把 TP 限制在一个节点放得下的范围里。为了更大的 TP 去跨节点，计算会变短，但每层多次的激活同步也会跟着走慢链路。</li>
+<li>跨节点的位置优先留给 PP。边界次数少，而且搬的是一份激活，不是每层的参数。</li>
+<li>DP / ZeRO 也可以跨节点，因为参数通信能预取。但预取并不能免费把通信藏掉，本例里 B 的慢链路残差还在。而且 B 如果不做 ZeRO-3，28 GB 放不进 24 GB。</li>
+</ol>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>沿用上面的假设和 2 节点 × 4 卡，可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>P = 7e9
+LAYERS = 32
+LAYER_W = (P / LAYERS) * 2
+M_ACT = 2048 * 4096 * 2
+FAST = (300e9, 5e-6)
+SLOW = (50e9, 20e-6)
+
+def ag(n, M, link):
+    B, a = link
+    if n &lt;= 1:
+        return 0.0
+    return (n - 1) * a + (n - 1) / n * M / B
+
+def ar(n, M, link):
+    B, a = link
+    if n &lt;= 1:
+        return 0.0
+    return 2 * (n - 1) * a + 2 * (n - 1) / n * M / B
+
+def p2p(M, link):
+    B, a = link
+    return a + M / B
+
+layer = 3 * (2 * P * 2048 / 300e12) / LAYERS
+model = layer * LAYERS
+
+def show(name, comp, tp_comm, cross):
+    print(name,
+          "计算", round(comp * 1e3, 2),
+          "TP通信", round(tp_comm * 1e3, 2),
+          "跨节点", round(cross * 1e3, 2),
+          "合计", round((comp + tp_comm + cross) * 1e3, 2))
+
+# A: TP=8 跨节点
+show("A", model / 8, 0, LAYERS * 4 * ar(8, M_ACT, SLOW))
+
+# C: TP=4 节点内 × PP=2 跨节点，1 个边界，前向+反向
+show("C", model / 4, LAYERS * 4 * ar(4, M_ACT, FAST), 2 * p2p(M_ACT, SLOW))
+
+# B: TP=4 节点内 × DP=2 ZeRO-3 跨节点
+base = model / 4 + LAYERS * 4 * ar(4, M_ACT, FAST)
+z_layer = 3 * ag(2, LAYER_W / 4, SLOW)
+residual = LAYERS * max(0, z_layer - layer / 4)
+print("B 串行", round((base + LAYERS * z_layer) * 1e3, 2))
+print("B 预取后", round((base + residual) * 1e3, 2),
+      "残差", round(residual * 1e3, 2))
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>三种摆法里，哪个 TP 组必须跨节点？B 不叠 ZeRO-3 时，单卡模型状态是多少？在 24 GB 下放得下吗？</li>
+<li>一个微批次的整网关键路径，A、C，以及按层预取之后的 B，各约多少毫秒？哪个最短？</li>
+<li>B 的一层参数通信约 3.34 ms，本层计算约 2.24 ms。预取为什么盖不住？32 层的残差大约是多少？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「TP = 8 把一个微批次的计算从 71.68 ms 降到 35.84 ms，所以就算 TP 组跨了节点，也应该用 TP = 8。」你同意吗？试着从三点来说明：这个通信组有没有跨节点；这段通信是每层发生多次，还是只在阶段边界发生；它能不能靠预取藏进计算里。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-20.html"><span class="dir">上一课</span><span class="ttl">训练里把 TP / PP 和 ZeRO 叠在一起——显存地板相同，通信不是同一笔</span></a>
+      <a class="next" href="lesson-22.html"><span class="dir">下一课</span><span class="ttl">训练流水线的空泡，以及 1F1B 省下的是激活值而不是空泡</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

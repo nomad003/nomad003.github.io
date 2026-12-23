@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="短作业可以先用碎片，但不能推迟队头已经预约的开始时间。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="排队与回填——短作业可以先用碎片，但不能推迟队头的预约">
+  <meta property="og:description" content="短作业可以先用碎片，但不能推迟队头已经预约的开始时间。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-28.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>排队与回填——短作业可以先用碎片，但不能推迟队头的预约 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-28.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 28 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>四、集群调度与容错</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 28 课</span>
+      </p>
+      <h1>排队与回填——短作业可以先用碎片，但不能推迟队头的预约</h1>
+      <p class="deck">第 27 课讲的是放置：空闲卡的数量够，形状不一定对。8 卡作业要两个整节点时，分散的 8 张空闲卡启动不了它，除非放宽拓扑约束。今天接着看排队：队头的大作业在等整节点时，排在它后面、能放进碎片的短作业，能不能先跑？</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-队头阻塞">队头阻塞</a></li>
+        <li><a href="#2-回填的规则">回填的规则</a></li>
+        <li><a href="#3-一个标注了假设的例子">一个标注了假设的例子</a></li>
+        <li><a href="#4-预计时长偏短时">预计时长偏短时</a></li>
+        <li><a href="#5-工程取舍">工程取舍</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-队头阻塞">1. 队头阻塞</h2>
+
+<ul>
+<li><strong>严格按到达顺序（FIFO）</strong>：队头作业现在放不下，就一直占着队头。</li>
+<li>后面的作业即使现在放得下，也不能越过它。</li>
+<li>这叫<strong>队头阻塞</strong>（head-of-line blocking）。结果是：大作业在等形状，碎片却空着。</li>
+</ul>
+<p>和第 4 课推理里的连续批处理不同：</p>
+<ul>
+<li>连续批处理每一步都可以重新决定这一步算哪些请求。</li>
+<li>集群里的训练作业一旦启动，通常要占着这些卡直到结束。</li>
+</ul>
+
+<h2 id="2-回填的规则">2. 回填的规则</h2>
+
+<p><strong>回填</strong>（backfill）允许后面的作业先用当前空着的碎片，但有一个条件：<strong>不能把队头作业已经预约的开始时间往后推。</strong></p>
+<p>调度器要知道两件事：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>需要知道</th><th>用来判断</th></tr></thead>
+<tbody>
+<tr><td>正在运行的作业预计何时结束</td><td>队头最早什么时候能拿到合适的形状，也就是预约时刻</td></tr>
+<tr><td>候选回填作业预计跑多久、会占哪些卡</td><td>到预约时刻，队头要用的卡是否已经空出来</td></tr>
+</tbody></table></div>
+<p>所以回填依赖用户提交的<strong>预计运行时长</strong>（walltime）。</p>
+<p>一个候选作业能不能回填：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>情况</th><th>能否回填</th></tr></thead>
+<tbody>
+<tr><td>现在放得下，并且在预约时刻之前结束</td><td>可以</td></tr>
+<tr><td>结束时间晚于预约时刻，但占的卡不是队头预约要用的卡</td><td>可以</td></tr>
+<tr><td>结束时间晚于预约时刻，并且占着队头预约要用的卡</td><td>不可以</td></tr>
+<tr><td>现在的形状就放不下</td><td>不可以</td></tr>
+</tbody></table></div>
+<p>两种常见规则，松紧不同：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>规则</th><th>保护谁</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>保守回填</td><td>排在候选作业前面的所有作业，它们的预计开始时间都不能被推迟</td><td>回填机会少，顺序更稳</td></tr>
+<tr><td>EASY 回填</td><td>只保证队头的预约不被推迟</td><td>回填机会多，队头之后的作业可能被更后面的作业挤晚</td></tr>
+</tbody></table></div>
+
+<h2 id="3-一个标注了假设的例子">3. 一个标注了假设的例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个调度器的实测。时间单位是小时。</strong></p>
+<ul>
+<li>集群沿用第 27 课：4 个节点 × 每节点 4 张卡，共 16 张。</li>
+<li>t = 0 时正在运行的作业：</li>
+</ul>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>节点</th><th>被占用</th><th>何时释放</th><th>当前空闲</th></tr></thead>
+<tbody>
+<tr><td>N0</td><td>4 张</td><td>t = 3</td><td>0</td></tr>
+<tr><td>N1</td><td>4 张</td><td>t = 8</td><td>0</td></tr>
+<tr><td>N2</td><td>2 张</td><td>t = 2</td><td>2</td></tr>
+<tr><td>N3</td><td>2 张</td><td>t = 5</td><td>2</td></tr>
+</tbody></table></div>
+<ul>
+<li>此刻空闲 4 张，没有整节点空闲。</li>
+<li>队列按到达顺序：</li>
+</ul>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>作业</th><th>需求</th><th>预计时长</th></tr></thead>
+<tbody>
+<tr><td>A（队头）</td><td>8 张，要 2 个整节点</td><td>6</td></tr>
+<tr><td>B</td><td>2 张，不限节点</td><td>1</td></tr>
+<tr><td>C</td><td>4 张，要 1 个整节点</td><td>2</td></tr>
+<tr><td>S</td><td>2 张，不限节点</td><td>4</td></tr>
+</tbody></table></div>
+<p><strong>A 的预约：</strong></p>
+<ul>
+<li>t = 2：N2 变成整节点空闲，但只有 1 个，不够。</li>
+<li>t = 3：N0 也变成整节点空闲。A 用 N0 和 N2，在 t = 3 开始，t = 9 结束。</li>
+</ul>
+<p><strong>严格 FIFO：</strong> B、C、S 都要等 A 先开始。t = 0 到 t = 3 之间，碎片空闲量为：</p>
+<ul>
+<li>N2：0–2 空 2 张，2–3 空 4 张，共 8 卡·小时</li>
+<li>N3：0–3 空 2 张，共 6 卡·小时</li>
+<li>合计 <strong>14 卡·小时</strong>空着</li>
+</ul>
+<p><strong>逐个检查能不能回填：</strong></p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>作业</th><th>现在放得下吗</th><th>若 t = 0 开始，何时结束</th><th>放在哪</th><th>对 A 的影响</th></tr></thead>
+<tbody>
+<tr><td>B</td><td>能</td><td>t = 1</td><td>N2 或 N3</td><td>不推迟，t = 1 早于 t = 3</td></tr>
+<tr><td>S</td><td>能</td><td>t = 4</td><td>N3</td><td>不推迟，A 在 t = 3 不用 N3</td></tr>
+<tr><td>S</td><td>能</td><td>t = 4</td><td>N2</td><td>推迟，N2 到 t = 4 才整节点空闲，A 推到 t = 4</td></tr>
+<tr><td>C</td><td>不能，t = 0 没有整节点</td><td>—</td><td>—</td><td>不能回填</td></tr>
+<tr><td>C</td><td>t = 2 时 N2 空出来</td><td>若 t = 2 启动，t = 4 结束</td><td>N2</td><td>推迟，A 推到 t = 4</td></tr>
+</tbody></table></div>
+<p><strong>结论：</strong> 可以回填 B，也可以把 S 放在 N3；不回填 C，也不把 S 放在 N2。</p>
+<p>一种可行的放法：B 放 N2，从 0 跑到 1；S 放 N3，从 0 跑到 4。</p>
+<ul>
+<li>A 仍然在 t = 3 开始。</li>
+<li>t = 0 到 t = 3 之间，回填用掉 2×1 + 2×3 = <strong>8 卡·小时</strong>。</li>
+<li>这段时间仍空闲 14 − 8 = <strong>6 卡·小时</strong>。</li>
+</ul>
+
+<h2 id="4-预计时长偏短时">4. 预计时长偏短时</h2>
+
+<p>假设 B 申报 1 小时，实际跑了 4 小时：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>B 实际放在</th><th>A 何时开始</th><th>原因</th></tr></thead>
+<tbody>
+<tr><td>N2</td><td>t = 4，推迟 1 小时</td><td>N2 被占到 t = 4，A 要的整节点晚出现</td></tr>
+<tr><td>N3</td><td>t = 3，不推迟</td><td>A 不用 N3</td></tr>
+</tbody></table></div>
+<p>很多批处理调度器会在作业超过申报时长时结束它。如果 B 在 t = 1 被按申报时长结束，即使它在 N2，A 也不会被推迟。所以「回填不推迟队头」这个保证，建立在申报时长会被执行的前提上。</p>
+
+<h2 id="5-工程取舍">5. 工程取舍</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>选择</th><th>得到什么</th><th>付出什么</th></tr></thead>
+<tbody>
+<tr><td>严格 FIFO</td><td>顺序可预期，队头不会被后面的作业推迟</td><td>队头等形状时碎片空着，能放下的短作业也在等</td></tr>
+<tr><td>回填</td><td>碎片被短作业用上，短作业等待变短</td><td>依赖时长估计和放置位置</td></tr>
+<tr><td>只保护队头（EASY）</td><td>更多作业能回填</td><td>中间的作业可能被更晚到达的作业超过</td></tr>
+<tr><td>超过申报时长就结束</td><td>预约更可靠</td><td>估短了的回填作业会被打断</td></tr>
+<tr><td>把回填作业放到队头将要用的节点</td><td>当下可能放得下</td><td>它若不能在预约前结束，就会推迟大作业</td></tr>
+</tbody></table></div>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>nodes = {"N0": [(4, 3)], "N1": [(4, 8)], "N2": [(2, 2)], "N3": [(2, 5)]}
+
+def free_at(node, t, extra):
+    busy = sum(g for g, end in nodes[node] if end &gt; t)
+    busy += sum(g for n, g, s, e in extra if n == node and s &lt;= t &lt; e)
+    return 4 - busy
+
+def earliest_two_whole_nodes(extra):
+    for i in range(2000):
+        t = i * 0.01
+        if sum(free_at(n, t, extra) == 4 for n in nodes) &gt;= 2:
+            return round(t, 2)
+
+idle = sum(sum(free_at(n, i * 0.01, []) for n in nodes) * 0.01 for i in range(300))
+print("FIFO 下 0–3 空闲卡·小时", round(idle, 2))
+print("A 的预约时刻", earliest_two_whole_nodes([]))
+print("S 放 N3", earliest_two_whole_nodes([("N3", 2, 0, 4)]))
+print("S 放 N2", earliest_two_whole_nodes([("N2", 2, 0, 4)]))
+print("C 在 t=2 占 N2", earliest_two_whole_nodes([("N2", 4, 2, 4)]))
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>A 最早何时能开始？预约使用哪两个节点？</li>
+<li>严格 FIFO 下，t = 0 到 t = 3 之间空闲多少卡·小时？</li>
+<li>S 从 t = 0 开始、预计 4 小时，分别放在 N3 和 N2 时，A 各在何时开始？</li>
+<li>C 为什么不能在 t = 0 回填？如果它在 t = 2 占用 N2，A 会在何时开始？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「回填就是让短作业插队，所以大作业一定会更晚开始。」你同意吗？试着从三点说明：</p>
+<ul>
+<li>回填允许越过队头的条件是什么；</li>
+<li>例子里 B 和 S 为什么能先跑，而 A 仍然在 t = 3 开始；</li>
+<li>什么情况下，插进去的作业会把 A 推迟。</li>
+</ul>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-27.html"><span class="dir">上一课</span><span class="ttl">集群调度的放置——空闲卡的数量够，不等于形状对</span></a>
+      <a class="next" href="lesson-29.html"><span class="dir">下一课</span><span class="ttl">抢占与检查点——把卡让出来容易，难的是少丢进度、少停算</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

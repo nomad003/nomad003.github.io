@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="跨节点集合通信先在节点内合并，跨节点只交换分片。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="跨节点的集合通信怎么分层——节点内先在快链路上合并，跨节点只交换分片">
+  <meta property="og:description" content="跨节点集合通信先在节点内合并，跨节点只交换分片。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-25.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>跨节点的集合通信怎么分层——节点内先在快链路上合并，跨节点只交换分片 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-25.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 25 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 25 课</span>
+      </p>
+      <h1>跨节点的集合通信怎么分层——节点内先在快链路上合并，跨节点只交换分片</h1>
+      <p class="deck">第 21 课把 8 张卡摆成 2 个节点 × 每节点 4 张卡，并做了一个简化：一个通信组只要跨了节点，整段都按慢链路算。当时说过，真实的分层集合通信会把节点内那部分留在快链路上，跨节点只有少数几跳，所以「整段走慢链路」的估计偏悲观。第 24 课又拆开了 all-reduce = reduce-scatter + all-gather。今天把这两件事接起来：分层 all-reduce 具体分哪几步，跨节点那一跳到底搬多少字节，以及它会不会改变第 21 课的摆法排序。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-分层的思路-先在节点内把数据缩小-再跨节点">分层的思路：先在节点内把数据缩小，再跨节点</a></li>
+        <li><a href="#2-时间怎么算">时间怎么算</a></li>
+        <li><a href="#3-一个标注了假设的例子">一个标注了假设的例子</a></li>
+        <li><a href="#4-回到第-21-课的三种摆法">回到第 21 课的三种摆法</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-分层的思路-先在节点内把数据缩小-再跨节点">1. 分层的思路：先在节点内把数据缩小，再跨节点</h2>
+
+<p>沿用 2 节点 × 4 卡。一个 TP = 8 的 all-reduce，8 张卡都参加，其中每个节点里有 4 张。</p>
+<p>如果直接在 8 张卡上跑一个大环，这个环每一步都要有数据跨过节点边界，于是整段都被慢链路拖住。分层做法把一次 all-reduce 拆成三段：</p>
+<pre><code>1. 节点内 reduce-scatter（4 张卡，快链路）
+   每个节点内部先求和并切开，每张卡只留下「本节点之和」的 1/4
+
+2. 跨节点 all-reduce（每个节点里编号相同的那张卡，慢链路）
+   只在两个节点的对应卡之间，对这 1/4 分片求和
+   结束后，每张卡手里的 1/4 已经是「全部 8 张卡之和」的那一段
+
+3. 节点内 all-gather（4 张卡，快链路）
+   把节点内 4 个已经全局求和的分片拼起来，每张卡得到完整结果
+</code></pre>
+<p>关键在第 2 步：跨节点时，每张卡手里只有完整张量的 1/4。节点内的 reduce-scatter 已经把要跨节点的数据缩小了。</p>
+<p>一般地，每个节点 L 张卡、共 G 个节点时，三段是：节点内 L 张卡的 reduce-scatter，G 个节点之间对大小为 M/L 的分片做 all-reduce，再做节点内 all-gather。</p>
+
+<h2 id="2-时间怎么算">2. 时间怎么算</h2>
+
+<p>沿用第 24 课的环公式：</p>
+<pre><code>t_RS = t_AG = (n − 1) × α + (n − 1)/n × M / B
+t_AR = 2 × t_RS
+</code></pre>
+<p>分层 all-reduce 的时间就是三段相加（假设三段依次进行，不考虑重叠）：</p>
+<pre><code>t_分层 = t_RS(L, M, 快) + t_AR(G, M/L, 慢) + t_AG(L, M, 快)
+</code></pre>
+<p>对照第 21 课的悲观估计：</p>
+<pre><code>t_整段慢链路 = t_AR(L × G, M, 慢)
+</code></pre>
+<p>两处差别：</p>
+<ul>
+<li><strong>跨节点搬的字节变少。</strong> G = 2、L = 4 时，跨节点那一步每张卡发出 1 × (M/4) = M/4。整段按慢链路算时，all-reduce 每张卡发出 2 × 7/8 × M = 1.75M。相差 7 倍。</li>
+<li><strong>慢链路上的步数变少。</strong> 跨节点 all-reduce 在 2 个节点之间只有 2 步。8 张卡的大环 all-reduce 有 14 步，而且悲观估计把这 14 步都算成慢链路的延迟。</li>
+</ul>
+
+<h2 id="3-一个标注了假设的例子">3. 一个标注了假设的例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个通信库或某条互联的实测：</strong></p>
+<ul>
+<li>沿用第 21、24 课：2 个节点 × 每节点 4 张卡。节点内 <strong>300 GB/s，α = 5 μs</strong>；跨节点 <strong>50 GB/s，α = 20 μs</strong>。</li>
+<li>分层算法就是上面三段，三段串行。跨节点的对应卡之间直接走 50 GB/s，不考虑一个节点里多张卡争用同一条上行链路。</li>
+<li>消息沿用前面的设定：训练 prefill 式微批次的 TP 激活 <strong>16 MiB</strong>；decode、batch = 1 的 TP 激活 <strong>8 KiB</strong>；整网 FP16 梯度 <strong>14 GB</strong>。</li>
+</ul>
+<p>一次 all-reduce，N = 8：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>消息</th><th>8 张卡都在快链路</th><th>第 21 课：整段按慢链路</th><th>分层：节点内快 + 跨节点只换分片</th></tr></thead>
+<tbody>
+<tr><td>16 MiB 激活</td><td>0.168 ms</td><td>0.867 ms</td><td>0.238 ms</td></tr>
+<tr><td>8 KiB 激活</td><td>0.070 ms</td><td>0.280 ms</td><td>0.070 ms</td></tr>
+<tr><td>14 GB 梯度</td><td>81.74 ms</td><td>490.28 ms</td><td>140.07 ms</td></tr>
+</tbody></table></div>
+<p>分层那一列的构成，以 16 MiB 为例：节点内 reduce-scatter 0.057 ms，跨节点 all-reduce 0.124 ms，节点内 all-gather 0.057 ms。</p>
+<p>怎么读这张表：</p>
+<ul>
+<li><strong>分层把悲观估计拉回来一大截。</strong> 16 MiB 从 0.867 ms 降到 0.238 ms，14 GB 从 490.28 ms 降到 140.07 ms，大约都只剩原来的 27%～29%。但它仍然比「8 张卡都在快链路上」慢：0.238 ms 对 0.168 ms，140.07 ms 对 81.74 ms。跨节点那一跳还在，只是搬得更少。</li>
+<li><strong>小消息几乎只剩延迟。</strong> 8 KiB 的分层时间约 0.070 ms，其中节点内 6 步 × 5 μs 加跨节点 2 步 × 20 μs = 70 μs。悲观估计的 0.280 ms 是 14 步 × 20 μs。小消息省下的主要是慢链路上的步数。</li>
+<li><strong>大消息省下的主要是跨节点字节。</strong> 14 GB 时，分层的跨节点一步每张卡发出 3.5 GB；整段按慢链路算是 24.5 GB。</li>
+</ul>
+
+<h2 id="4-回到第-21-课的三种摆法">4. 回到第 21 课的三种摆法</h2>
+
+<p>第 21 课一个微批次的关键路径是：A（TP = 8，跨节点）146.84 ms，B（TP = 4 × DP = 2，ZeRO-3，按层预取后）121.50 ms，C（TP = 4 × PP = 2）86.97 ms。A 最慢，因为 128 次激活 all-reduce 被整段按慢链路算，通信 111.00 ms。</p>
+<p>如果 A 的 TP all-reduce 用分层算法：每次 0.238 ms，128 次约 <strong>30.43 ms</strong>，加上计算 35.84 ms，合计约 <strong>66.27 ms</strong>。</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>摆法</th><th>第 21 课的估计</th><th>改用分层 all-reduce 后</th></tr></thead>
+<tbody>
+<tr><td>A：TP = 8</td><td>146.84 ms</td><td>约 66.27 ms</td></tr>
+<tr><td>B：TP = 4 × DP = 2，ZeRO-3 预取后</td><td>121.50 ms</td><td>121.50 ms（不变）</td></tr>
+<tr><td>C：TP = 4 × PP = 2</td><td>86.97 ms</td><td>86.97 ms（不变）</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>B 不变</strong>，因为 DP = 2 的 ZeRO 组里，每个节点只有一张对应的卡。这个通信组没有「节点内的同伴」可以先合并，跨节点搬的就是那一分片本身。分层只在通信组同时包含节点内成员和跨节点成员时才有用。</li>
+<li><strong>C 也不变</strong>，它的跨节点部分是 PP 边界上的点对点传输，本来就只传一份 16 MiB。</li>
+<li>所以在这组假设下，分层算法会把 A 从最慢变成比 C 还短。第 21 课「TP 不要跨节点」的方向仍然成立于「跨节点那一跳更贵」，但具体谁更快，取决于通信组能不能在节点内先合并，以及上面那些争用、串行的假设。真实系统里还要看节点内多张卡是否共用上行带宽，这里没有计入。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>FAST = (300e9, 5e-6)
+SLOW = (50e9, 20e-6)
+
+def rs(n, M, link):
+    B, a = link
+    return 0.0 if n &lt;= 1 else (n - 1) * a + (n - 1) / n * M / B
+
+def ar(n, M, link):
+    return 2 * rs(n, M, link)
+
+def hier(M, L=4, G=2):
+    intra = rs(L, M, FAST)
+    inter = ar(G, M / L, SLOW)
+    return intra + inter + intra
+
+for label, M in (("16MiB", 2048 * 4096 * 2), ("8KiB", 8192), ("14GB", 14e9)):
+    print(label,
+          "快链路", round(ar(8, M, FAST) * 1e3, 3),
+          "整段慢链路", round(ar(8, M, SLOW) * 1e3, 3),
+          "分层", round(hier(M) * 1e3, 3))
+
+M = 2048 * 4096 * 2
+print("A 分层后", round(35.84 + 128 * hier(M) * 1e3, 2))
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>分层 all-reduce 的三段分别在哪条链路上进行？跨节点那一步，每张卡手里的数据是完整张量的几分之几？</li>
+<li>16 MiB 的激活 all-reduce，整段按慢链路算和分层算各约多少毫秒？14 GB 梯度呢？</li>
+<li>把 A 的 128 次激活 all-reduce 改成分层算法后，A 的关键路径约多少毫秒？和第 21 课的 C（86.97 ms）比，谁更短？B 为什么不会因为分层而变快？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「既然分层 all-reduce 能把跨节点通信变快，那么任何跨节点的集合通信都应该按分层来估，第 21 课把 B 的 ZeRO-3 按慢链路算也过于悲观。」你同意吗？试着从三点说明：这个通信组在每个节点里有没有同伴；跨节点之前，节点内能不能先把数据缩小；点对点传输和集合通信在这里有什么不同。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-24.html"><span class="dir">上一课</span><span class="ttl">集合通信原语——all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么</span></a>
+      <a class="next" href="lesson-26.html"><span class="dir">下一课</span><span class="ttl">MoE 专家并行的 all-to-all——token 按路由被送到专家所在的卡，再送回来</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="空闲卡的数量够，不等于形状对。成组分配要一次拿齐。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="集群调度的放置——空闲卡的数量够，不等于形状对">
+  <meta property="og:description" content="空闲卡的数量够，不等于形状对。成组分配要一次拿齐。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-27.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>集群调度的放置——空闲卡的数量够，不等于形状对 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-27.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 27 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>四、集群调度与容错</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 27 课</span>
+      </p>
+      <h1>集群调度的放置——空闲卡的数量够，不等于形状对</h1>
+      <p class="deck">第 21、25、26 课回答的是：一个作业已经拿到卡之后，TP、PP、DP、专家并行的通信组应该落在哪条链路上。集群调度往前一步：多个作业同时要卡时，调度器把哪些空闲卡分给谁，以及这次分配能不能让通信组留在节点内。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-调度器决定两件事">调度器决定两件事</a></li>
+        <li><a href="#2-多卡作业要一次拿齐-成组分配">多卡作业要一次拿齐：成组分配</a></li>
+        <li><a href="#3-空闲卡的-形状">空闲卡的「形状」</a></li>
+        <li><a href="#4-一个标注了假设的例子">一个标注了假设的例子</a></li>
+        <li><a href="#5-工程取舍">工程取舍</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-调度器决定两件事">1. 调度器决定两件事</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>决定</th><th>回答的问题</th></tr></thead>
+<tbody>
+<tr><td>排队</td><td>现在轮到哪个作业</td></tr>
+<tr><td>放置</td><td>空闲卡里的哪几张给它</td></tr>
+</tbody></table></div>
+<p>今天只看放置，排队放到下一课。</p>
+
+<h2 id="2-多卡作业要一次拿齐-成组分配">2. 多卡作业要一次拿齐：成组分配</h2>
+
+<ul>
+<li>分布式作业的各个进程要一起进入集合通信。</li>
+<li>如果只分到一部分卡，已拿到的卡会停在第一次同步上，既不算，也不能给别人用。</li>
+<li>所以常见做法是<strong>成组分配（gang scheduling）</strong>：要的卡全部就绪才一起启动，否则继续等。</li>
+<li>代价：为了等一个形状合适的空位，已经空着的卡可能继续空着。</li>
+</ul>
+
+<h2 id="3-空闲卡的-形状">3. 空闲卡的「形状」</h2>
+
+<ul>
+<li>沿用每节点 4 张卡。</li>
+<li>前面几课的放置原则：TP 组、专家并行组尽量放在同一节点；PP 边界和 DP / ZeRO 可以跨节点。</li>
+<li>所以「8 卡、TP = 4 × PP = 2」的作业，放置要求是：<strong>两个节点，每个节点各有 4 张空闲卡</strong>。</li>
+<li>空闲总数 ≥ 8 只说明数量够，还要看空闲卡是否聚成了整节点。</li>
+</ul>
+
+<h2 id="4-一个标注了假设的例子">4. 一个标注了假设的例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个调度器的实测：</strong></p>
+<ul>
+<li>集群 4 个节点 × 每节点 4 张卡，共 16 张。</li>
+<li>作业 J：8 张卡，TP = 4 × PP = 2，要求每个 TP 组独占一个节点。</li>
+<li>其余卡被若干单卡作业占用。不计 CPU、内存和网卡差异。</li>
+</ul>
+<p>两种占用，空闲总数都是 8：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>节点</th><th>分散放置后的空闲</th><th>集中放置后的空闲</th></tr></thead>
+<tbody>
+<tr><td>N0</td><td>2</td><td>0</td></tr>
+<tr><td>N1</td><td>2</td><td>0</td></tr>
+<tr><td>N2</td><td>1</td><td>4</td></tr>
+<tr><td>N3</td><td>3</td><td>4</td></tr>
+<tr><td>空闲合计</td><td>8</td><td>8</td></tr>
+<tr><td>有 4 张空闲的节点</td><td>0</td><td>2</td></tr>
+<tr><td>J 能否让 TP 留在节点内启动</td><td>不能</td><td>能，用 N2 和 N3</td></tr>
+</tbody></table></div>
+<p>分散时，如果放宽约束，把 8 张空闲卡都给 J，并尽量集中：</p>
+<ul>
+<li>一个 TP 组：N3 的 3 张 + N0 的 1 张</li>
+<li>另一个 TP 组：N0 的 1 张 + N1 的 2 张 + N2 的 1 张</li>
+<li>两个 TP 组都跨了节点</li>
+</ul>
+<p>这就是<strong>碎片</strong>：空闲卡被小作业切成了不够一个通信组的小块。</p>
+<p>小作业怎么放，会影响后来的大作业能不能放下：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>策略</th><th>做法</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>集中（pack）</td><td>新的小作业优先填进已部分占用的节点</td><td>更容易留下整节点</td></tr>
+<tr><td>分散（spread）</td><td>小作业摊到更多节点</td><td>单卡之间干扰可能更小，但容易出现「每个节点都空一点」</td></tr>
+</tbody></table></div>
+
+<h2 id="5-工程取舍">5. 工程取舍</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>选择</th><th>得到什么</th><th>付出什么</th></tr></thead>
+<tbody>
+<tr><td>等整节点空出来</td><td>TP / EP 留在快链路</td><td>等待期间，分散的空闲卡可能闲置</td></tr>
+<tr><td>现在就用分散的空闲卡启动</td><td>作业更早开始</td><td>通信组跨节点，之后每一步都可能更慢</td></tr>
+<tr><td>把小作业集中放置</td><td>给后来的整节点作业留出形状</td><td>小作业挤在一起</td></tr>
+<tr><td>允许迁移或抢占小作业</td><td>把碎片重新拼成整节点</td><td>小作业被打断，迁移本身也有成本</td></tr>
+</tbody></table></div>
+<p>两点提醒：</p>
+<ul>
+<li><strong>跨节点不等于不能跑。</strong> 第 25 课里，分层 all-reduce 之后，TP = 8 跨节点的摆法 A 约 66.27 ms，比 C 的 86.97 ms 还短。调度器要看的是作业声明的放置约束，以及为满足它要等多久、空多少卡。</li>
+<li><strong>约束来自并行方式，不来自卡数。</strong> 如果作业只要求 8 张卡、不要求 TP 组同节点，分散的 8 张空闲卡就可以启动。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>from collections import Counter
+
+spread = {"N0": 2, "N1": 2, "N2": 1, "N3": 3}
+packed = {"N0": 0, "N1": 0, "N2": 4, "N3": 4}
+
+for name, free in (("分散", spread), ("集中", packed)):
+    full = [n for n, f in free.items() if f == 4]
+    print(name, "空闲合计", sum(free.values()), "整节点空闲", full)
+
+# 分散放置下，放宽约束把 8 张都给 J，尽量集中
+slots = []
+for n, f in sorted(spread.items(), key=lambda x: -x[1]):
+    slots += [n] * f
+for group in (slots[:4], slots[4:8]):
+    print("TP 组", dict(Counter(group)))
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>分散放置时，空闲总数是多少？有几个节点的空闲达到 4 张？</li>
+<li>集中放置时，这两个数各是多少？J 能用哪两个节点？</li>
+<li>分散放置下允许跨节点启动 J，两个 TP 组各由哪些节点的卡组成？它们是否都跨了节点？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「集群还有 8 张空闲 GPU，8 卡作业就应该马上启动，否则是调度器浪费资源。」你同意吗？试着从三点说明：空闲数量和空闲形状有什么区别；成组分配为什么不能只给作业一部分卡；放宽拓扑约束后，作业虽然启动了，它的通信组落在哪条链路上。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-26.html"><span class="dir">上一课</span><span class="ttl">MoE 专家并行的 all-to-all——token 按路由被送到专家所在的卡，再送回来</span></a>
+      <a class="next" href="lesson-28.html"><span class="dir">下一课</span><span class="ttl">排队与回填——短作业可以先用碎片，但不能推迟队头的预约</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="抢占把卡让出来容易，难的是少丢进度、少停算。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="抢占与检查点——把卡让出来容易，难的是少丢进度、少停算">
+  <meta property="og:description" content="抢占把卡让出来容易，难的是少丢进度、少停算。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-29.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>抢占与检查点——把卡让出来容易，难的是少丢进度、少停算 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-29.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 29 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>四、集群调度与容错</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 29 课</span>
+      </p>
+      <h1>抢占与检查点——把卡让出来容易，难的是少丢进度、少停算</h1>
+      <p class="deck">第 28 课的回填只能用「还空着的碎片」，而且绝不打断已经在跑的作业。如果高优先级作业到了，或者集群满载、拼不出整节点，单靠等或回填会让高优作业卡很久。今天看<strong>抢占（preemption）</strong>与<strong>检查点（checkpointing）</strong>：强行回收正在跑的卡，以及如何控制被打断时的进度损失。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-抢占的两种停法与隐藏代价">抢占的两种停法与隐藏代价</a></li>
+        <li><a href="#2-检查点频率的权衡-太密停算多-太稀回滚惨">检查点频率的权衡：太密停算多，太稀回滚惨</a></li>
+        <li><a href="#3-一个标注了假设的小例子">一个标注了假设的小例子</a></li>
+        <li><a href="#4-工程取舍总结">工程取舍总结</a></li>
+        <li><a href="#今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-抢占的两种停法与隐藏代价">1. 抢占的两种停法与隐藏代价</h2>
+
+<p>集群满载时，调度器回收低优先级作业（或可抢占作业）的 GPU，常见有两种停法：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>方式</th><th>调度器怎么做</th><th>代价落在哪</th></tr></thead>
+<tbody>
+<tr><td>直接终止（kill / requeue）</td><td>立刻杀进程、收卡、把作业放回队列</td><td>高优作业立刻拿到卡；低优作业<strong>自上次落盘以来的全部训练步作废</strong>（回滚损失）</td></tr>
+<tr><td>优雅抢占（graceful preemption）</td><td>发终止信号并给一段宽限期（grace period），等作业紧急写一次 checkpoint 再退出</td><td>低优作业几乎不丢进度；高优作业要<strong>多等这段写盘时间</strong></td></tr>
+</tbody></table></div>
+<p>除了回滚损失，还有一笔固定开销容易被忽略——<strong>恢复开销（restart overhead）</strong>：</p>
+<ul>
+<li>低优作业重新排到卡后，不是瞬间接着算的；</li>
+<li>需要重新拉起进程、重建分布式通信组（如 NCCL 初始化）、把模型与优化器状态（第 16 课）从存储读回显存。</li>
+</ul>
+
+<h2 id="2-检查点频率的权衡-太密停算多-太稀回滚惨">2. 检查点频率的权衡：太密停算多，太稀回滚惨</h2>
+
+<p>对训练作业来说，<strong>被抢占</strong>和<strong>节点/GPU 故障掉线</strong>效果一样：都会打断训练并回滚到上一个已落盘的 checkpoint。</p>
+<p>设两次 checkpoint 之间的纯训练间隔为 \(I\)：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>策略</th><th>平时写盘开销</th><th>一旦被打断的回滚损失</th><th>典型问题</th></tr></thead>
+<tbody>
+<tr><td>间隔太密（\(I\) 很小）</td><td>频繁写盘，同步写盘时 GPU 反复停算</td><td>很小（平均约 \(I/2\)）</td><td>没出事也在大量烧卡等存储</td></tr>
+<tr><td>间隔太稀（\(I\) 很大）</td><td>几乎不花写盘时间</td><td>很大（平均约 \(I/2\)）</td><td>一次抢占或故障就白跑几小时</td></tr>
+</tbody></table></div>
+<p>工程上常用的降本手段是<strong>异步检查点（async checkpointing）</strong>：</p>
+<ul>
+<li><strong>做法</strong>：先把显存里的权重和优化器状态快速拷到本机 CPU 内存，GPU 立刻继续训练；后台线程再慢慢把内存里的副本刷到远端共享存储。</li>
+<li><strong>得到什么</strong>：GPU 的停算时间从「写远端存储耗时」压缩到「显存 → 主机内存拷贝耗时」，因此可以把 \(I\) 设得更密。</li>
+<li><strong>付出什么</strong>：占用额外主机内存；而且如果后台还没刷完远端存储时整机掉电或节点立刻被回收，这次内存里的副本仍会丢失。</li>
+</ul>
+
+<h2 id="3-一个标注了假设的小例子">3. 一个标注了假设的小例子</h2>
+
+<p><strong>以下假设只用来把机制算清楚，不代表某个框架或集群的实测。</strong></p>
+<ul>
+<li>一个低优先级训练作业需要完成 <strong>600 分钟</strong>有效训练。</li>
+<li>同步写一次完整 checkpoint 耗时 <strong>5 分钟</strong>（写盘期间 GPU 停算）；若用异步检查点，GPU 只需停算 <strong>0.5 分钟</strong>（假设后台能在下次打断前把数据刷到远端存储）。</li>
+<li>作业在完成这 600 分钟有效训练期间，随机被打断（抢占或故障）<strong>2 次</strong>，每次平均损失 \(I/2\) 分钟进度，且每次重启恢复固定耗时 <strong>6 分钟</strong>。</li>
+<li>为简化计算，假设每累计 \(I\) 分钟有效训练写一次 checkpoint（共写 \(600 / I\) 次），忽略重算期间额外触发的写盘。</li>
+</ul>
+<p><strong>① 不同 checkpoint 间隔 \(I\) 的有效算力占比（goodput = 有效训练 / 总墙钟时间）：</strong></p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>方案</th><th>写盘停算</th><th>平均回滚损失（2 次）</th><th>重启耗时（2 次）</th><th>总额外开销</th><th>总耗时</th><th>有效算力占比</th></tr></thead>
+<tbody>
+<tr><td>同步，\(I = 15\) 分钟（写 40 次）</td><td>200 分钟</td><td>15 分钟</td><td>12 分钟</td><td>227 分钟</td><td>827 分钟</td><td><strong>72.6%</strong></td></tr>
+<tr><td>同步，\(I = 60\) 分钟（写 10 次）</td><td>50 分钟</td><td>60 分钟</td><td>12 分钟</td><td>122 分钟</td><td>722 分钟</td><td><strong>83.1%</strong></td></tr>
+<tr><td>同步，\(I = 300\) 分钟（写 2 次）</td><td>10 分钟</td><td>300 分钟</td><td>12 分钟</td><td>322 分钟</td><td>922 分钟</td><td><strong>65.1%</strong></td></tr>
+<tr><td>异步，\(I = 15\) 分钟（写 40 次）</td><td>20 分钟</td><td>15 分钟</td><td>12 分钟</td><td>47 分钟</td><td>647 分钟</td><td><strong>92.7%</strong></td></tr>
+<tr><td>异步，\(I = 60\) 分钟（写 10 次）</td><td>5 分钟</td><td>60 分钟</td><td>12 分钟</td><td>77 分钟</td><td>677 分钟</td><td><strong>88.6%</strong></td></tr>
+</tbody></table></div>
+<p>可以看到两个直观结论：</p>
+<ol>
+<li>同步写盘下，\(I = 60\) 分钟明显优于太密（15 分钟）和太稀（300 分钟）；在这个简化模型里，最小化「写盘 + 回滚」的理论最优点在 \(I^* = \sqrt{2 \times 600 \times 5 / 2} \approx 54.8\) 分钟（经典的 Young/Daly 近似）。</li>
+<li>换成异步检查点后，单次停算降到原来的 1/10，最优间隔也跟着缩短到约 17.3 分钟——所以 \(I = 15\) 分钟反超了 \(I = 60\) 分钟。</li>
+</ol>
+<p><strong>② 单次抢占对比：直接终止 vs 优雅抢占</strong> 沿用同步 \(I = 60\) 分钟、写盘 5 分钟、重启 6 分钟。假设高优作业到来时，低优作业距离上次 checkpoint 已经跑了 <strong>40 分钟</strong>：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>方式</th><th>高优作业多等</th><th>低优作业损失（回滚 + 写盘 + 重启）</th></tr></thead>
+<tbody>
+<tr><td>直接终止</td><td><strong>0 分钟</strong></td><td>40 + 0 + 6 = <strong>46 分钟</strong></td></tr>
+<tr><td>优雅抢占（5 分钟宽限期）</td><td><strong>5 分钟</strong></td><td>0 + 5 + 6 = <strong>11 分钟</strong></td></tr>
+</tbody></table></div>
+
+<h2 id="4-工程取舍总结">4. 工程取舍总结</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>选择</th><th>得到什么</th><th>付出什么</th></tr></thead>
+<tbody>
+<tr><td>允许抢占</td><td>高优作业不必死等满载集群，整节点更容易凑齐</td><td>低优作业承担回滚与重启开销，集群总吞吐可能下降</td></tr>
+<tr><td>优雅抢占替代直接终止</td><td>几乎消除抢占带来的进度丢失</td><td>高优作业启动变慢；且对突发硬件故障无效（故障不给宽限期）</td></tr>
+<tr><td>更密的 checkpoint</td><td>每次打断回滚更少</td><td>同步写盘拖低 goodput，存储带宽压力变大</td></tr>
+<tr><td>异步 checkpoint</td><td>大幅压缩 GPU 停算，允许更密的间隔</td><td>多占主机内存，且本地未落盘窗口内仍有丢失风险</td></tr>
+</tbody></table></div>
+
+<section class="callout">
+<h2 id="今天的小练习-不需要-gpu">今天的小练习（不需要 GPU）</h2>
+
+<p>可以用计算器，也可以用下面这段 Python 对照：</p>
+<pre><code>def eval_ckpt(I, write_stall=5.0, T=600.0, interrupts=2, restart=6.0):
+    write_time = (T / I) * write_stall
+    rollback = interrupts * (I / 2.0)
+    restart_time = interrupts * restart
+    overhead = write_time + rollback + restart_time
+    total = T + overhead
+    goodput = T / total * 100
+    return round(write_time, 1), round(rollback, 1), round(overhead, 1), round(goodput, 1)
+
+for I in [15, 60, 300]:
+    print(f"同步 I={I:&gt;3}:", eval_ckpt(I, write_stall=5.0))
+for I in [15, 60]:
+    print(f"异步 I={I:&gt;3}:", eval_ckpt(I, write_stall=0.5))
+print("打断加倍(4次) 同步 I=60:", eval_ckpt(60, write_stall=5.0, interrupts=4))
+print("打断加倍(4次) 同步 I=30:", eval_ckpt(30, write_stall=5.0, interrupts=4))
+</code></pre>
+<p>请回答：</p>
+<ol>
+<li>在「同步写盘 5 分钟、2 次打断」的假设下，为什么 \(I = 15\) 分钟和 \(I = 300\) 分钟的有效算力占比都比 \(I = 60\) 分钟低？各自主要亏在哪一项？</li>
+<li>当打断次数从 2 次翻倍到 4 次（集群更不稳定或抢占更频繁）时，同步写盘下 \(I = 60\) 和 \(I = 30\) 哪个有效算力占比更高？这说明最优间隔 \(I^*\) 应该往哪个方向调？</li>
+<li>为什么把写盘改成异步（停算 0.5 分钟）后，反而值得把 checkpoint 间隔从 60 分钟缩短到 15 分钟？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「既然优雅抢占可以在被踢走前临时存一次盘、不丢进度，那平时训练就可以把 checkpoint 间隔设得非常大（比如 6 小时一次），省掉平时所有写盘开销。」你同意吗？试着从两点分析：</p>
+<ul>
+<li>集群里除了「调度器发起的抢占」，还有哪类打断不会给你宽限期？</li>
+<li>如果给一个很大的分布式训练作业 5 分钟优雅抢占宽限期，对「高优先级作业的启动延迟」以及「存储系统的突发写入压力」可能有什么影响？</li>
+</ul>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-28.html"><span class="dir">上一课</span><span class="ttl">排队与回填——短作业可以先用碎片，但不能推迟队头的预约</span></a>
+      <a class="next" href="lesson-30.html"><span class="dir">下一课</span><span class="ttl">推理服务的 SLO——TTFT、TPOT/ITL、尾延迟与系统饱和点</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

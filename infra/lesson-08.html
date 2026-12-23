@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="相同前缀只存一份物理块，省重复存储和重复 prefill。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="前缀缓存——让相同的 KV 块只存一份">
+  <meta property="og:description" content="相同前缀只存一份物理块，省重复存储和重复 prefill。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-08.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>前缀缓存——让相同的 KV 块只存一份 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-08.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 8 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 8 课</span>
+      </p>
+      <h1>前缀缓存——让相同的 KV 块只存一份</h1>
+      <p class="deck">第 7 课把 KV cache 做成了分页：每条序列用块表去指向物理块。既然「指向」是可以重复的，多条请求就不必为同一段 system prompt 各写一份、各算一遍。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-重复的前缀-在付两份账">重复的前缀，在付两份账</a></li>
+        <li><a href="#2-块表可以指向同一块-要写时先拷贝">块表可以指向同一块；要写时先拷贝</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-工程上怎么取舍">工程上怎么取舍？</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课分别从量化、GQA 去缩小「每个 token 有多大」，又用分页收回「还没写到的预留」。今天看第三种杠杆：相同的历史，只保留一份物理块。前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-重复的前缀-在付两份账">1. 重复的前缀，在付两份账</h2>
+
+<p>线上服务里，许多请求的开头是一样的：同一段系统提示、同一套工具说明、同一组 few-shot。第 3 课里，prefill 要为这段提示词计算并写入 K/V；若不共享，10 条并发请求就会把同一段 KV 在显存里复制 10 份，并把同一段 prefill 做 10 遍。</p>
+<p>这和「每条请求自己的用户问题」不同：后面的 token 本来就该各算各的。浪费发生在<strong>公共前缀</strong>上。</p>
+
+<h2 id="2-块表可以指向同一块-要写时先拷贝">2. 块表可以指向同一块；要写时先拷贝</h2>
+
+<p>分页之后，一条序列的历史不必占连续显存，只要块表按逻辑顺序记下物理块编号。于是：</p>
+<ul>
+<li>若两条请求的前缀 token 相同，它们的块表可以指向<strong>同一组物理块</strong>，块上记引用计数。</li>
+<li>已经填满的共享块是只读的：后面各自新增的 token，去领新的私有块，不必改这份前缀。</li>
+<li>若要对一块还没填满的共享块写入（常见于前缀长度不能整除块大小，最后一块只写了一部分，下一条请求要往里追加自己的 token），不能直接改，否则别人的历史会被改掉。正确做法是先拷一份再写，原块引用计数减一——这就是<strong>写时复制</strong>（copy-on-write）。</li>
+</ul>
+<p>查找也不必手工标注「这是 system prompt」：按 token（通常按块）做前缀匹配，能对上的块就复用，对不上的地方开始自己 prefill。请求结束后，可以把这些前缀块继续留在池里，供稍后到达的请求命中；内存紧张时再按策略驱逐。这就是前缀缓存。</p>
+<p>注意它和前两课的差别：GQA、KV 量化减小的是「一个 token 多少字节」；分页减小的是「预留和碎片」；前缀共享减小的是「重复拷贝」。人人都顶到最大长度时，分页并不能多塞请求，但若最大长度里仍有一大段公共前缀，共享仍然能多塞。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p>沿用前几课：7B、MHA、FP16，每 token 的 KV 仍是 <strong>512 KiB</strong>（524,288 字节）。KV 预算 <strong>9 GB</strong>（按 9×10⁹ 字节），块大小 <strong>16</strong>，池中有 <strong>1,072</strong> 块。这只是机制估算，不代表某套框架的实测。</p>
+<p>现在假设有一批请求，<strong>系统提示都是 1,024 个 token</strong>（正好 64 块），随后各有 <strong>256</strong> 个互不相同的用户 token（16 块）。先看 prefill 刚结束、尚未继续生成时。</p>
+<p>不共享时，每条占 80 块，8 条占 <strong>640</strong> 块；池子最多放下 <strong>13</strong> 条这样的请求（1,072 ÷ 80，向下取整）。</p>
+<p>共享这 1,024 个 token 的前缀后：公共部分只占 <strong>64</strong> 块，8 条各再占 16 块私有，一共 <strong>192</strong> 块。还能再接多少条同样结构的请求？只要 64 + 16N ≤ 1,072，即 <strong>N = 63</strong>。容量从 13 提到 63，省下的是 7 份重复前缀（对这 8 条而言，少占 448 块，约 3.5 GiB）。</p>
+<p>若后来大家都生成到总长 2,048：不共享时每条 128 块，最多仍是 <strong>8</strong> 条（与第 7 课一致）。共享后，前缀仍是那 64 块，每人私有 1,024 token（64 块），64 + 64N ≤ 1,072，最多 <strong>15</strong> 条。可见：分页在「人人顶满」时不再加容量，前缀共享还可以——前提是那 1,024 个 token 始终相同。</p>
+<p>再看对齐。若系统提示是 <strong>1,030</strong> 个 token，而不是 1,024：完整可共享的只有前 64 块（1,024 个 token）。剩下 6 个前缀 token 和后面 256 个用户 token 挤在一起，共 262 个 token，每条要 <strong>17</strong> 块私有（写时复制会从那半满的第 65 块开始各拿一份副本）。8 条共 64 + 17×8 = <strong>200</strong> 块，比对齐时多 8 块——多出来的，就是那份不能再共享的半满块。</p>
+<p>计算上也有账。第 3 课里，prefill 的线性层大致按「还要算的 token 数」计。命中 1,024 个 token 的前缀后，一条请求只需为 256 个新 token 做投影，线性层算量大约降到原来的 256/1,280 = 1/5。注意力不会等比例下降：新 token 仍要读整段已缓存的前缀 K/V。收益主要落在 <strong>TTFT</strong>，不是 decode 的步进间隔。</p>
+
+<h2 id="4-工程上怎么取舍">4. 工程上怎么取舍？</h2>
+
+<ul>
+<li>公共前缀又长又稳（系统提示、工具说明），前缀缓存几乎总是值得做：既省显存，又缩短重复 prefill。</li>
+<li>每条请求开头都不同，命中率为零，缓存反而占着块，挤占第 4、7 课里连续 batch 的活请求。</li>
+<li>块大小影响「能共享到哪」：共享以整块为单位，前缀越不齐，最后那块越要写时复制。</li>
+<li>前缀块要不要在请求结束后继续留着，是「下次少做 prefill」和「现在多接活请求」之间的取舍；通常放在同一块池里，内存紧时再驱逐。</li>
+<li>不要把前缀缓存理解成 decode 加速器：每条请求逐步生成时，注意力仍要读自己看到的历史（包括那份共享前缀）。省的是重复存储和重复 prefill。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设（1,072 块，块大小 16）。请计算：</p>
+<ol>
+<li>不共享时，8 条「1,024 + 256」的请求占多少块？这种长度下最多能同时放下多少条？</li>
+<li>共享 1,024 token 的前缀后，这 8 条占多少块？最多能同时放下多少条？若后来都长到总长 2,048，共享和不共享分别最多多少条？</li>
+<li>系统提示改为 1,030 token（用户部分仍是 256），共享后 8 条一共占多少块？每条有多少块是私有的？</li>
+<li>前缀只有 20 个 token，两条请求在第 21 个 token 起分叉。它们能共享多少块？分叉时那块没填满的页需要怎样处理？</li>
+</ol>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>N_BLOCKS, P = 1072, 16
+
+def ceil_div(a, b):
+    return (a + b - 1) // b
+
+# 1–2. aligned prefix 1024, unique 256
+shared, priv = 1024 // P, 256 // P
+print("不共享 8 条:", 8 * (shared + priv), "块; 最多", N_BLOCKS // (shared + priv), "条")
+print("共享 8 条:", shared + 8 * priv, "块; 最多", (N_BLOCKS - shared) // priv, "条")
+priv_2048 = (2048 - 1024) // P
+print("到 2048 不共享:", N_BLOCKS // (2048 // P), "条")
+print("到 2048 共享:", (N_BLOCKS - shared) // priv_2048, "条")
+
+# 3. unaligned prefix 1030
+s3 = 1030 // P
+priv3 = ceil_div(1030 + 256 - s3 * P, P)
+print(f"1030+256: 共享 {s3} 块, 每条私有 {priv3} 块, 8 条共 {s3 + 8 * priv3} 块")
+
+# 4
+print("前缀 20: 可共享整块", 20 // P, "块, 余", 20 % P, "个 token 在半满块里")
+</code></pre>
+<p>自检：640 块，最多 13 条；192 块，最多 63 条；到 2,048 时不共享 8 条、共享 15 条；200 块，每条 17 块私有；只能共享 1 整块，余下 4 个 token 所在的半满块要写时复制，不能直接往共享页里追加。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「前缀已经缓存在显存里了，decode 每一步就不用再读这段 KV，所以生成每个新 token 也会变快。」你同意吗？试着用「显存里少存了几份」「prefill / TTFT」「decode 每一步仍要读哪些历史」来说明理由。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-07.html"><span class="dir">上一课</span><span class="ttl">PagedAttention——把 KV cache 做成「分页内存」</span></a>
+      <a class="next" href="lesson-09.html"><span class="dir">下一课</span><span class="ttl">Chunked Prefill——把预填充切块，插进连续 batch</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

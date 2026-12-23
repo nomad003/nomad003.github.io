@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="流量突刺时，拒绝一部分请求，反而能保住 Goodput。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="准入控制与过载卸载——流量突刺时，为什么「拒绝一部分」反而能保住 Goodput">
+  <meta property="og:description" content="流量突刺时，拒绝一部分请求，反而能保住 Goodput。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-31.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>准入控制与过载卸载——流量突刺时，为什么「拒绝一部分」反而能保住 Goodput · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-31.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 31 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>五、在线部署与可观测性</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 31 课</span>
+      </p>
+      <h1>准入控制与过载卸载——流量突刺时，为什么「拒绝一部分」反而能保住 Goodput</h1>
+      <p class="deck">第 30 课我们看到：推理服务一旦跨过饱和拐点，排队延迟会指数级抬头，<strong>总吞吐还在满载跑，满足 SLO 的有效吞吐（Goodput）却会断崖下跌</strong>。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-为什么不能只靠自动扩缩容-autoscaling">为什么不能只靠自动扩缩容（Autoscaling）？</a></li>
+        <li><a href="#2-核心机制-怎么-挡-与怎么-丢">核心机制：怎么「挡」与怎么「丢」</a></li>
+        <li><a href="#3-工程取舍-拒流带来的三个现实问题">工程取舍：拒流带来的三个现实问题</a></li>
+        <li><a href="#4-带明确假设的小例子-无限队列-vs-有界准入">带明确假设的小例子：无限队列 vs 有界准入</a></li>
+        <li><a href="#5-无需-gpu-的小练习">无需 GPU 的小练习</a></li>
+        <li><a href="#6-检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>今天聚焦部署与稳定性里的第一道防线：<strong>准入控制（Admission Control）与过载卸载（Load Shedding）</strong>——当瞬时流量超过集群容量时，如何主动挡掉超额请求，保住已接入请求的体验。</p>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-为什么不能只靠自动扩缩容-autoscaling">1. 为什么不能只靠自动扩缩容（Autoscaling）？</h2>
+
+<p>很多人第一反应是「流量涨了就自动加卡」。但在 LLM 推理场景里，<strong>扩容的速度远远慢于流量突刺的速度</strong>：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>阶段</th><th>典型耗时量级</th><th>原因</th></tr></thead>
+<tbody>
+<tr><td>流量突刺 / 热点涌入</td><td><strong>秒级</strong></td><td>突发营销、上游重试、定时任务同时触发</td></tr>
+<tr><td>新 GPU 副本就绪（冷启动）</td><td><strong>几十秒到数分钟</strong></td><td>节点/容器调度 + 拉取大镜像 + 加载数十 GB 权重到显存 + CUDA Graph / warmup</td></tr>
+</tbody></table></div>
+<p>结论：<strong>Autoscaling 解决的是「分钟级以上的容量缺口」，而秒级过载必须靠入口的准入控制与过载卸载来兜底。</strong></p>
+
+<h2 id="2-核心机制-怎么-挡-与怎么-丢">2. 核心机制：怎么「挡」与怎么「丢」</h2>
+
+<p>面对超过稳态处理能力的请求，工程上常见四类手段（往往组合使用）：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>机制</th><th>触发位置</th><th>做法</th><th>核心目的</th></tr></thead>
+<tbody>
+<tr><td><strong>有界队列 + 快速失败（Bounded Queue + 429）</strong></td><td>网关 / 引擎入口</td><td>队列长度超过上限 \(Q_{\max}\) 直接返回 <code>HTTP 429</code></td><td>把排队等待锁死在 SLO 允许的上限内</td></tr>
+<tr><td><strong>队内超时丢弃（Deadline / Queue-Timeout Drop）</strong></td><td>队列出队前</td><td>请求在队里已经等了太久、注定超过 TTFT SLO，直接丢弃不再送进 GPU</td><td>避免 GPU 替「用户早已放弃的请求」做废功</td></tr>
+<tr><td><strong>优先级卸载（Priority / Tiered Shedding）</strong></td><td>入口分级队列</td><td>过载时先拒离线批处理、后台摘要、低优先级流量，优先保在线交互</td><td>把有限算力留给高价值 / 强实时业务</td></tr>
+<tr><td><strong>按资源水位准入（Concurrency / KV Watermark）</strong></td><td>调度层</td><td>除了队列长度，还看当前并发数、KV Cache 占用率（例如 &gt; 85% 停止接新请求）</td><td>防止把正在 decode 的请求挤爆触发抢占/换出</td></tr>
+</tbody></table></div>
+
+<h2 id="3-工程取舍-拒流带来的三个现实问题">3. 工程取舍：拒流带来的三个现实问题</h2>
+
+<ol>
+<li><strong>队列上限 \(Q_{\max}\) 的两难</strong><ul><li><strong>设太小</strong>：扛不住正常的微突发（burst），GPU 明明还有余量却误杀请求，浪费有效吞吐。</li><li><strong>设太大</strong>：哪怕只比 SLO 允许的上限多出几个槽位，过载时队列就会长期顶满在 \(Q_{\max}\)，导致<strong>后续几乎每一个放进来的请求都卡在 SLO 线外</strong>（Goodput 反而暴跌）。</li></ul></li>
+<li><strong>客户端重试风暴（Retry Storm）</strong><ul><li>服务端返回 <code>429</code> 后，如果客户端无脑立刻重试，原本 \(1.5\times\) 的过载会瞬间被放大成 \(3\times\) 甚至更高，把网关和队列彻底打死。</li><li><strong>工程标配</strong>：服务端返回 <code>429</code> + <code>Retry-After</code>；客户端必须做<strong>指数退避（Exponential Backoff）+ 随机抖动（Jitter）+ 重试预算（Retry Budget，例如全局重试占比不超过 10%）</strong>。</li></ul></li>
+<li><strong>尾部丢弃（Tail Drop）vs 队头丢弃（Head Drop）</strong><ul><li>默认多数队列在队尾拒新请求（Tail Drop），实现简单且不会「白等一场」；</li><li>如果网络或上游已经把一批过期请求塞进了队列，配合<strong>队头检查 deadline 丢弃</strong>（把已注定超时的旧请求清掉），能让新鲜请求更快排到。</li></ul></li>
+</ol>
+
+<h2 id="4-带明确假设的小例子-无限队列-vs-有界准入">4. 带明确假设的小例子：无限队列 vs 有界准入</h2>
+
+<p><strong>明确假设（确定性简化模型，便于手算核对）</strong>：</p>
+<ul>
+<li><strong>TTFT SLO</strong>：\(\text{TTFT} \le 1.0\text{ s}\)。</li>
+<li><strong>单副本稳态出队能力</strong>：\(\mu = 10\text{ req/s}\)（每 \(0.1\text{ s}\) 进入引擎开始处理 1 个请求）。</li>
+<li><strong>单请求 prefill 耗时</strong>：进入引擎后稳定为 \(t_{\text{prefill}} = 0.2\text{ s}\)（假设并发受控，不考虑排队外的额外抖动）。</li>
+<li><strong>最大允许排队时间</strong>：\(t_{\text{wait\_max}} = 1.0 - 0.2 = 0.8\text{ s}\)，对应安全队列上限 \(Q_{\max} = \mu \times t_{\text{wait\_max}} = 10 \times 0.8 = 8\) 个请求。</li>
+<li><strong>突发场景</strong>：\(t \in [0, 10\text{ s})\) 涌入 \(\lambda = 15\text{ req/s}\) 的均匀突发流量（共 <strong>150 个请求</strong>），\(t \ge 10\text{ s}\) 停止涌入；假设自动扩容需要 90 秒，这 10 秒内无法新增副本。</li>
+</ul>
+<p><strong>两种策略对比（统计这 150 个突发请求的结果）</strong>：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>指标</th><th>策略 A：无限队列（全部接收排队）</th><th>策略 B：有界准入（\(Q_{\max} = 8\)，超限立刻 429）</th></tr></thead>
+<tbody>
+<tr><td>接入队列请求数</td><td>150</td><td>108</td></tr>
+<tr><td>入口快速拒绝（429）数</td><td>0</td><td>42</td></tr>
+<tr><td><strong>满足 TTFT \(\le 1.0\text{ s}\) 的请求数</strong></td><td><strong>25（16.7%）</strong></td><td><strong>108（72.0%）</strong></td></tr>
+<tr><td>接入却超时（白耗 GPU 算力）数</td><td><strong>125</strong></td><td><strong>0</strong></td></tr>
+<tr><td>接入请求的最大 TTFT</td><td><strong>5.17 s</strong></td><td><strong>1.00 s</strong></td></tr>
+<tr><td>突发结束后的排空时刻</td><td>\(t = 15.0\text{ s}\)（拖累后续 5 秒）</td><td>\(t = 10.8\text{ s}\)（0.8 秒即恢复干净）</td></tr>
+</tbody></table></div>
+<p>关键反直觉点：策略 A 一个请求都没拒，GPU 满跑了 15 秒，最后只交付了 <strong>25 个</strong> 达标请求；策略 B 主动拒了 42 个请求，却在 10.8 秒内交付了 <strong>108 个</strong> 达标请求——<strong>有效产出提升超过 4 倍，且零废功</strong>。</p>
+
+<section class="callout">
+<h2 id="5-无需-gpu-的小练习">5. 无需 GPU 的小练习</h2>
+
+<p>继续沿用上面第 4 节的完全相同假设（\(\mu = 10\text{ req/s}\)，\(t_{\text{prefill}} = 0.2\text{ s}\)，\(\text{TTFT SLO} \le 1.0\text{ s}\)，10 秒内均匀到达 150 个请求）：</p>
+<ol>
+<li><strong>练习 A（体验 \(Q_{\max}\) 设大一点点的悬崖）</strong>：把队列上限从 \(Q_{\max} = 8\) 稍微放宽到 <strong>\(Q_{\max} = 10\)</strong>（只多了 2 个槽位）。请估算（或写个小循环模拟）：<ul><li>接入数、429 拒绝数、以及<strong>满足 \(\text{TTFT} \le 1.0\text{ s}\) 的达标请求数</strong>分别会变成多少？</li><li>为什么仅仅放宽 2 个槽位，达标数就会从 108 断崖掉回和「无限队列」差不多的水平？</li></ul></li>
+<li><strong>练习 B（重试风暴估算）</strong>：回到 \(Q_{\max} = 8\)。如果被 <code>429</code> 拒掉的客户端<strong>不带退避、立刻重发 1 次</strong>，在队列已满的稳态下，原本 \(15\text{ req/s}\) 的外部流量在入口处会变成多少 QPS？如果客户端允许无限次立刻重试，入口 QPS 会怎样演化？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="6-检验理解">6. 检验理解</h2>
+
+<p>在传统 Web 服务里，按「请求条数（例如 \(Q_{\max} = 8\)）」做准入控制往往已经够用；但在 <strong>LLM 推理服务</strong> 里，<strong>只按请求条数限流</strong>依然很可能打穿 TTFT SLO，甚至把正在跑的请求拖进 OOM / 抢占。</p>
+<ul>
+<li>为什么「1 个请求」在 LLM 推理里不能当成等重的工作单元？</li>
+<li>如果要你设计一个更贴近 LLM 真实的准入控制器，除了请求条数，你最先会引入哪 <strong>两个资源维度</strong> 来决定「放行还是 429」？</li>
+</ul>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-30.html"><span class="dir">上一课</span><span class="ttl">推理服务的 SLO——TTFT、TPOT/ITL、尾延迟与系统饱和点</span></a>
+      <a class="next" href="lesson-32.html"><span class="dir">下一课</span><span class="ttl">多副本负载均衡与 KV/Prefix-Aware 路由——为什么不能只用轮询（Round-Robin）</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="模型能装进显卡，不代表长上下文也能跑。先把推理显存拆成四部分。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="推理时，显存去哪儿了？">
+  <meta property="og:description" content="模型能装进显卡，不代表长上下文也能跑。先把推理显存拆成四部分。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-01.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>推理时，显存去哪儿了？ · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-01.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 1 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 1 课</span>
+      </p>
+      <h1>推理时，显存去哪儿了？</h1>
+      <p class="deck">模型能装进显卡，不代表长上下文也能跑。 今天先建立推理显存的四部分模型。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-显存主要装什么">显存主要装什么？</a></li>
+        <li><a href="#2-怎样估算-kv-cache">怎样估算 KV cache？</a></li>
+        <li><a href="#3-算一个例子">算一个例子</a></li>
+        <li><a href="#4-工程上意味着什么">工程上意味着什么？</a></li>
+        <li><a href="#今天的小练习">今天的小练习</a></li>
+        </ol>
+      </nav>
+<h2 id="1-显存主要装什么">1. 显存主要装什么？</h2>
+
+<ul>
+<li><strong>模型权重</strong>：约等于参数量 × 每参数字节数。FP16/BF16 每参数 2 字节，7B 模型的权重约为 14 GB；加载后基本不随对话增长。</li>
+<li><strong>KV cache</strong>：缓存每层历史 token 的 Key 和 Value，避免生成下一个 token 时重复计算。对常规全量注意力，它随并发序列数和序列长度近似线性增长。</li>
+<li><strong>激活与临时工作区</strong>：计算中间结果和算子所需的缓冲区。一次处理整段输入的 prefill 阶段，可能出现明显峰值。</li>
+<li><strong>运行时与分配器开销</strong>：CUDA 上下文、缓存分配器保留空间、碎片等。因此不能把全部显存都分给权重和 KV。</li>
+</ul>
+
+<h2 id="2-怎样估算-kv-cache">2. 怎样估算 KV cache？</h2>
+
+<p>对各层配置相同、缓存完整历史的 Transformer：</p>
+$$
+M_{KV}=2\times L\times H_{KV}\times D\times s\times B\times T
+$$
+<p>其中，2 代表 K 和 V；\(L\) 是层数，\(H_{KV}\) 是 KV 头数，\(D\) 是每头维度，\(s\) 是每元素字节数；假设 \(B\) 条序列长度均为 \(T\)。长度不同时，用所有序列长度之和替代 \(B\times T\)。</p>
+<p><strong>注意是 KV 头数，不一定是 Query 头数。</strong> 使用分组查询注意力（GQA）的模型，KV 头通常更少。</p>
+
+<h2 id="3-算一个例子">3. 算一个例子</h2>
+
+<p>假设一个 7B 模型：权重 FP16，32 层，标准多头注意力（MHA），32 个 KV 头，每头维度 128，KV 也用 FP16。暂不计临时开销。</p>
+<p>每条序列每个 token 的 KV 占用为：</p>
+$$
+2\times32\times32\times128\times2=524{,}288\ \text{字节}=512\ \text{KiB}
+$$
+<p>因此：</p>
+<ul>
+<li>一条 4,096-token 序列，KV 占 <strong>2 GiB</strong>。</li>
+<li>一条 32,768-token 序列，KV 占 <strong>16 GiB</strong>。</li>
+<li>四条各 4,096-token 的序列，KV 共占 <strong>8 GiB</strong>。</li>
+</ul>
+<p>权重约 14 GB，再加 16 GiB 的 KV，显然超过 24 GB。权重装得下，长对话仍然可能显存不足（OOM）。这里区分单位：GB 是十进制，GiB 是二进制，不能直接当成相同单位相加。</p>
+
+<h2 id="4-工程上意味着什么">4. 工程上意味着什么？</h2>
+
+<p><strong>权重量化主要缩小权重，不会自动缩小 KV cache。</strong> 如果瓶颈来自长上下文或高并发，只量化权重不一定够；还要考虑 KV 精度、KV 头数、上下文上限和并发上限。</p>
+<p>另外，prefill 的临时张量也可能导致 OOM，不能把每次显存不足都归咎于 KV。</p>
+
+<section class="callout">
+<h2 id="今天的小练习">今天的小练习</h2>
+
+<p>沿用上述模型，额外假设显存总量严格为 <strong>24 GB</strong>、权重占 <strong>14 GB</strong>、其他开销固定为 <strong>2 GB</strong>。这里只做容量估算，不代表实际部署保证。</p>
+<ol>
+<li>留给 KV 的空间是多少？</li>
+<li>单条序列最多约能缓存多少 token？</li>
+<li>四条等长序列，每条最多约多少 token？</li>
+</ol>
+<p>自检：8 GB；约 15,258 token；每条约 3,814 token。实际部署还应留余量。</p>
+<p><strong>思考题：模型加载成功，短对话正常，但越聊越长后 OOM。最值得先检查哪部分显存？为什么加载成功不能保证后续安全？</strong></p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="./"><span class="dir">上一课</span><span class="ttl">AI Infra 总览</span></a>
+      <a class="next" href="lesson-02.html"><span class="dir">下一课</span><span class="ttl">算力瓶颈，还是带宽瓶颈？</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

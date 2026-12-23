@@ -1,7 +1,7 @@
 /* 学习栏目数据。页面从这里渲染，改这个文件即可。
  *
  * 栏目字段：
- *   id     锚点，也用于筛选（math / llm / infer / agent）
+ *   id     锚点，也用于筛选（math / llm / infra / agent）
  *   title  中文栏目标题
  *   en     英文短名，显示在标题右侧
  *   blurb  一句说明，空栏目时也会显示
@@ -64,11 +64,48 @@ window.LEARNING = [
     ]
   },
   {
-    id: "infer",
-    title: "大模型推理",
-    en: "Inference",
-    blurb: "解码、缓存、批处理，以及延迟和吞吐。",
-    items: []
+    id: "infra",
+    title: "AI Infra",
+    en: "Infra",
+    blurb: "推理引擎、多卡并行、训练通信、集群调度，以及在线部署。",
+    items: [
+      {
+        title: "AI Infra 总览",
+        href: "infra/",
+        note: "大纲总览。33 课已整理，从单卡显存一直到可观测性。",
+        kind: "大纲"
+      },
+      {
+        title: "单卡瓶颈与推理引擎核心",
+        href: "infra/#engine",
+        note: "显存、带宽、KV cache、批处理与 PD 分离，十一篇。",
+        kind: "系列"
+      },
+      {
+        title: "推理多卡并行",
+        href: "infra/#parallel",
+        note: "张量并行、流水线、空泡，以及同一组卡怎么选，四篇。",
+        kind: "系列"
+      },
+      {
+        title: "分布式训练与集合通信",
+        href: "infra/#train",
+        note: "训练显存、ZeRO、三维并行、流水线空泡与集合通信，十一篇。",
+        kind: "系列"
+      },
+      {
+        title: "集群调度与容错",
+        href: "infra/#sched",
+        note: "放置、回填、抢占与检查点，三篇。",
+        kind: "系列"
+      },
+      {
+        title: "在线部署与可观测性",
+        href: "infra/#serve",
+        note: "SLO、准入控制、前缀路由与瓶颈归因，四篇。",
+        kind: "系列"
+      }
+    ]
   },
   {
     id: "agent",

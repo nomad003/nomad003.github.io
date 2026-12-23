@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GPU 利用率会误导排障。用指标联动把 TTFT / ITL 抖动归因到根因。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="推理可观测性与瓶颈归因——用指标联动定位 TTFT / ITL 抖动">
+  <meta property="og:description" content="GPU 利用率会误导排障。用指标联动把 TTFT / ITL 抖动归因到根因。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-33.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>推理可观测性与瓶颈归因——用指标联动定位 TTFT / ITL 抖动 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-33.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 33 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>五、在线部署与可观测性</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 33 课</span>
+      </p>
+      <h1>推理可观测性与瓶颈归因——用指标联动定位 TTFT / ITL 抖动</h1>
+      <p class="deck">第 30–32 课讲了推理 SLO（TTFT/ITL）、准入控制和 KV/Prefix-Aware 路由。服务真正上线后，值班最常遇到的场景是：<strong>告警响了——P99 TTFT 和 P99 ITL 同时飙升，但打开 <code>nvidia-smi</code> 一看，GPU 利用率稳稳停在 92%，根本看不出哪里坏了。</strong></p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-为什么-gpu-util-在-llm-推理排障中经常失灵">为什么 <code>GPU Util %</code> 在 LLM 推理排障中经常失灵？</a></li>
+        <li><a href="#2-四层指标联动模型与故障指纹表">四层指标联动模型与故障指纹表</a></li>
+        <li><a href="#3-可观测性的三个核心工程取舍">可观测性的三个核心工程取舍</a></li>
+        <li><a href="#4-带明确假设的小例子-同样-gpu-92-区分两种完全不同的故障">带明确假设的小例子：同样 GPU 92%，区分两种完全不同的故障</a></li>
+        <li><a href="#5-无需-gpu-的小练习">无需 GPU 的小练习</a></li>
+        <li><a href="#6-检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>今天聚焦：<strong>为什么 GPU 利用率会误导你，以及如何用推理引擎的核心指标联动，快速把延迟抖动归因到真正根因。</strong></p>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-为什么-gpu-util-在-llm-推理排障中经常失灵">1. 为什么 <code>GPU Util %</code> 在 LLM 推理排障中经常失灵？</h2>
+
+<p><code>nvidia-smi</code> / DCGM 报的 <strong>GPU Utilization</strong> 本质是「采样窗口内至少有一个 CUDA kernel 在跑的时间占比」，它<strong>不区分</strong>下面三种截然不同的状态：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>真实状态</th><th><code>GPU Util %</code></th><th>实际发生了什么</th></tr></thead>
+<tbody>
+<tr><td><strong>健康的 Decode（显存带宽受限）</strong></td><td>~90%</td><td>SM 都在等 HBM 搬权重和 KV，算力利用率（MFU）可能只有 10%，但吞吐和延迟都很健康</td></tr>
+<tr><td><strong>健康的 Chunked Prefill</strong></td><td>~95%</td><td>算力真正在算长上下文，TTFT/ITL 符合预期</td></tr>
+<tr><td><strong>KV 爆满引发的反复抢占重算（Thrashing）</strong></td><td>~92%</td><td>GPU 一直在「踢掉请求 → 重新算它的 KV → 又踢掉」里空转，<strong>Goodput 暴跌但 GPU 看着很忙</strong></td></tr>
+</tbody></table></div>
+<p>反过来，如果 <code>GPU Util %</code> 突然掉到 30% 但延迟飙升，瓶颈往往不在 GPU 算力，而在 <strong>CPU 调度/分词阻塞、网络/KV 传输卡顿、或 CUDA Graph 频繁回退</strong>。</p>
+
+<h2 id="2-四层指标联动模型与故障指纹表">2. 四层指标联动模型与故障指纹表</h2>
+
+<p>定位推理抖动，必须把 <strong>用户侧症状（SLO）</strong> 与 <strong>引擎内部三层指标</strong> 联合起来看：</p>
+<ol>
+<li><strong>SLO 症状层</strong>：<code>TTFT (P50/P99)</code>（首字延迟）、<code>ITL (P50/P99)</code>（逐字间隔）</li>
+<li><strong>调度队列层</strong>：<code>Waiting Queue</code>（排队请求数）、<code>Running Batch</code>（在跑并发数）、<code>Preemption / Recompute Rate</code>（抢占/重算速率）</li>
+<li><strong>显存与缓存层</strong>：<code>KV Cache Usage %</code>（KV 块占用率）、<code>Prefix Cache Hit Rate</code>（前缀缓存命中率）</li>
+<li><strong>执行步层</strong>：<code>Step Latency</code>（单步迭代耗时，区分纯 decode 步与混跑 prefill 步）</li>
+</ol>
+<h3 id="常见故障指纹">常见故障指纹</h3>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>观察到的指标组合</th><th>根因归因</th><th>第一时间该动的杠杆</th></tr></thead>
+<tbody>
+<tr><td><strong>TTFT 飙升 + ITL 温和拉长 + Waiting↑ + KV 正常（如 60%）+ Prefix Hit 暴跌 + Preemption = 0</strong></td><td><strong>Prefill 算力打满</strong>（路由失效/新系统提示词导致缓存击穿，或突发超长 prompt）</td><td>修 Prefix-Aware 路由（第 32 课）、下调 <code>chunked_prefill</code> 预算保护 ITL、或扩 Prefill 副本</td></tr>
+<tr><td><strong>TTFT &amp; ITL P99 暴涨（远超单步耗时）+ KV ≈ 98–100% + Preemption &gt; 0 + Prefix Hit 正常</strong></td><td><strong>KV 显存耗尽与抢占抖动</strong>（输出变长或并发过高，正在跑的请求被踢回队列重算）</td><td>收紧准入控制 / <code>max_num_seqs</code>（第 31 课）、开启 KV 量化/限制 max_tokens、或加卡扩 KV 容量</td></tr>
+<tr><td><strong>TTFT 正常 + ITL 周期性毛刺（恰好等于某固定步长）+ KV 正常 + Preemption = 0</strong></td><td><strong>Prefill 干扰 Decode</strong>（单步 chunked prefill token 预算过大，拖慢了同批 decode）</td><td>调小单步 prefill chunk 大小，或做 PD 分离（第 9/10 课）</td></tr>
+<tr><td><strong>TTFT &amp; ITL 同涨 + GPU Util 低（&lt; 50%）+ KV / Waiting 都不高</strong></td><td><strong>非 GPU 瓶颈</strong>（CPU tokenizer/反序列化打满、日志同步阻塞、跨卡 All-Reduce 网络抖动）</td><td>抓 CPU profile / 引擎 step-breakdown trace，排查前端与通信链路</td></tr>
+</tbody></table></div>
+
+<h2 id="3-可观测性的三个核心工程取舍">3. 可观测性的三个核心工程取舍</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>维度</th><th>方案 A</th><th>方案 B</th><th>工程取舍</th></tr></thead>
+<tbody>
+<tr><td><strong>指标聚合粒度</strong></td><td>均值（Avg）或粗桶直方图</td><td><strong>细粒度直方图（Histogram / HDR）+ P95/P99</strong></td><td>均值会完全掩盖抢占导致的偶发 500ms ITL 毛刺；但桶数过多会增加 Prometheus 存储成本，需围绕 SLO 阈值加密分桶</td></tr>
+<tr><td><strong>标签基数（Cardinality）</strong></td><td>在指标里打 <code>request_id</code> / <code>user_id</code></td><td>指标只打低基数标签（<code>model</code>/<code>replica</code>/<code>tier</code>），单请求走<strong>采样 Tracing</strong></td><td>高基数标签会把时序库（TSDB）内存打爆；正确做法是「指标看全局归因 + 慢请求按 1% 或超阈值采样 Trace 看明细」</td></tr>
+<tr><td><strong>告警触发条件</strong></td><td>直接按「原因」告警（如 <code>KV &gt; 90%</code> 或 <code>GPU &gt; 95%</code>）</td><td><strong>按 SLO 症状告警（TTFT/ITL/Goodput 违约）</strong>，用原因指标做看板下钻</td><td>高水位运行时 KV 90% 可能是健康满载，直接告警会引发告警疲劳；按症状告警、按原因排查，噪音最低</td></tr>
+</tbody></table></div>
+
+<h2 id="4-带明确假设的小例子-同样-gpu-92-区分两种完全不同的故障">4. 带明确假设的小例子：同样 GPU 92%，区分两种完全不同的故障</h2>
+
+<p><strong>明确假设（单副本，Continuous Batching + Chunked Prefill）：</strong></p>
+<ul>
+<li>KV Cache 总容量：<strong>64,000 tokens</strong>。</li>
+<li>纯 Decode 单步耗时（显存带宽受限）：\(T_{\text{decode}}(B) = 18 + 0.25 \times B\text{ ms}\)（\(B\) 为当前 Running Batch）。</li>
+<li>Prefill 算力：<strong>16,000 tok/s</strong>；单步 Chunked Prefill 预算：<strong>1,024 tokens</strong>（每混跑满 1 个 chunk，单步增加 \(1024 / 16000 = 64\text{ ms}\)）。</li>
+<li>抢占策略：KV 满 100% 时踢出最新一条运行中请求并释放其 KV，稍后重新 prefill 其已有上下文。</li>
+</ul>
+<h3 id="对比三个-5-秒观测窗口-在跑并发均为-math3-纯-decode-步-math4">对比三个 5 秒观测窗口（在跑并发均为 \(B = 32\)，纯 decode 步 = \(18 + 0.25 \times 32 = 26\text{ ms}\)）</h3>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>观测指标</th><th>稳态基线</th><th>故障 A（路由配置错误）</th><th>故障 B（CoT 长输出暴增）</th></tr></thead>
+<tbody>
+<tr><td><strong>GPU Util %</strong></td><td>~90%</td><td>~95%</td><td>~92%</td></tr>
+<tr><td><strong>平均上下文 / KV 占用率</strong></td><td>1,200 tok / <strong>60%</strong></td><td>1,200 tok / <strong>60%</strong></td><td>2,000 tok / <strong>100%</strong></td></tr>
+<tr><td><strong>Prefix Cache 命中率</strong></td><td><strong>80%</strong></td><td><strong>0%</strong>（缓存击穿）</td><td><strong>80%</strong>（正常）</td></tr>
+<tr><td><strong>Preemption（抢占）</strong></td><td><strong>0 req/s</strong></td><td><strong>0 req/s</strong></td><td><strong>3 req/s</strong></td></tr>
+<tr><td><strong>Waiting Queue</strong></td><td>0</td><td>4 条（各 4,096 未命中 tok）</td><td>6 条（新请求 + 被踢回请求）</td></tr>
+<tr><td><strong>典型单步耗时</strong></td><td>26–51 ms（400 新 tok 需 +25 ms）</td><td><strong>90 ms</strong>（26 + 64 ms 满 chunk）</td><td><strong>90 ms</strong>（混跑重算 chunk）</td></tr>
+<tr><td><strong>估算 TTFT / ITL P99</strong></td><td><strong>~51 ms / ~51 ms</strong></td><td><strong>~1,800 ms / ~90 ms</strong></td><td><strong>&gt; 1,500 ms / ~450 ms</strong></td></tr>
+</tbody></table></div>
+<p><strong>关键计算与归因：</strong></p>
+<ul>
+<li><strong>故障 A</strong>：每步耗时 90 ms 推进 1,024 prefill tokens，有效 prefill 吞吐为 \(1024 / 0.09 \approx 11{,}378\text{ tok/s}\)。队尾第 5 条（前面 4 条 + 自己共 \(5 \times 4096 = 20{,}480\) tokens）的 TTFT = \(20{,}480 / 11{,}378 \approx \mathbf{1{,}800\text{ ms}}\)；而 ITL 虽被拉长，但<strong>上限稳稳锁在单步 90 ms</strong>。看一眼 <code>KV=60%</code>、<code>Preemption=0</code>、<code>Prefix Hit=0%</code>，立刻锁定是<strong>前缀缓存击穿</strong>，而不是显存不够。</li>
+<li><strong>故障 B</strong>：<code>Prefix Hit=80%</code> 说明路由没坏，但平均上下文涨到 2,000 tokens 顶满 64,000 上限。一条被踢出的请求暂停生成 5 步再恢复，就会产生 \(5 \times 90 = \mathbf{450\text{ ms}}\) 的 <strong>ITL 断崖毛刺</strong>（远超单步 90 ms）。此时盲目去修路由或调大 chunk 预算不仅没用，反而雪上加霜；真正有效的是<strong>限流降并发（压住 KV 水位）</strong>。</li>
+</ul>
+
+<section class="callout">
+<h2 id="5-无需-gpu-的小练习">5. 无需 GPU 的小练习</h2>
+
+<p>下面是某推理副本连续 3 个 10 秒窗口的监控快照（同上模型，单步纯 decode 约 25 ms）：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>窗口</th><th>GPU Util</th><th>KV 占用</th><th>Prefix 命中</th><th>Waiting</th><th>Preemption</th><th>Step P99</th><th>TTFT P99</th><th>ITL P99</th></tr></thead>
+<tbody>
+<tr><td><strong>W1</strong></td><td>94%</td><td>55%</td><td>75%</td><td>1</td><td>0/s</td><td>150 ms</td><td>190 ms</td><td>150 ms</td></tr>
+<tr><td><strong>W2</strong></td><td>38%</td><td>42%</td><td>82%</td><td>9</td><td>0/s</td><td>140 ms</td><td>1,400 ms</td><td>140 ms</td></tr>
+<tr><td><strong>W3</strong></td><td>91%</td><td>99%</td><td>78%</td><td>7</td><td>4/s</td><td>88 ms</td><td>2,100 ms</td><td>620 ms</td></tr>
+</tbody></table></div>
+<p><strong>任务：</strong></p>
+<ol>
+<li>分别给 <strong>W1、W2、W3</strong> 判定根因类型（从「KV 抢占抖动」「Prefill chunk 预算过大」「非 GPU/CPU 或通信瓶颈」中对应匹配）。</li>
+<li>如果你只能给 W1 调一个参数，应该调什么？调完之后，<strong>TTFT</strong> 和 <strong>ITL</strong> 各自会朝哪个方向变化？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="6-检验理解">6. 检验理解</h2>
+
+<p>假设你把告警规则设成「<code>KV Cache Usage &gt; 90%</code> 持续 1 分钟就发 P1 电话告警」——在什么<strong>完全健康</strong>的业务场景下它会疯狂误报？而在什么<strong>已经发生严重故障</strong>的场景下，它反而完全不会响？</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-32.html"><span class="dir">上一课</span><span class="ttl">多副本负载均衡与 KV/Prefix-Aware 路由——为什么不能只用轮询（Round-Robin）</span></a>
+      <a class="next" href="./"><span class="dir">下一课</span><span class="ttl">回到 AI Infra 总览</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

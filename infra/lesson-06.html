@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GQA / MQA 从结构上减少要缓存的 KV 头，和量化可以叠在一起用。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="GQA 与 MQA——从结构上缩小 KV cache">
+  <meta property="og:description" content="GQA / MQA 从结构上减少要缓存的 KV 头，和量化可以叠在一起用。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-06.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>GQA 与 MQA——从结构上缩小 KV cache · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-06.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 6 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>一、单卡瓶颈与推理引擎核心</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 6 课</span>
+      </p>
+      <h1>GQA 与 MQA——从结构上缩小 KV cache</h1>
+      <p class="deck">量化是把每个数存得更短；GQA/MQA 是让更少的头去存历史。两者都能缩小 KV，但改动发生在不同阶段，也可以叠在一起用。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-三种注意力-差在谁来写-k-v">三种注意力，差在谁来写 K/V</a></li>
+        <li><a href="#2-和量化有什么不同">和量化有什么不同？</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#4-工程上怎么看">工程上怎么看？</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>第 1 课写 KV 公式时已经标过：决定占用的是 KV 头数，不一定是 Query 头数。第 5 课用量化，从「每个值占多少比特」去压 KV。今天把另一根杠杆展开：从注意力结构上减少需要缓存的头。前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-三种注意力-差在谁来写-k-v">1. 三种注意力，差在谁来写 K/V</h2>
+
+<p>标准多头注意力（MHA）：每个 Query 头都有自己独立的 Key 头和 Value 头。32 个 Query 头，就有 32 组 K/V 要写入 cache。</p>
+<p>分组查询注意力（GQA）：若干个 Query 头共用一组 K/V。例如 32 个 Query 头、8 个 KV 头，每 4 个 Query 头共享同一份历史。</p>
+<p>多查询注意力（MQA）：所有 Query 头共用<strong>一组</strong> K/V，也就是只有 1 个 KV 头。</p>
+<p>算注意力分数时，Query 头的数量通常不变，只是它们去读的 K/V 变少了、被共享了。因此：注意力的计算量大致还在，但需要存储、以及 decode 每步需要搬运的历史，按 KV 头数成比例下降。</p>
+
+<h2 id="2-和量化有什么不同">2. 和量化有什么不同？</h2>
+
+<p>量化改的是<strong>每个值的比特数</strong>，多半可以在训练之后、推理时再配置。GQA/MQA 改的是<strong>要缓存的 KV 头数</strong>，通常是训练时就定下的结构；一般不能对一个按 MHA 训练好的模型，在推理时「打开 GQA」，除非经过专门的转换或再训练。</p>
+<p>两者可以叠加：模型本身是 GQA，推理时还可以再做 KV 量化。</p>
+<p>质量上这不是免费午餐。GQA（例如 8 个 KV 头）在很多模型里是默认选择，相对 MHA 的损失通常较小；MQA 更激进，省得更多，质量风险也更大。这是「容量和带宽」对「表达能力」的取舍。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p>沿用前几课：7B 模型，32 层，32 个 Query 头，每头 128 维，权重与 KV 均为 FP16；示例 GPU 带宽 <strong>2 TB/s</strong>（按 2×10¹² 字节/秒）。为了单独看结构的影响，权重仍按 <strong>14×10⁹ 字节</strong>计——GQA 会让 K/V 投影矩阵略小，但对长上下文来说，主效果在 cache，不在这点权重差。忽略 kernel 开销与写回。这只是下界估算，不代表某张真实显卡的承诺性能。</p>
+<p>每个 token 的 FP16 KV：</p>
+<ul>
+<li>MHA（32 个 KV 头）：<strong>512 KiB</strong>（与前几课相同）</li>
+<li>GQA-8（8 个 KV 头）：<strong>128 KiB</strong>（降至 1/4）</li>
+<li>MQA（1 个 KV 头）：<strong>16 KiB</strong>（降至 1/32）</li>
+</ul>
+<p>batch = 1、长度 2,048 时，decode 一步要搬「全部权重 + 这一条序列的历史 KV」。时间下界大约是：MHA <strong>7.54 ms</strong>，GQA-8 <strong>7.13 ms</strong>，MQA <strong>7.02 ms</strong>。这和第 5 课只压 KV、却几乎不动单请求延迟，是同一道理：单条、中等长度时，权重流量仍占大头。</p>
+<p>但换成 batch = 8、同样 2,048 长：MHA 约 <strong>11.29 ms</strong>，GQA-8 约 <strong>8.07 ms</strong>，MQA 约 <strong>7.13 ms</strong>。并发一高，KV 流量就从「配角」变成和权重同量级，从结构上缩小它，才会明显换来延迟。</p>
+<p>容量上的差别更直。假设 24 GB 卡、固定开销 1 GB、权重仍是 14 GB，留给 KV 的是 <strong>9 GB</strong>。每条都要撑到 2,048 token（向下取整）：MHA 最多 <strong>8</strong> 条；GQA-8 能放 <strong>33</strong> 条；MQA 能放 <strong>268</strong> 条。</p>
+<p>再和第 5 课对照：同一套 MHA 只把 KV 改成 INT8（每 token 256 KiB），同样条件下大约放下 <strong>16</strong> 条、一步约 <strong>9.15 ms</strong>。GQA-8 在容量和带宽上都更省，而且还可以再叠 INT8，每 token 只需 <strong>64 KiB</strong>。</p>
+
+<h2 id="4-工程上怎么看">4. 工程上怎么看？</h2>
+
+<ul>
+<li>选模型时，KV 头数是和参数量、量化位数并列的容量开关。两款都叫「7B」、权重一样大，GQA 与 MHA 的可服务并发可以差好几倍。</li>
+<li>若延迟瓶颈在 batch = 1 的 decode，先看权重量化（第 5 课）；若瓶颈是长上下文或高并发把 KV 墙撞满，GQA/MQA 和 KV 量化才更对症。</li>
+<li>GQA 不是推理开关。线上要获得这层收益，需要模型本身就是这样训练的。</li>
+</ul>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设。请计算：</p>
+<ol>
+<li>MHA、GQA-8、MQA 下，每个 token 的 KV 分别是多少字节？</li>
+<li>负载 B：batch = 8、长度 L = 2,048，三种结构每步搬运的总字节，以及时间下界。</li>
+<li>24 GB 卡、开销 1 GB、FP16 权重 14 GB，每条长度都是 2,048，三种结构最多能同时放下多少条？（向下取整）</li>
+<li>同一负载下，MHA + INT8 KV（每 token 256 KiB）能放多少条、时间下界多少？和 GQA-8 + FP16 KV 比，谁更省？</li>
+</ol>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>BW = 2e12
+W = 14e9
+KV = {"MHA": 512 * 1024, "GQA-8": 128 * 1024, "MQA": 16 * 1024}
+
+def step(arch, batch, L):
+    bytes_ = W + batch * L * KV[arch]
+    return bytes_, bytes_ / BW * 1e3
+
+print("每 token KV（字节）:")
+for k, v in KV.items():
+    print(f"  {k}: {v}")
+
+print("负载 B: batch=8, L=2048")
+for arch in KV:
+    n, ms = step(arch, 8, 2048)
+    print(f"  {arch}: {n/1e9:.3f} GB, {ms:.2f} ms")
+
+budget = 24e9 - 1e9 - 14e9
+L = 2048
+print("容量（向下取整）:")
+for arch, bpe in KV.items():
+    print(f"  {arch}: {int(budget // (L * bpe))} 条")
+
+int8 = 256 * 1024
+n, ms = W + 8 * L * int8, (W + 8 * L * int8) / BW * 1e3
+print(f"MHA+INT8 KV: {int(budget // (L * int8))} 条, {n/1e9:.3f} GB, {ms:.2f} ms")
+</code></pre>
+<p>自检：524,288 / 131,072 / 16,384 字节；约 11.29 / 8.07 / 7.13 ms；8 / 33 / 268 条；16 条、约 9.15 ms，GQA-8 更省。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「反正都是把 KV 变小，GQA 和 KV 量化效果一样，有量化就不必关心模型用的是 MHA 还是 GQA。」你同意吗？试着用容量、单请求延迟、以及能不能用在已经训练好的 MHA 模型上，说明理由。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-05.html"><span class="dir">上一课</span><span class="ttl">权重量化与 KV 量化</span></a>
+      <a class="next" href="lesson-07.html"><span class="dir">下一课</span><span class="ttl">PagedAttention——把 KV cache 做成「分页内存」</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AI Infra 大纲：单卡推理引擎、多卡并行、分布式训练与集合通信、集群调度，以及在线部署与可观测性。33 课已整理。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="AI Infra：从单卡推理到集群与在线服务">
+  <meta property="og:description" content="AI Infra 大纲：单卡推理引擎、多卡并行、分布式训练与集合通信、集群调度，以及在线部署与可观测性。33 课已整理。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/">
+  <meta property="og:locale" content="zh_CN">
+  <title>AI Infra：从单卡推理到集群与在线服务 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main wide">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">AI Infra</span>
+    </p>
+    <section class="infra-hero">
+      <p class="kicker">
+        <span>AI Infra</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>学习笔记</span>
+      </p>
+      <h1>从单卡推理到集群与在线服务</h1>
+      <p class="lede">一条线串起来：先看一张卡上显存和带宽被谁卡住，再把同一层或同一模型拆到多张卡，然后进入训练账单、集合通信、集群调度，最后落到在线 SLO、过载保护和可观测性。下面按五个模块排 33 课，都可以直接打开。</p>
+      <p class="infra-count">33 课已整理 · 5 个模块</p>
+    </section>
+
+    <section class="block" id="modules">
+      <div class="pillar-grid">
+        <article class="pillar live" id="engine">
+          <p class="pillar-k">Module I · 已发布 · 11 课</p>
+          <h2>一、单卡瓶颈与推理引擎核心（第 1 – 11 课）</h2>
+          <p class="pillar-lead">显存、带宽、KV cache、批处理，以及 prefill 与 decode 怎样拆开。</p>
+          <ul class="chapters">
+            <li><a href="lesson-01.html"><span class="ch-k">第 1 课</span><span class="ch-t">推理时，显存去哪儿了？</span><p class="ch-n">模型能装进显卡，不代表长上下文也能跑。先把推理显存拆成四部分。</p></a></li>
+            <li><a href="lesson-02.html"><span class="ch-k">第 2 课</span><span class="ch-t">算力瓶颈，还是带宽瓶颈？</span><p class="ch-n">显存够用，不等于推理就快。同一张 GPU 上，prefill 和 decode 常撞上不同天花板。</p></a></li>
+            <li><a href="lesson-03.html"><span class="ch-k">第 3 课</span><span class="ch-t">Prefill 与 Decode，以及 KV cache 的角色</span><p class="ch-n">一次推理拆成 prefill 与 decode，看 KV cache 在两段里分别做什么。</p></a></li>
+            <li><a href="lesson-04.html"><span class="ch-k">第 4 课</span><span class="ch-t">静态 Batch 与连续 Batch</span><p class="ch-n">静态 batch 会让短请求空等；连续 batch 按步调度，空位立刻接新活。</p></a></li>
+            <li><a href="lesson-05.html"><span class="ch-k">第 5 课</span><span class="ch-t">权重量化与 KV 量化</span><p class="ch-n">权重量化主要换延迟和显存，KV 量化主要换容量。两者解决的压力不同。</p></a></li>
+            <li><a href="lesson-06.html"><span class="ch-k">第 6 课</span><span class="ch-t">GQA 与 MQA——从结构上缩小 KV cache</span><p class="ch-n">GQA / MQA 从结构上减少要缓存的 KV 头，和量化可以叠在一起用。</p></a></li>
+            <li><a href="lesson-07.html"><span class="ch-k">第 7 课</span><span class="ch-t">PagedAttention——把 KV cache 做成「分页内存」</span><p class="ch-n">PagedAttention 把 KV cache 做成逻辑连续、物理可分页的块。</p></a></li>
+            <li><a href="lesson-08.html"><span class="ch-k">第 8 课</span><span class="ch-t">前缀缓存——让相同的 KV 块只存一份</span><p class="ch-n">相同前缀只存一份物理块，省重复存储和重复 prefill。</p></a></li>
+            <li><a href="lesson-09.html"><span class="ch-k">第 9 课</span><span class="ch-t">Chunked Prefill——把预填充切块，插进连续 batch</span><p class="ch-n">把长 prefill 切块，并和正在进行的 decode 交错，压住 ITL 尖峰。</p></a></li>
+            <li><a href="lesson-10.html"><span class="ch-k">第 10 课</span><span class="ch-t">Prefill-Decode 分离——把两种瓶颈拆到不同实例上</span><p class="ch-n">Prefill 与 decode 长期互相拖累时，拆到不同实例，并付出 KV 传输税。</p></a></li>
+            <li><a href="lesson-11.html"><span class="ch-k">第 11 课</span><span class="ch-t">让 KV 传输和计算重叠</span><p class="ch-n">按层切开 KV 传输，并与 prefill / decode 重叠，藏掉第一到第二字的等待。</p></a></li>
+          </ul>
+        </article>
+        <article class="pillar live" id="parallel">
+          <p class="pillar-k">Module II · 已发布 · 4 课</p>
+          <h2>二、推理多卡并行（第 12 – 15 课）</h2>
+          <p class="pillar-lead">同一层切开、按层分段、填管道，以及同一组卡怎么选。</p>
+          <ul class="chapters">
+            <li><a href="lesson-12.html"><span class="ch-k">第 12 课</span><span class="ch-t">推理中的张量并行——把同一层拆到多张 GPU</span><p class="ch-n">张量并行把同一层拆到多张卡，步时模型里要加上同步。</p></a></li>
+            <li><a href="lesson-13.html"><span class="ch-k">第 13 课</span><span class="ch-t">推理中的流水线并行——能放下，却不必更快</span><p class="ch-n">流水线并行能放下更大的模型，却几乎不缩短单条 decode 的步时。</p></a></li>
+            <li><a href="lesson-14.html"><span class="ch-k">第 14 课</span><span class="ch-t">流水线空泡——填满管道，decode 吞吐却未必翻倍</span><p class="ch-n">填满管道能让各卡都忙，但 decode 吞吐未必比单卡组 batch 更快。</p></a></li>
+            <li><a href="lesson-15.html"><span class="ch-k">第 15 课</span><span class="ch-t">同一组 4 张卡——复制、张量并行、流水线怎么选</span><p class="ch-n">同一组 4 张卡上，复制、张量并行、流水线在延迟、吞吐和 KV 上各擅长什么。</p></a></li>
+          </ul>
+        </article>
+        <article class="pillar live" id="train">
+          <p class="pillar-k">Module III · 已发布 · 11 课</p>
+          <h2>三、分布式训练与集合通信（第 16 – 26 课）</h2>
+          <p class="pillar-lead">训练显存、重计算、ZeRO、三维并行，以及集合通信怎么分层。</p>
+          <ul class="chapters">
+            <li><a href="lesson-16.html"><span class="ch-k">第 16 课</span><span class="ch-t">训练时，显存账单为什么和推理不一样</span><p class="ch-n">训练账单多出梯度、优化器状态，以及必须留给反向的激活值。</p></a></li>
+            <li><a href="lesson-17.html"><span class="ch-k">第 17 课</span><span class="ch-t">激活值重计算，还是减小微批次再累积梯度？</span><p class="ch-n">激活值重计算和减小微批次再累积，各自在付什么账。</p></a></li>
+            <li><a href="lesson-18.html"><span class="ch-k">第 18 课</span><span class="ch-t">ZeRO——把模型状态分片到多张卡上</span><p class="ch-n">ZeRO 把权重、梯度、优化器状态分片到多张卡，切到哪一级引入什么通信。</p></a></li>
+            <li><a href="lesson-19.html"><span class="ch-k">第 19 课</span><span class="ch-t">ZeRO-3 的按层日程——峰值为什么不是 16Ψ/N</span><p class="ch-n">ZeRO-3 按层 all-gather，峰值不是简单的 16Ψ/N。</p></a></li>
+            <li><a href="lesson-20.html"><span class="ch-k">第 20 课</span><span class="ch-t">训练里把 TP / PP 和 ZeRO 叠在一起——显存地板相同，通信不是同一笔</span><p class="ch-n">训练里把 TP / PP 和 ZeRO 叠在一起：显存地板可以相同，通信不是同一笔。</p></a></li>
+            <li><a href="lesson-21.html"><span class="ch-k">第 21 课</span><span class="ch-t">两个节点里的 8 张卡——TP、PP、DP 绑在哪条互联上</span><p class="ch-n">两个节点里的 8 张卡，TP、PP、DP 应该绑在哪条互联上。</p></a></li>
+            <li><a href="lesson-22.html"><span class="ch-k">第 22 课</span><span class="ch-t">训练流水线的空泡，以及 1F1B 省下的是激活值而不是空泡</span><p class="ch-n">训练流水线每个 batch 都会出现空泡；1F1B 省下的是激活值，不是空泡。</p></a></li>
+            <li><a href="lesson-23.html"><span class="ch-k">第 23 课</span><span class="ch-t">交错式 1F1B——把每张卡的层拆成几块，用更多通信换更小的空泡</span><p class="ch-n">交错式 1F1B 把每张卡的层拆成几块，用更多通信换更小的空泡。</p></a></li>
+            <li><a href="lesson-24.html"><span class="ch-k">第 24 课</span><span class="ch-t">集合通信原语——all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么</span><p class="ch-n">all-reduce、reduce-scatter、all-gather、all-to-all 各自在搬什么。</p></a></li>
+            <li><a href="lesson-25.html"><span class="ch-k">第 25 课</span><span class="ch-t">跨节点的集合通信怎么分层——节点内先在快链路上合并，跨节点只交换分片</span><p class="ch-n">跨节点集合通信先在节点内合并，跨节点只交换分片。</p></a></li>
+            <li><a href="lesson-26.html"><span class="ch-k">第 26 课</span><span class="ch-t">MoE 专家并行的 all-to-all——token 按路由被送到专家所在的卡，再送回来</span><p class="ch-n">MoE 专家并行用 all-to-all 把 token 送到专家所在的卡，再送回来。</p></a></li>
+          </ul>
+        </article>
+        <article class="pillar live" id="sched">
+          <p class="pillar-k">Module IV · 已发布 · 3 课</p>
+          <h2>四、集群调度与容错（第 27 – 29 课）</h2>
+          <p class="pillar-lead">放置看形状，回填不推迟预约，抢占用检查点少丢进度。</p>
+          <ul class="chapters">
+            <li><a href="lesson-27.html"><span class="ch-k">第 27 课</span><span class="ch-t">集群调度的放置——空闲卡的数量够，不等于形状对</span><p class="ch-n">空闲卡的数量够，不等于形状对。成组分配要一次拿齐。</p></a></li>
+            <li><a href="lesson-28.html"><span class="ch-k">第 28 课</span><span class="ch-t">排队与回填——短作业可以先用碎片，但不能推迟队头的预约</span><p class="ch-n">短作业可以先用碎片，但不能推迟队头已经预约的开始时间。</p></a></li>
+            <li><a href="lesson-29.html"><span class="ch-k">第 29 课</span><span class="ch-t">抢占与检查点——把卡让出来容易，难的是少丢进度、少停算</span><p class="ch-n">抢占把卡让出来容易，难的是少丢进度、少停算。</p></a></li>
+          </ul>
+        </article>
+        <article class="pillar live" id="serve">
+          <p class="pillar-k">Module V · 已发布 · 4 课</p>
+          <h2>五、在线部署与可观测性（第 30 – 33 课）</h2>
+          <p class="pillar-lead">SLO、准入控制、前缀路由，以及用指标联动定位抖动。</p>
+          <ul class="chapters">
+            <li><a href="lesson-30.html"><span class="ch-k">第 30 课</span><span class="ch-t">推理服务的 SLO——TTFT、TPOT/ITL、尾延迟与系统饱和点</span><p class="ch-n">用 TTFT、TPOT / ITL、尾延迟和饱和点衡量推理服务，而不是只看均值。</p></a></li>
+            <li><a href="lesson-31.html"><span class="ch-k">第 31 课</span><span class="ch-t">准入控制与过载卸载——流量突刺时，为什么「拒绝一部分」反而能保住 Goodput</span><p class="ch-n">流量突刺时，拒绝一部分请求，反而能保住 Goodput。</p></a></li>
+            <li><a href="lesson-32.html"><span class="ch-k">第 32 课</span><span class="ch-t">多副本负载均衡与 KV/Prefix-Aware 路由——为什么不能只用轮询（Round-Robin）</span><p class="ch-n">多副本不能只用轮询。KV / Prefix-Aware 路由要把命中和负载一起看。</p></a></li>
+            <li><a href="lesson-33.html"><span class="ch-k">第 33 课</span><span class="ch-t">推理可观测性与瓶颈归因——用指标联动定位 TTFT / ITL 抖动</span><p class="ch-n">GPU 利用率会误导排障。用指标联动把 TTFT / ITL 抖动归因到根因。</p></a></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

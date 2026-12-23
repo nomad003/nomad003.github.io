@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="训练里把 TP / PP 和 ZeRO 叠在一起：显存地板可以相同，通信不是同一笔。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="训练里把 TP / PP 和 ZeRO 叠在一起——显存地板相同，通信不是同一笔">
+  <meta property="og:description" content="训练里把 TP / PP 和 ZeRO 叠在一起：显存地板可以相同，通信不是同一笔。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-20.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>训练里把 TP / PP 和 ZeRO 叠在一起——显存地板相同，通信不是同一笔 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-20.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 20 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>三、分布式训练与集合通信</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 20 课</span>
+      </p>
+      <h1>训练里把 TP / PP 和 ZeRO 叠在一起——显存地板相同，通信不是同一笔</h1>
+      <p class="deck">第 18、19 课的 ZeRO，切的是数据并行副本之间的重复模型状态。第 12、13 课的张量并行、流水线并行，切的是模型本身。今天把它们叠在同一组 8 张卡上：单卡模型状态的分母是谁，以及各自多出来的通信搬的是激活，还是参数。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-两根轴-切开模型-还是去掉副本冗余">两根轴：切开模型，还是去掉副本冗余</a></li>
+        <li><a href="#2-通信-三笔账">通信：三笔账</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。激活值仍另算。</p>
+
+<h2 id="1-两根轴-切开模型-还是去掉副本冗余">1. 两根轴：切开模型，还是去掉副本冗余</h2>
+
+<p>总卡数拆成三个度数：</p>
+<p><code>N = TP × PP × DP</code></p>
+<ul>
+<li><strong>TP</strong>：同一层的矩阵切开，这几张卡同时算同一批数据。该层参数，以及绑在这些参数上的梯度和优化器状态，只落在这个 TP 组里。</li>
+<li><strong>PP</strong>：按层分段。一段里的层，参数只存在这一段。</li>
+<li><strong>DP</strong>：把上面这份「模型并行分片」再复制 DP 份，每份吃不同数据。</li>
+</ul>
+<p>一张卡物理上负责的参数量是：</p>
+<p><code>Ψ_local = Ψ / (TP × PP)</code></p>
+<p>DP <strong>不会</strong>减小 <code>Ψ_local</code>，它只是又复制了一份。ZeRO 只沿 <strong>DP</strong> 这根轴，去掉这 DP 份重复。DP = 1 时没有副本可切，再标 ZeRO 也不会更省。</p>
+<p>混合精度 Adam、16 字节/参数时，单卡模型状态：</p>
+<ul>
+<li>不切 DP 冗余：<code>16 × Ψ_local</code></li>
+<li>ZeRO-1：<code>4 × Ψ_local + 12 × Ψ_local / DP</code></li>
+<li>ZeRO-2：<code>2 × Ψ_local + 14 × Ψ_local / DP</code></li>
+<li>ZeRO-3：<code>16 × Ψ_local / DP = 16Ψ / N</code></li>
+</ul>
+<p>所以：只要 <code>TP × PP × DP</code> 相同，并且 DP 轴上用了 ZeRO-3，账面模型状态都是 <code>16Ψ/N</code>。8 张卡、7B，就是 <strong>14 GB</strong>。这个地板一样，不代表三种切法等价——通信搬的东西、发生的位置，都不一样。</p>
+
+<h2 id="2-通信-三笔账">2. 通信：三笔账</h2>
+
+<ul>
+<li><strong>TP</strong>：每层前向、反向都要对<strong>激活</strong>做 all-reduce。沿用第 12 课「每层 2 次」，训练里前向加反向按 <strong>每层 4 次</strong>计。消息 ∝ <code>b × s × hidden</code>。下一层要用合成后的激活，这段很难整段藏掉。对互联敏感，通常放在节点内。</li>
+<li><strong>PP</strong>：只在阶段边界点对点传送激活，反向再传激活梯度。次数是「阶段数 − 1」的量级，不是每层多次集合通信。一个微批次仍要按顺序走完各段，所以它帮的是放下模型，不帮「让这一个微批次的计算按 PP 变快」。空泡要靠多个在途微批次来填（第 14 课）；训练里反向还要走回去。</li>
+<li><strong>ZeRO / DP</strong>：在 DP 组里同步<strong>参数或梯度</strong>。ZeRO-1/2 的通信量接近普通数据并行；ZeRO-3 前向、反向各 all-gather 一次权重，再 reduce-scatter 梯度，总量大约多 50%（第 18、19 课）。消息跟本地参数分片走：TP 已经把一层的宽度切开，这一笔的字节也会变小。DP 不把一个微批次的计算分给多张卡——每份副本算自己的数据。</li>
+</ul>
+<p>激活值：ZeRO 不切激活。PP 让每卡只留本段的层，但为了填空泡会同时留多个在途微批次；常见 1F1B 下，第一段的在途数大约是 PP，两者相乘，激活峰值不一定按 PP 下降。经典 TP 在层边界上的隐状态常常仍是完整宽度，不要默认激活也除以 TP。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某条互联的实测）：</strong></p>
+<ul>
+<li>沿用前几课：7B、32 层、隐大小 4096、混合精度 Adam，模型状态 16 字节/参数 = <strong>112 GB</strong>；8 张卡；每卡可用 <strong>24 GB</strong></li>
+<li>不计激活值、框架开销，也不计 ZeRO-3 临时凑齐的那一层权重（第 19 课：一层完整 FP16 约 0.4375 GB）</li>
+<li>微批次 b = 1，序列 s = 2048。一层训练按 3 倍前向（前向 1 + 反向约 2），约 <strong>8.96 ms</strong>；整网一个微批次约 <strong>286.72 ms</strong>。TP 把这一层的计算按 TP 切开；PP 和 DP 不缩短这一个微批次的计算</li>
+<li>通信公式沿用第 12、19 课的环算法。节点内 <strong>300 GB/s，α = 5 μs</strong>；节点间对照 <strong>50 GB/s，α = 20 μs</strong></li>
+<li>TP：每层 4 次激活 all-reduce，消息 2048 × 4096 × 2 = <strong>16 MiB</strong></li>
+<li>ZeRO-3：每层 3 次参数集合通信；若同时有 TP，消息是该层 FP16 权重再除以 TP</li>
+</ul>
+<p><strong>单卡模型状态（GB）：</strong></p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>8 张卡的切法</th><th>不叠 ZeRO</th><th>ZeRO-1</th><th>ZeRO-2</th><th>ZeRO-3</th></tr></thead>
+<tbody>
+<tr><td>DP = 8</td><td>112</td><td>38.5</td><td>26.25</td><td>14</td></tr>
+<tr><td>TP = 2，DP = 4</td><td>56</td><td>24.5</td><td>19.25</td><td>14</td></tr>
+<tr><td>TP = 2，PP = 2，DP = 2</td><td>28</td><td>17.5</td><td>15.75</td><td>14</td></tr>
+<tr><td>TP = 4，PP = 2，DP = 1</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+</tbody></table></div>
+<p>24 GB 只看模型状态：纯 DP = 8 只有 ZeRO-3 的 14 GB 够。TP = 2 × DP = 4 时，ZeRO-1 的 24.5 GB 仍略超，ZeRO-2 的 19.25 GB 够。TP = 4 × PP = 2 且 DP = 1 时，模型已经被切开，14 GB 够，ZeRO 没有额外可切的副本。</p>
+<p><strong>按层通信（同一层的训练计算：不切 TP 时 8.96 ms，TP = 2 时 4.48 ms）：</strong></p>
+<ul>
+<li>纯 ZeRO-3、DP = 8：一层 3 次参数集合通信，快链路约 <strong>3.93 ms</strong>，小于 8.96 ms，预取时可以藏进计算；慢链路约 <strong>23.39 ms</strong>，大于 8.96 ms，每层留下约 <strong>14.43 ms</strong> 残差。</li>
+<li>TP = 2、DP = 4、ZeRO-3：一层 4 次激活 all-reduce 约 <strong>0.26 ms</strong>（快）/ <strong>1.50 ms</strong>（慢）；一层 3 次参数集合通信约 <strong>1.69 ms</strong>（快）/ <strong>10.02 ms</strong>（慢）。参数那一笔因为 TP 切开了层宽，比纯 DP = 8 小，但慢链路上 10.02 ms 仍大于这一层被 TP 切开后的约 4.48 ms 计算。</li>
+<li>PP 的点对点更小：PP = 8、一个微批次、前向加反向，快链路合计约 <strong>0.85 ms</strong>，慢链路约 <strong>4.98 ms</strong>。它省的不是计算并行度。</li>
+</ul>
+<p>取舍可以收成三句：</p>
+<ol>
+<li><strong>显存地板</strong>：模型并行（TP × PP）和 DP 上的 ZeRO-3，都能把 112 GB 除到 14 GB。只叠 ZeRO-1 或 ZeRO-2、又留下 DP 副本时，到不了这个地板。</li>
+<li><strong>通信种类</strong>：TP 买的是「同一层一起算」，付的是每层多次激活 all-reduce；ZeRO 买的是「去掉副本冗余」，付的是参数 all-gather / reduce-scatter；PP 买的是按层放下，通信少，但不加速单个微批次，还要填空泡。</li>
+<li><strong>放在哪条互联上</strong>：对延迟敏感、每层都要同步的 TP，适合节点内快链路。DP / ZeRO 的参数通信字节更大，但可以按层预取、和计算重叠；链路一慢，重叠也盖不住。</li>
+</ol>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的假设。可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>P = 7e9
+LAYER_W = (P / 32) * 2
+M_ACT = 1 * 2048 * 4096 * 2
+
+def mem(tp, pp, dp):
+    pl = P / (tp * pp)
+    none = 16 * pl
+    z1 = 4 * pl + 12 * pl / dp
+    z2 = 2 * pl + 14 * pl / dp
+    z3 = 16 * pl / dp
+    return [round(x / 1e9, 2) for x in (none, z1, z2, z3)]
+
+def ag(n, M, B, a):
+    if n &lt;= 1:
+        return 0.0
+    return (n - 1) * a + (n - 1) / n * M / B
+
+def ar(n, M, B, a):
+    if n &lt;= 1:
+        return 0.0
+    return 2 * (n - 1) * a + 2 * (n - 1) / n * M / B
+
+layer_train = 3 * (2 * P * 2048 / 300e12) / 32
+
+for c in [(1, 1, 8), (2, 1, 4), (2, 2, 2), (4, 2, 1)]:
+    print("模型状态 GB", c, mem(*c))
+
+for name, B, a in [("快", 300e9, 5e-6), ("慢", 50e9, 20e-6)]:
+    z = 3 * ag(8, LAYER_W, B, a)
+    print(name, "DP=8 ZeRO-3 一层参数通信 ms", round(z * 1e3, 2),
+          "一层训练计算 ms", round(layer_train * 1e3, 2))
+    tp_c = 4 * ar(2, M_ACT, B, a)
+    z2 = 3 * ag(4, LAYER_W / 2, B, a)
+    print(name, "TP=2 一层激活通信 ms", round(tp_c * 1e3, 2),
+          "DP=4 ZeRO-3 一层参数通信 ms", round(z2 * 1e3, 2))
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>8 张卡、TP = 2、PP = 2、DP = 2：不叠 ZeRO、ZeRO-1、ZeRO-2、ZeRO-3 的单卡模型状态各是多少？24 GB 下，只看模型状态，哪几级够？</li>
+<li>「TP = 4，PP = 2，DP = 1」和「DP = 8 + ZeRO-3」，账面模型状态是否都是 14 GB？若是，差在通信搬的是什么？</li>
+<li>纯 ZeRO-3、DP = 8：一层 3 次参数集合通信，在快链路和慢链路上各约多少？和一层约 8.96 ms 的训练计算比，预取分别能不能盖住？</li>
+</ol>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「8 张卡上，TP = 8、PP = 8、DP = 8 再加 ZeRO-3，单卡模型状态都是 14 GB，所以三种并行可以随便换，通信也差不多。」你同意吗？试着用「ZeRO 切的是哪一根轴」「通信搬的是激活还是参数」「一个微批次的计算有没有被这几张卡同时分担」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-19.html"><span class="dir">上一课</span><span class="ttl">ZeRO-3 的按层日程——峰值为什么不是 16Ψ/N</span></a>
+      <a class="next" href="lesson-21.html"><span class="dir">下一课</span><span class="ttl">两个节点里的 8 张卡——TP、PP、DP 绑在哪条互联上</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

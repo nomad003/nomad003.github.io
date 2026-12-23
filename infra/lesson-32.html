@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="多副本不能只用轮询。KV / Prefix-Aware 路由要把命中和负载一起看。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="多副本负载均衡与 KV/Prefix-Aware 路由——为什么不能只用轮询（Round-Robin）">
+  <meta property="og:description" content="多副本不能只用轮询。KV / Prefix-Aware 路由要把命中和负载一起看。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-32.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>多副本负载均衡与 KV/Prefix-Aware 路由——为什么不能只用轮询（Round-Robin） · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-32.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 32 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>五、在线部署与可观测性</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 32 课</span>
+      </p>
+      <h1>多副本负载均衡与 KV/Prefix-Aware 路由——为什么不能只用轮询（Round-Robin）</h1>
+      <p class="deck">第 31 课讲了入口怎么挡住超额流量（准入控制与过载卸载）。当流量被放行进入推理集群后，下一个关键决策是：<strong>面对多个相同的推理副本，这条请求该发给哪一台？</strong></p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-为什么传统负载均衡在-llm-推理里会失效">为什么传统负载均衡在 LLM 推理里会失效？</a></li>
+        <li><a href="#2-kv-prefix-aware-路由的核心机制">KV/Prefix-Aware 路由的核心机制</a></li>
+        <li><a href="#3-三个核心工程取舍">三个核心工程取舍</a></li>
+        <li><a href="#4-带明确假设的小例子-省出-16-倍算力-vs-热点陷阱">带明确假设的小例子：省出 16 倍算力 vs 热点陷阱</a></li>
+        <li><a href="#5-无需-gpu-的小练习">无需 GPU 的小练习</a></li>
+        <li><a href="#6-检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>传统 Web 服务里，Nginx 轮询（Round-Robin）或最少连接（Least-Connections）就够用了；但在 LLM 推理集群里，<strong>无状态负载均衡会把单机优化（尤其是 Prefix Caching）直接打废</strong>。今天聚焦：<strong>KV/Prefix-Aware 路由的机制、工程取舍与热点防护。</strong></p>
+<p>前几课的练习没做也不影响今天的主线。</p>
+
+<h2 id="1-为什么传统负载均衡在-llm-推理里会失效">1. 为什么传统负载均衡在 LLM 推理里会失效？</h2>
+
+<p>LLM 推理有两个传统 Web 服务没有的特征：</p>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>特征</th><th>传统 Web 服务（如 REST API）</th><th>LLM 推理服务</th><th>传统 LB（轮询 / 最少连接）的后果</th></tr></thead>
+<tbody>
+<tr><td><strong>单请求代价差异</strong></td><td>相对均匀（毫秒级）</td><td>极度悬殊（100 token vs 16k token 的算力与显存差几十倍）</td><td>副本 A 正在跑 2 条超长上下文（显存 95%），副本 B 跑 5 条短请求（显存 20%），「最少连接」反而把新请求发给 A</td></tr>
+<tr><td><strong>节点状态（有状态缓存）</strong></td><td>无状态，发给谁都一样</td><td>每个副本显存里存着各自热起来的 <strong>Prefix KV Cache</strong>（第 8 课：相同前缀可跳过 prefill 重算）</td><td>多轮对话或共享系统提示词被轮询打散到不同副本 → <strong>缓存反复失效 + LRU 抖动</strong>，TTFT 飙升、算力白烧</td></tr>
+</tbody></table></div>
+
+<h2 id="2-kv-prefix-aware-路由的核心机制">2. KV/Prefix-Aware 路由的核心机制</h2>
+
+<p>Prefix-Aware 路由把「<strong>缓存命中收益</strong>」和「<strong>副本当前负载</strong>」合在一起做决策，通常分三步：</p>
+<ol>
+<li><strong>前缀匹配（找谁有缓存）</strong><ul><li>把请求 prompt 按固定块大小（如每 16/32 token 一块）做增量哈希，或在路由层维护一棵轻量 <strong>Radix Tree / 块哈希索引</strong>，查出每个副本上<strong>最长已缓存前缀长度</strong>。</li></ul></li>
+<li><strong>综合打分（不只看命中率）</strong> $$\text{Score}(r) = \text{预计排队耗时}(r) + \text{未命中 token 的 prefill 耗时}(r)$$<ul><li>路由目标不是「绝对最高命中率」，而是<strong>最低预期 TTFT</strong>（排队等待 + 未命中部分的 prefill 计算）：</li><li>同时检查副本的 <strong>KV Cache 显存占用率</strong> 与 <strong>等待队列长度</strong>，避免把请求塞进快 OOM 的副本。</li></ul></li>
+<li><strong>带负载上限的溢出（Bounded-Load Spillover）</strong><ul><li>当持有该前缀的副本负载超过阈值（如队列过深或显存 &gt; 80%），路由<strong>主动溢出</strong>到负载最低的其他副本。</li><li>溢出过去的第 1 条请求会付一次冷启动 prefill，但随后那个副本也会缓存这份前缀——<strong>相当于在热点压力下自动完成了前缀复制（Auto-Replication）</strong>。</li></ul></li>
+</ol>
+
+<h2 id="3-三个核心工程取舍">3. 三个核心工程取舍</h2>
+
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>维度</th><th>方案 A</th><th>方案 B</th><th>工程取舍</th></tr></thead>
+<tbody>
+<tr><td><strong>亲和性 vs 热点</strong></td><td>强亲和（只要命中就发给同一台）</td><td>带负载上限的亲和（超阈值就溢出）</td><td>强亲和在「爆款公共前缀」下会把单卡打爆；带上限溢出允许少量冷启动，换取集群整体 Goodput</td></tr>
+<tr><td><strong>缓存状态同步</strong></td><td>副本实时上报每次 KV 块分配/淘汰（精确索引）</td><td>路由层用一致性哈希 + 近似 LRU 影子表（无需实时同步）</td><td>精确索引命中率更高，但高 QPS 下同步元数据有延迟和复杂度；近似索引极轻量，但副本显存紧张提前淘汰时会出现「路由以为有、实际已淘汰」的误判</td></tr>
+<tr><td><strong>扩缩容稳定性</strong></td><td><code>hash(prefix) % N</code></td><td><strong>一致性哈希（Consistent Hashing）</strong></td><td>扩容从 4 台变 5 台时，<code>% N</code> 会让 ~80% 的前缀映射失效、引发全集群缓存雪崩；一致性哈希只迁移约 <code>1/N</code>（20%）</td></tr>
+</tbody></table></div>
+
+<h2 id="4-带明确假设的小例子-省出-16-倍算力-vs-热点陷阱">4. 带明确假设的小例子：省出 16 倍算力 vs 热点陷阱</h2>
+
+<p><strong>明确假设（简化模型，仅关注 prefill 阶段）：</strong></p>
+<ul>
+<li>集群有 <strong>4 个相同副本</strong>（R1–R4），每个副本 prefill 算力为 <strong>20,000 tok/s</strong>，每个副本的 Prefix KV Cache 最多容纳 <strong>25 个</strong>长度为 4,000 token 的前缀（LRU 淘汰）。</li>
+<li>缓存命中时跳过 4,000 token 前缀计算，只算新 token（忽略极小的查表开销）。</li>
+</ul>
+<h3 id="场景-a-96-个多轮-agent-会话-稳态-异步到达">场景 A：96 个多轮 Agent 会话（稳态，异步到达）</h3>
+<ul>
+<li>每个会话每 4 秒发 1 轮，总流量 <strong>24 req/s</strong>（平均每副本 6 req/s）；每轮含 <strong>4,000 token 历史前缀 + 200 token 新输入</strong>。</li>
+<li>单条耗时：命中 = <code>200 / 20,000 = 10 ms</code>；未命中 = <code>4,200 / 20,000 = 210 ms</code>。</li>
+</ul>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>路由策略</th><th>每副本看到的前缀数</th><th>稳态命中率</th><th>平均 prefill 耗时</th><th>单副本 prefill 利用率</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td><strong>Round-Robin（轮询）</strong></td><td>96 个（4 秒内单副本约进 24 条；仅相邻两轮恰好落同副本的 1/4 概率还在 25 槽内，两轮前的已被淘汰）</td><td><strong>~25%</strong></td><td><code>0.25×10 + 0.75×210 = 160 ms</code></td><td><code>6 × 0.16 = 96%</code></td><td><strong>紧贴饱和拐点，排队延迟随时飙升</strong></td></tr>
+<tr><td><strong>Prefix-Aware（前缀感知）</strong></td><td>固定 <strong>24 个/副本</strong>（≤ 25 槽，稳态无淘汰）</td><td><strong>~100%</strong>（第 2 轮起）</td><td><strong>10 ms</strong></td><td><code>6 × 0.01 = 6%</code></td><td><strong>prefill 算力释放 16 倍，TTFT 极稳</strong></td></tr>
+</tbody></table></div>
+<h3 id="场景-b-热点前缀突刺-为什么不能只看命中率">场景 B：热点前缀突刺（为什么不能只看命中率）</h3>
+<ul>
+<li>突然涌入 <strong>30 req/s</strong>，全部共享<strong>同一个</strong> 4,000 token 系统提示词，每条带 <strong>1,000 token</strong> 新输入（命中 prefill = <strong>50 ms</strong>，未命中 = <strong>250 ms</strong>）。</li>
+</ul>
+<div class="math-table-wrap">
+<table class="math-table">
+<thead><tr><th>路由策略</th><th>流量分配</th><th>单副本 prefill 利用率</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td><strong>纯 Prefix 亲和（只看命中）</strong></td><td>30 req/s 全砸向持有前缀的 R1</td><td>R1：<strong>150%</strong>（<code>30 × 0.05</code>）；R2–R4：<strong>0%</strong></td><td>R1 队列爆炸，其他 3 张卡完全空转</td></tr>
+<tr><td><strong>带上限的 Prefix 路由（Spillover）</strong></td><td>R1 上限 15 req/s，溢出 15 req/s 均分给 R2/R3/R4（各 5 req/s）</td><td>R1：<strong>75%</strong>；R2–R4 稳态：<strong>25%</strong></td><td>R2–R4 仅第 1 条请求付 250 ms 冷启动，之后全集群都热命中、无过载</td></tr>
+</tbody></table></div>
+
+<section class="callout">
+<h2 id="5-无需-gpu-的小练习">5. 无需 GPU 的小练习</h2>
+
+<p>用本地 Python 写约 30 行脚本（或口算前几步），模拟 <strong>4 个副本、每副本 25 槽 LRU</strong>，对比三种路由策略：</p>
+<ol>
+<li>生成 1,000 条请求：<ul><li><strong>工作负载 1（均匀多会话）</strong>：96 个会话随机异步发请求。</li><li><strong>工作负载 2（热点前缀）</strong>：60% 请求共享 <code>prefix_0</code>，其余 40% 均匀分布在 <code>prefix_1..prefix_95</code>。</li></ul></li>
+<li>分别统计三种策略的 <strong>(a) 整体缓存命中率</strong> 和 <strong>(b) 最忙副本的请求占比（衡量热点倾斜）</strong>：<ul><li>策略 1：Round-Robin</li><li>策略 2：纯 <code>hash(prefix) % 4</code></li><li>策略 3：带负载上限的 Prefix-Aware（当主副本当前窗口内请求数超过平均值的 1.25 倍时，溢出到当前最空闲副本）</li></ul></li>
+</ol>
+<p>观察工作负载 2 下，策略 2 和策略 3 在「命中率」与「最忙副本占比」上的变化。</p>
+</section>
+<section class="callout">
+<h2 id="6-检验理解">6. 检验理解</h2>
+
+<p>假设你在线上使用「<strong>路由层近似索引 + 一致性哈希</strong>」做 Prefix-Aware 路由，没有从推理引擎实时同步 KV 块淘汰事件。现在集群遭遇一阵<strong>超长上下文（32k token）的突发流量</strong>，把某台副本 R1 的 KV 显存占满并悄悄淘汰掉了以前缓存的短前缀，但路由器并不知道这件事。</p>
+<p>请问：<strong>接下来几分钟内，路由器的决策会出现什么偏差？如果不想引入全量实时 KV 块同步，你会加哪一个最轻量的反馈信号来缓解这个问题？</strong></p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-31.html"><span class="dir">上一课</span><span class="ttl">准入控制与过载卸载——流量突刺时，为什么「拒绝一部分」反而能保住 Goodput</span></a>
+      <a class="next" href="lesson-33.html"><span class="dir">下一课</span><span class="ttl">推理可观测性与瓶颈归因——用指标联动定位 TTFT / ITL 抖动</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>

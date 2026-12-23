@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：数学、大模型原理、大模型推理、Agent。GitHub：nomad003。">
+  <meta name="description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：数学、大模型原理、AI Infra、Agent。GitHub：nomad003。">
   <meta name="theme-color" content="#F7F6F3">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="Nomad">
-  <meta property="og:description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：数学、大模型原理、大模型推理、Agent。">
+  <meta property="og:description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：数学、大模型原理、AI Infra、Agent。">
   <meta property="og:type" content="profile">
   <meta property="og:url" content="https://nomad003.github.io/">
   <meta property="og:locale" content="zh_CN">
@@ -85,8 +85,8 @@
         <a rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
       </p>
       <h1 id="hero-name">Nomad</h1>
-      <p class="lede">在上海做游戏服务器。也看内核和 Linux。正在整理数学、大模型原理、大模型推理和 Agent 的笔记。</p>
-      <p class="lede en" lang="en">Game backend in Shanghai. Notes on math, models, inference, and agents.</p>
+      <p class="lede">在上海做游戏服务器。也看内核和 Linux。正在整理数学、大模型原理、AI Infra 和 Agent 的笔记。</p>
+      <p class="lede en" lang="en">Game backend in Shanghai. Notes on math, models, AI infra, and agents.</p>
       <div class="hero-links">
         <a class="chip" href="#learn">学习笔记</a>
         <a class="chip" href="#projects">公开项目</a>
@@ -107,7 +107,7 @@
         <button class="filter on" type="button" role="tab" aria-selected="true" data-topic="all">全部</button>
         <button class="filter" type="button" role="tab" aria-selected="false" data-topic="math">数学</button>
         <button class="filter" type="button" role="tab" aria-selected="false" data-topic="llm">大模型原理</button>
-        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="infer">大模型推理</button>
+        <button class="filter" type="button" role="tab" aria-selected="false" data-topic="infra">AI Infra</button>
         <button class="filter" type="button" role="tab" aria-selected="false" data-topic="agent">Agent</button>
       </div>
 
@@ -146,9 +146,34 @@
             </ul>
           </article>
           <article class="note-col">
-            <header class="note-h"><h3>大模型推理</h3><span>Inference</span></header>
-            <p class="note-blurb">解码、缓存、批处理，以及延迟和吞吐。</p>
-            <p class="empty">持续整理中</p>
+            <header class="note-h"><h3>AI Infra</h3><span>Infra</span></header>
+            <p class="note-blurb">推理引擎、多卡并行、训练通信、集群调度，以及在线部署。</p>
+            <ul class="notes">
+              <li>
+                <a href="infra/">AI Infra 总览</a>
+                <p>大纲总览。33 课已整理。</p>
+              </li>
+              <li>
+                <a href="infra/#engine">单卡瓶颈与推理引擎核心</a>
+                <p>显存、带宽、KV cache 与批处理，十一篇。</p>
+              </li>
+              <li>
+                <a href="infra/#parallel">推理多卡并行</a>
+                <p>张量并行、流水线与空泡，四篇。</p>
+              </li>
+              <li>
+                <a href="infra/#train">分布式训练与集合通信</a>
+                <p>训练显存、ZeRO 与集合通信，十一篇。</p>
+              </li>
+              <li>
+                <a href="infra/#sched">集群调度与容错</a>
+                <p>放置、回填、抢占与检查点，三篇。</p>
+              </li>
+              <li>
+                <a href="infra/#serve">在线部署与可观测性</a>
+                <p>SLO、准入控制、前缀路由与归因，四篇。</p>
+              </li>
+            </ul>
           </article>
           <article class="note-col">
             <header class="note-h"><h3>Agent</h3><span>Agents</span></header>
@@ -217,7 +242,7 @@
           <div><dt>所在</dt><dd>上海</dd></div>
           <div><dt>工作</dt><dd>游戏后端</dd></div>
           <div><dt>内核</dt><dd>Linux</dd></div>
-          <div><dt>在读</dt><dd>数学 · 模型 · 推理 · Agent</dd></div>
+          <div><dt>在读</dt><dd>数学 · 模型 · Infra · Agent</dd></div>
           <div><dt>GitHub</dt><dd><a rel="noreferrer" href="https://github.com/nomad003">nomad003</a></dd></div>
         </dl>
       </div>

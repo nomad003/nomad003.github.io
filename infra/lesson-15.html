@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="同一组 4 张卡上，复制、张量并行、流水线在延迟、吞吐和 KV 上各擅长什么。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="同一组 4 张卡——复制、张量并行、流水线怎么选">
+  <meta property="og:description" content="同一组 4 张卡上，复制、张量并行、流水线在延迟、吞吐和 KV 上各擅长什么。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/lesson-15.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>同一组 4 张卡——复制、张量并行、流水线怎么选 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/lesson-15.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · Infra 笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">AI Infra</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main">
+    <p class="crumb">
+      <a href="../">主页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">第 15 课</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>二、推理多卡并行</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>第 15 课</span>
+      </p>
+      <h1>同一组 4 张卡——复制、张量并行、流水线怎么选</h1>
+      <p class="deck">第 12 到 14 课把多卡的三种用法分开讲了：复制是各接各的请求，张量并行把同一层切到多张卡上一起算，流水线按层分段、要靠在途请求填管道。今天把它们放到同一组 4 张卡上，只比三件事：一条请求的字间隔、一组并发 decode 的聚合吞吐、以及 KV 还能放下多少 token。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#1-三种切法-各自在付什么账">三种切法，各自在付什么账</a></li>
+        <li><a href="#2-比的时候-要对齐同一组请求">比的时候，要对齐同一组请求</a></li>
+        <li><a href="#3-一个标注假设的例子">一个标注假设的例子</a></li>
+        <li><a href="#今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</a></li>
+        <li><a href="#检验理解">检验理解</a></li>
+        </ol>
+      </nav>
+<p>前几课的练习如果还没做，不妨碍今天的主线；用到的结论会再点明。</p>
+
+<h2 id="1-三种切法-各自在付什么账">1. 三种切法，各自在付什么账</h2>
+
+<p>先把机制对到同一把尺上（4 张卡、同一个模型）：</p>
+<ul>
+<li><strong>复制（4 路副本）</strong>：每张卡放一份完整权重，各自接待不同请求。单条请求的步时模型和单卡几乎一样，吞吐靠「多接请求」。卡间几乎不用通信，调度也简单。代价是权重被存了 4 份：KV 的总量更少，一条请求的最大长度还被<strong>单卡</strong>的 KV 天花板卡住——请求不能跨副本拼接 cache。</li>
+<li><strong>张量并行（TP = 4）</strong>：同一层的矩阵乘切到 4 张卡，它们同时算同一批请求，每步要做多次 all-reduce（第 12 课）。权重只存一份，KV 按头切开，总量和单条最大长度都更大。互联够快时，字间隔可以短于单卡；互联变慢时，通信可能把这一点优势吃掉，甚至比单卡更慢。</li>
+<li><strong>流水线并行（PP = 4）</strong>：层分成 4 段。一条请求的一个 decode token 仍要按顺序走完 4 段，字间隔大约仍是单卡那么长（第 13 课）。至少 4 个错开的在途微批次，稳态空泡才会消失（第 14 课）；在权重带宽瓶颈的 decode 里，填满后的聚合吞吐，和「一张能放下的卡把同样请求组成 batch」几乎一样。权重也只存一份，KV 按层切开，容量和 TP = 4 同一档。</li>
+</ul>
+<p>所以：想压低<strong>一条请求的字间隔</strong>，只有 TP 在机制上做得到（还取决于互联）；想多放 KV，TP 和 PP 都比复制强；decode 吞吐则要放到「同一组请求、同一种组批」里比，不能只看「有没有通信」。</p>
+
+<h2 id="2-比的时候-要对齐同一组请求">2. 比的时候，要对齐同一组请求</h2>
+
+<p>一个常见的错位是：拿「TP = 4、一次只跑 1 条」的吞吐，去和「4 路复制、每路 1 条」比，然后说复制更快——前者只用这 4 张卡服务了 1 条请求，后者服务了 4 条。今天统一成两种看法：</p>
+<ul>
+<li><strong>字间隔（ITL）</strong>：一条请求相邻两个生成 token 的间隔，看的是延迟。</li>
+<li><strong>4 条并发 decode</strong>：同样 4 条请求，几种常见排法分别是——复制每路 1 条；TP = 4 把 4 条组成一个 batch；PP = 4 用 4 条错开的单条微批次填管道；以及折中的「2 路复制 × TP = 2，每路 batch = 2」。</li>
+</ul>
+<p>复制的每一路如果还能继续加 batch，吞吐还可以再涨；TP 组里把 batch 加大，在今天的权重带宽假设下，步时几乎不按 batch 成比例变长，吞吐同样会再涨。今天先把「恰好 4 条请求、4 张卡」算清楚。</p>
+
+<h2 id="3-一个标注假设的例子">3. 一个标注假设的例子</h2>
+
+<p><strong>假设（只用于把机制算清楚，不代表某套框架或某代互联的实测）：</strong></p>
+<ul>
+<li>沿用前几课：7B、32 层、FP16，权重 <strong>14×10⁹ 字节</strong>，隐大小 <strong>4096</strong>；示例 GPU 峰值 <strong>300 TFLOP/s</strong>、显存带宽 <strong>2 TB/s</strong>、每卡可用显存 <strong>24 GB</strong>；仍只计线性层下界</li>
+<li>Decode、忽略 KV 对步时的影响；权重带宽瓶颈时，步时几乎不随 batch 变（通信按第 12 课的 ring all-reduce，payload 随 batch 略增）</li>
+<li>节点内互联：<strong>300 GB/s</strong>、<strong>α = 5 μs</strong>；对比组再用第 12 课的慢链路 <strong>50 GB/s</strong>、<strong>α = 20 μs</strong></li>
+<li>TP：每 token <strong>64</strong> 次 all-reduce，<code>t_AR = 2(P − 1)α + 2(P − 1)/P · M/B_link</code>，通信与计算不重叠（与第 12 课相同）</li>
+<li>PP：<code>t_step ≈ P × t_stage + (P − 1) × t_p2p</code>，<code>t_p2p = α + M / B_link</code>；填管后的聚合吞吐按 <code>B / t_step</code>（与第 14 课相同）</li>
+<li>KV：MHA、每 token <strong>524,288 字节</strong>（2 × 32 层 × 32 头 × 128 × 2 字节）；只从可用显存里扣除权重，其余都给 KV（与第 13 课相同）</li>
+</ul>
+<p><strong>快互联、4 条并发 decode：</strong></p>
+<ul>
+<li><strong>4 路复制、每路 batch = 1</strong>：字间隔 <strong>7.00 ms</strong>，聚合约 <strong>571 tok/s</strong>。KV 总量约 <strong>76,293</strong> token，但单条请求最长约 <strong>19,073</strong>（单卡 24 GB − 14 GB 权重）。</li>
+<li><strong>TP = 4、4 条组成一个 batch</strong>：<code>t_hbm = 1.75 ms</code>，<code>t_comm ≈ 1.93 ms</code>，字间隔约 <strong>3.68 ms</strong>，聚合约 <strong>1,087 tok/s</strong>。KV 总量约 <strong>156,402</strong>，单条也可以用到这个上限（权重只存一份）。</li>
+<li><strong>PP = 4、4 条错开填管道</strong>：字间隔约 <strong>7.02 ms</strong>，聚合约 <strong>570 tok/s</strong>。KV 同样约 <strong>156,402</strong>，单条也能用满。吞吐和 4 路复制几乎持平，符合第 14 课：权重带宽瓶颈下，填满管道 ≈ 单卡把这 4 条组成 batch，不是按卡数把单条吞吐乘 4。</li>
+<li><strong>2 路复制 × TP = 2、每路 batch = 2</strong>：字间隔约 <strong>4.14 ms</strong>（与第 12 课 TP = 2 一致），聚合约 <strong>965 tok/s</strong>。KV 总量约 <strong>129,699</strong>，每个副本实例约 <strong>64,849</strong>。字间隔、吞吐和单条上限都介于「纯复制」和「纯 TP = 4」之间。</li>
+</ul>
+<p>只看这 4 条请求、这条快互联：TP = 4 在字间隔和吞吐上都最好，KV 也与 PP 同档、约为复制的两倍。复制没有通信，并不自动等于吞吐最高——4 路副本等于 4 张卡各读一份完整权重；TP 把同一份权重切开读，HBM 时间更短，再付一笔 all-reduce。</p>
+<p>若只有 <strong>1 条</strong>请求：复制和 PP 的字间隔仍约 7 ms，另外 3 张卡基本在空等；只有 TP 会把字间隔打到约 3.67 ms。PP 要等到并发够 4，管道才满。</p>
+<p><strong>换成慢链路（50 GB/s、α = 20 μs），同样 4 条请求：</strong></p>
+<ul>
+<li>4 路复制：仍然 <strong>7.00 ms</strong>、约 <strong>571 tok/s</strong>（几乎不通信）</li>
+<li>TP = 4、batch = 4：字间隔约 <strong>9.49 ms</strong>，聚合约 <strong>421 tok/s</strong>——延迟和吞吐都不如复制（第 12 课 batch = 1 时约 9.45 ms，结论一样）</li>
+<li>PP = 4、4 条错开：字间隔约 <strong>7.06 ms</strong>，聚合约 <strong>567 tok/s</strong>，和复制几乎打平，但 KV 仍是约 156,402</li>
+</ul>
+<p>互联一变慢，本课快链路上「TP 全胜」的结论就被翻掉：通信主导之后，复制（或对互联不敏感的 PP）在字间隔和吞吐上更稳；PP 相对复制的价值，主要回到第 13 课——同一份权重、更多 KV，而不是更快的 decode 步时。</p>
+<p>小结：</p>
+<ol>
+<li><strong>降字间隔：快互联上优先 TP；慢互联上 TP 可能比单卡更慢。</strong> 复制和 PP 几乎都不缩短单条 decode 的 ITL。</li>
+<li><strong>同样 4 条 decode、权重带宽瓶颈：快互联上，把请求汇进一个 TP 组组 batch，吞吐可以高于 4 路复制；PP 填满管道则和复制几乎持平。</strong> 复制「没有通信」不等于吞吐最高，因为它在重复读取 4 份权重。</li>
+<li><strong>KV：TP 与 PP 都只存一份权重，总量大约是 4 路复制的两倍，而且单条请求可以用满这个总量。</strong> 复制把显存花在 4 份权重上，一条超长请求会先撞上单卡天花板。</li>
+<li><strong>没有一种切法在字间隔、吞吐、KV、互联鲁棒性上同时最好。</strong> 线上常见的折中，是「少量 TP 降延迟，剩下的卡做复制扩吞吐」；要放下更长上下文或更大模型时，再引入 PP。</li>
+</ol>
+
+<section class="callout">
+<h2 id="今天的小练习-不必用-gpu">今天的小练习（不必用 GPU）</h2>
+
+<p>沿用上面的公式和假设。Decode 仍忽略 KV 对步时的影响。</p>
+<p>可用计算器，或用下面这段可在普通电脑上运行的 Python 对照：</p>
+<pre><code>W, B_hbm, hidden, MEM = 14e9, 2e12, 4096, 24e9
+B_FAST, A_FAST = 300e9, 5e-6
+B_SLOW, A_SLOW = 50e9, 20e-6
+N_AR, KV_UNIT = 64, 2 * 32 * 32 * 128 * 2  # 524,288 B/token
+
+def t_ar(P, batch, B_link, alpha):
+    M = batch * hidden * 2
+    return 2 * (P - 1) * alpha + 2 * (P - 1) / P * M / B_link
+
+def decode_tp(tp, batch, B_link, alpha):
+    t_hbm = (W / tp) / B_hbm * 1e3
+    t_comm = N_AR * t_ar(tp, batch, B_link, alpha) * 1e3
+    t_step = t_hbm + t_comm
+    return t_hbm, t_comm, t_step, batch / t_step * 1000
+
+def decode_pp(pp, B, B_link, alpha):
+    t_stage = (W / pp) / B_hbm * 1e3
+    t_p2p = (alpha + 1 * hidden * 2 / B_link) * 1e3
+    t_step = pp * t_stage + (pp - 1) * t_p2p
+    return t_stage, t_p2p, t_step, B / t_step * 1000
+
+def decode_replicas(dp, batch_each=1):
+    t = W / B_hbm * 1e3
+    return t, dp * batch_each / t * 1000
+
+def kv_tokens(dp, tp, pp):
+    per = (tp * pp * MEM - W) / KV_UNIT
+    return int(dp * per), int(per)
+
+print("KV 复制/TP/PP/2xTP2", kv_tokens(4, 1, 1), kv_tokens(1, 4, 1), kv_tokens(1, 1, 4), kv_tokens(2, 2, 1))
+print("快 复制", [round(x, 3) for x in decode_replicas(4)])
+print("快 TP4 b4", [round(x, 3) for x in decode_tp(4, 4, B_FAST, A_FAST)])
+print("快 TP4 b1", [round(x, 3) for x in decode_tp(4, 1, B_FAST, A_FAST)])
+print("快 PP4", [round(x, 3) for x in decode_pp(4, 4, B_FAST, A_FAST)])
+print("快 2xTP2", [round(x, 3) for x in decode_tp(2, 2, B_FAST, A_FAST)])
+print("慢 复制", [round(x, 3) for x in decode_replicas(4)])
+print("慢 TP4 b4", [round(x, 3) for x in decode_tp(4, 4, B_SLOW, A_SLOW)])
+print("慢 PP4", [round(x, 3) for x in decode_pp(4, 4, B_SLOW, A_SLOW)])
+</code></pre>
+<p>请给出：</p>
+<ol>
+<li>快互联、4 条并发：三种纯策略（4 路复制 / TP = 4 且 batch = 4 / PP = 4 错开）的字间隔、聚合吞吐、KV 总量和单条上限各是多少？哪一种字间隔最短、哪一种吞吐最高？复制的 KV 短在哪里？</li>
+<li>只有 1 条请求时，三种策略的字间隔各是多少？这时 4 路复制或 PP = 4 会不会比单卡更快？</li>
+<li>换成慢链路，第 1 问的字间隔和吞吐变成多少？「快互联上 TP = 4 全胜」还成立吗？</li>
+</ol>
+<p>自检：快互联下约 7.00 ms / 571 tok/s / 76,293（单条 19,073），约 3.68 ms / 1,087 tok/s / 156,402，约 7.02 ms / 570 tok/s / 156,402；TP 字间隔最短、吞吐也最高，复制总量大约只有一半，而且单条先撞上约 19,073。只有 1 条时，复制和 PP 仍约 7 ms，并不比单卡快，TP ≈ 3.67 ms。慢链路上复制仍是 7.00 ms / 571 tok/s，TP = 4 约为 9.49 ms / 421 tok/s，PP 约为 7.06 ms / 567 tok/s——TP 不再全胜。</p>
+</section>
+<section class="callout">
+<h2 id="检验理解">检验理解</h2>
+
+<p>有人说：「4 张卡应当全部用来做张量并行，因为字间隔一定最短，同样 4 条 decode 的吞吐也一定最高——复制还在重复读 4 份权重，肯定更亏。」这句话在今天的快互联假设下对不对？换成慢链路之后，还成立吗？试着用字间隔、吞吐和「通信会不会反过来主导步时」来说明。</p>
+</section>
+    </article>
+    <nav class="pager" aria-label="相邻课程">
+      <a href="lesson-14.html"><span class="dir">上一课</span><span class="ttl">流水线空泡——填满管道，decode 吞吐却未必翻倍</span></a>
+      <a class="next" href="lesson-16.html"><span class="dir">下一课</span><span class="ttl">训练时，显存账单为什么和推理不一样</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>
