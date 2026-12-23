@@ -133,7 +133,9 @@
 
   var navLinks = Array.prototype.slice.call(document.querySelectorAll(".top-nav a"));
   var sections = navLinks.map(function (a) {
-    return document.querySelector(a.getAttribute("href"));
+    var href = a.getAttribute("href") || "";
+    if (href.charAt(0) !== "#") return null;
+    return document.querySelector(href);
   }).filter(Boolean);
 
   function spy() {

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="等高线相切、影子价格，以及最大熵与 KL 惩罚。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="带约束的优化：拉格朗日乘子与 KKT">
+  <meta property="og:description" content="等高线相切、影子价格，以及最大熵与 KL 惩罚。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/constrained-optimization.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>带约束的优化：拉格朗日乘子与 KKT · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/constrained-optimization.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">数学</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">带约束的优化：拉格朗日乘子与 KKT</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>微积分与最优化</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>二 · 4</span>
+      </p>
+      <h1>带约束的优化：拉格朗日乘子与 KKT</h1>
+      <p class="deck">很多训练目标不是在整个空间里找最低点，而是戴着镣铐找最优。拉格朗日乘子把约束的代价标成一个数，KKT 再处理不等式。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#geom">戴着镣铐找最优</a></li>
+        <li><a href="#fence">篱笆例子与影子价格</a></li>
+        <li><a href="#kkt">不等式约束与 KKT</a></li>
+        <li><a href="#softmax">最大熵与 Softmax</a></li>
+        <li><a href="#ai">AI 联动</a></li>
+        </ol>
+      </nav>
+<h2 id="geom">戴着镣铐找最优</h2>
+      <p>无约束时，光滑函数的内点极值满足 \(\nabla f=0\)。若还必须满足约束 \(g(x)=0\)，可行点只能沿着约束曲面走。在约束的最优点，沿曲面的任何可行微小移动都不能再降低 \(f\)，因此 \(\nabla f\) 必须垂直于约束曲面，也就是与 \(\nabla g\) 平行：</p>
+      $$
+      \nabla f=\lambda\nabla g.
+      $$
+      <p>几何图像是：目标函数的等高线与约束曲线<strong>相切</strong>。若两者相交而不相切，就可以沿着约束再走一点，让 \(f\) 继续变好。</p>
+      <p>引入拉格朗日函数</p>
+      $$
+      \mathcal L(x,\lambda)=f(x)-\lambda g(x)
+      $$
+      <p>（符号约定也可写成 \(f+\lambda g\)，只要对 \(\lambda\) 的定义跟着改）。对 \(x\) 和 \(\lambda\) 分别求偏导并令其为零，就回到 \(\nabla f=\lambda\nabla g\) 以及 \(g(x)=0\)。</p>
+      <p>多个等式约束时，每个约束配一个乘子，\(\nabla f=\sum_i\lambda_i\nabla g_i\)。</p>
+
+      <h2 id="fence">篱笆例子与影子价格</h2>
+      <div class="example">
+        <h3>20 米篱笆围最大长方形</h3>
+        <p>设边长为 \(x,y\)，面积 \(f=xy\)，约束是周长 \(g(x,y)=2x+2y-20=0\)。于是 \(\nabla f=(y,x)\)，\(\nabla g=(2,2)\)。由 \(\nabla f=\lambda\nabla g\) 得 \(y=2\lambda\)，\(x=2\lambda\)，所以 \(x=y\)。再代入周长，\(x=y=5\)，最大面积 \(25\)，并且 \(\lambda=2.5\)。</p>
+      </div>
+      <p>\(\lambda\) 的含义叫<strong>影子价格</strong>：约束右端放宽一个单位，最优值大约变化多少。验算：篱笆从 \(20\) 米加长到 \(20.1\) 米，仍围正方形，边长 \(5.025\)，面积 \(25.250625\)，增加约 \(0.2506\)。\(0.2506/0.1\approx 2.5\)，与 \(\lambda\) 相符。篱笆每多一米，最优面积大约多 \(2.5\) 平方米。</p>
+      <p>若把约束改写成 \(x+y-10=0\)，乘子会变成 \(5\)，因为约束函数的尺度变了。影子价格要连同「约束怎样写」一起读：它度量的是该写法下右端松弛的价值。</p>
+
+      <h2 id="kkt">不等式约束与 KKT</h2>
+      <p>不等式约束 \(h_j(x)\le 0\) 更常见：概率非负、KL 不超过某个上限、资源不超过预算。KKT 条件把等式情形推广过来。对问题</p>
+      $$
+      \min_x f(x)\quad\text{s.t.}\quad g_i(x)=0,\; h_j(x)\le 0,
+      $$
+      <p>在适当的约束规格下，局部最优点满足：</p>
+      <ul>
+        <li>平稳性：\(\nabla f+\sum_i\lambda_i\nabla g_i+\sum_j\mu_j\nabla h_j=0\)；</li>
+        <li>原始可行：\(g_i(x)=0\)，\(h_j(x)\le 0\)；</li>
+        <li>对偶可行：\(\mu_j\ge 0\)；</li>
+        <li>互补松弛：\(\mu_j h_j(x)=0\)。</li>
+      </ul>
+      <p>互补松弛的意思是：不等式若没有顶满（\(h_j(x)&lt;0\)），对应乘子必须为 \(0\)，这条约束暂时不起作用；只有顶满的约束才可能有正的影子价格。凸问题里，KKT 在常见条件下也是充分的。</p>
+
+      <h2 id="softmax">最大熵与 Softmax</h2>
+      <p>Softmax 可以从带约束的最大熵推出来。设每个动作或每个词有得分 \(z_i\)，要选一个概率分布 \(p\)，在 \(\sum_i p_i=1\)、\(p_i\ge 0\) 的约束下，最大化期望得分加上熵：</p>
+      $$
+      \max_p\;\sum_i p_i z_i+\tau H(p),
+      \qquad
+      H(p)=-\sum_i p_i\log p_i.
+      $$
+      <p>温度 \(\tau>0\) 越大，熵的权重越大，分布越平。用拉格朗日乘子处理 \(\sum p_i=1\)，对 \(p_i\) 求导并令其为零，得到</p>
+      $$
+      p_i=\frac{e^{z_i/\tau}}{\sum_j e^{z_j/\tau}}.
+      $$
+      <p>这就是带温度的 Softmax。\(\tau\to 0\) 时分布集中到最大得分的坐标上，接近贪心；\(\tau\) 大则更均匀。非负约束在内点解处自动满足，因为指数恒正。</p>
+      <div class="note-box">
+        <h3>RLHF 里的 \(\beta\)</h3>
+        <p>RLHF 常写成：在奖励之外，惩罚新策略相对参考策略的 KL 散度，</p>
+        $$
+        \max_\pi\;\mathbb{E}[r]-\beta\,D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}}).
+        $$
+        <p>若原来的问题是「奖励尽量大，同时 KL 不超过某个上限」，那么 \(\beta\) 可以看成该 KL 约束的拉格朗日乘子：上限越紧，\(\beta\) 越大，策略越不敢离开参考模型。实际训练中 \(\beta\) 往往手动设定或按日程、自适应规则调整，并不总是把约束问题精确解出来的那个乘子。把它理解成「偏离参考模型的价格」，比把它理解成每次都由 KKT 解出的常数更贴近工程。</p>
+      </div>
+      <p>同一图像也出现在 TRPO：策略更新被限制在 KL 球内。SAC 里的温度系数调节熵奖励，也可以随约束自动调整。这些算法的细节不同，共享的数学是：把「不要走太远」写成约束或惩罚，再用一个系数标出约束的价格。</p>
+
+      <section class="ai-link" id="ai">
+        <h2>AI 联动：在大模型里用在哪</h2>
+<p>大模型解码时的 Softmax 温度，就是上面那个 \(\tau\)。温度低，next-token 分布更尖，输出更确定；温度高，分布更平，多样性上升。Top-p、top-k 是在 Softmax 之后再截断支撑集，属于另一层约束，但第一步仍是把 logits 变成满足「概率和为 1」的分布。</p>
+        <p>对齐阶段，RLHF / DPO 一类方法都在处理「提高奖励」和「不要离参考模型太远」之间的交换。\(\beta\) 大，模型更保守；\(\beta\) 小，更容易为了奖励而偏离原来的说话方式。读论文时可以把 \(\beta\) 先看成 KL 约束的价格，再看实现里它是固定超参还是自适应量。</p>
+        <p>Agent 若在工具调用上加预算、延迟或安全约束，同样是带约束的优化：目标是完成任务，约束是不能越权、不能超时。KKT 的互补松弛提醒一件实事：没碰到的约束，不该影响当前决策；一旦顶满，它的影子价格就会改写最优策略。</p>
+
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="stochastic-optimization.html"><span class="dir">上一篇</span><span class="ttl">随机优化与二阶曲率</span></a>
+      <a class="next" href="bayes-intuition.html"><span class="dir">下一篇</span><span class="ttl">条件概率、似然与贝叶斯直觉</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>

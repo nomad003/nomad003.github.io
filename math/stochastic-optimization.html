@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Robbins–Monro 随机逼近、SGD、牛顿法与 Hessian。Adam 待补。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="随机优化与二阶曲率">
+  <meta property="og:description" content="Robbins–Monro 随机逼近、SGD、牛顿法与 Hessian。Adam 待补。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/stochastic-optimization.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>随机优化与二阶曲率 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/stochastic-optimization.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">数学</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">随机优化与二阶曲率</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>微积分与最优化</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>二 · 3</span>
+      </p>
+      <h1>随机优化与二阶曲率</h1>
+      <p class="deck">真实数据每次只露出一小批。SGD 是对梯度为零做带噪声的随机逼近；牛顿法则用 Hessian 看清局部弯曲，从而改步长和方向。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#why">数据每次都在变，山却没变</a></li>
+        <li><a href="#sgd">SGD：无偏噪声下的下山</a></li>
+        <li><a href="#rm">Robbins–Monro 随机逼近</a></li>
+        <li><a href="#newton">牛顿法与 Hessian</a></li>
+        <li><a href="#adam">Adam：待补</a></li>
+        <li><a href="#ai">AI 联动</a></li>
+        </ol>
+      </nav>
+<h2 id="why">数据每次都在变，山却没变</h2>
+      <p>训练时每个 batch 的样本都不同，损失看起来每次都在换。真正的目标却是整个数据集上的平均损失</p>
+      $$
+      F(w)=\frac1N\sum_{i=1}^N f_i(w).
+      $$
+      <p>数据集固定时，这座山不变。变的是你每次用来估计坡度的那一小撮点。Mini-batch SGD 每步抽一批数据算梯度，学习率较小，各批的拉力长期平均下来接近整体方向。可以想成：每次叫来 \(32\) 个人，每人只推一毫米；人换了，山还在。</p>
+      <p>单条样本或一小批的梯度是随机的。只要抽样方式让它的条件期望等于真梯度，方向平均而言就没有系统性偏差。噪声会让轨迹抖动，但不会把目标改掉。</p>
+
+      <h2 id="sgd">SGD：无偏噪声下的下山</h2>
+      <p>记第 \(k\) 步的随机梯度为 \(g_k\)。一组常用假设是：</p>
+      <ul>
+        <li>无偏：\(\mathbb{E}[g_k\mid w_k]=\nabla F(w_k)\)；</li>
+        <li>方差有界：\(\mathbb{E}\bigl[\|g_k-\nabla F(w_k)\|^2\mid w_k\bigr]\le\sigma^2\)；</li>
+        <li>\(F\) 为 \(\mu\)-强凸且 \(L\)-光滑。</li>
+      </ul>
+      <p>在这些条件下，误差 \(e_k=\mathbb{E}\|w_k-w^*\|^2\) 满足类似</p>
+      $$
+      e_{k+1}\le(1-\alpha_k\mu)e_k+\alpha_k^2\sigma^2
+      $$
+      <p>的递推。固定学习率 \(\alpha\le 1/L\) 时，可以得到</p>
+      $$
+      e_k\le(1-\alpha\mu)^k e_0+\frac{\alpha\sigma^2}{\mu}.
+      $$
+      <p>第一项按几何级数衰减，第二项是噪声留下的地板。所以固定步长的 SGD 通常停在谷底附近一个小球里，而不是精确到达 \(w^*\)。batch 大小为 \(B\) 时，若样本近似独立，噪声项大约缩小 \(B\) 倍，地板降低。</p>
+      <p>若改用递减学习率，例如 \(\alpha_k=2/(\mu(k+k_0))\)，则 \(e_k\le C/(k+k_0)\to 0\)。这类步长满足下一节的 Robbins–Monro 条件。</p>
+      <div class="note-box">
+        <h3>证明的适用范围</h3>
+        <p>强凸假设对神经网络并不成立。上面的递推说明的是凸问题里「噪声加递减步长可以收敛」；深度网络里 SGD 仍广泛有效，但理论保证通常弱得多，往往只谈到到达驻点或依赖额外的景观假设。读证明时把结论和假设绑在一起，不要把凸优化的定理直接写成大模型的定理。</p>
+      </div>
+
+      <h2 id="rm">Robbins–Monro 随机逼近</h2>
+      <p>许多方程只能看到带噪声的观测。Robbins–Monro（RM）方法要解 \(M(w)=0\)，但每次只拿到 \(M(w)\) 的一个噪声估计 \(\tilde M(w)\)。更新写成</p>
+      $$
+      w_{k+1}=w_k-\alpha_k\tilde M(w_k).
+      $$
+      <p>经典条件是步长满足</p>
+      $$
+      \sum_{k=1}^\infty\alpha_k=\infty,
+      \qquad
+      \sum_{k=1}^\infty\alpha_k^2&lt;\infty.
+      $$
+      <p>第一步保证走得足够远，不会过早停住；第二步保证噪声的累积不会把迭代炸飞。调和级数 \(\alpha_k=1/k\) 满足这两条。</p>
+      <p>SGD 本质上是对 \(\nabla F(w)=0\) 做 RM 随机逼近：\(M=\nabla F\)，\(\tilde M=g_k\)。强化学习路线图里，随机逼近也是 TD 学习的数学依据：贝尔曼方程只能通过采样得到带噪声的目标，于是用同样形式的逐步更新。Q-Learning 的</p>
+      $$
+      Q(s,a)\leftarrow Q(s,a)+\alpha\bigl[r+\gamma\max_{a'}Q(s',a')-Q(s,a)\bigr]
+      $$
+      <p>就是这一类。回合在 \(s'\) 终止时，目标应退回 \(y=r\)，不再自举下一步的价值。</p>
+
+      <h2 id="newton">牛顿法与 Hessian</h2>
+      <p>梯度只告诉一阶坡度。局部弯曲由二阶导数刻画。一元时 \(f''(x)\) 是曲率；多元时，所有二阶偏导排成 <strong>Hessian 矩阵</strong></p>
+      $$
+      \bigl(H_f(w)\bigr)_{ij}=\frac{\partial^2 f}{\partial w_i\partial w_j}.
+      $$
+      <p>二阶泰勒展开：</p>
+      $$
+      f(w+\Delta w)\approx f(w)+\nabla f(w)^\top\Delta w+\tfrac12\Delta w^\top H_f(w)\,\Delta w.
+      $$
+      <p>对右边这个二次模型求驻点，得到牛顿步</p>
+      $$
+      \Delta w=-H_f(w)^{-1}\nabla f(w),
+      \qquad
+      w\leftarrow w-H_f(w)^{-1}\nabla f(w).
+      $$
+      <p>直觉：坡度大但地面很平，可以迈大步；坡度不大但地面很陡，就该收步。牛顿法用 Hessian 同时决定方向和步长，不再只沿负梯度走。在极小点附近、Hessian 正定且初值足够近时，它收敛很快。</p>
+      <p>代价也明显。\(n\) 个参数时 Hessian 有 \(n^2\) 个元素，求解线性方程更贵。大模型几乎不会直接做精确牛顿步，而是用对角近似、拟牛顿、K-FAC，或像 Adam 那样用梯度的一阶矩和二阶矩做自适应缩放——后者并不是 Hessian，但同样在估计「这个坐标最近抖得厉不厉害」。</p>
+      <div class="example">
+        <h3>和条件数的关系</h3>
+        <p>若 \(H\) 的特征值从 \(\mu\) 到 \(L\)，普通梯度下降看到的是 \(\kappa=L/\mu\)。牛顿法在二次函数上一步就能跳到极小点，因为它先用 \(H^{-1}\) 把狭长的碗重新拉圆。这正是「换尺子」：最速方向按 Hessian 度规来量。</p>
+      </div>
+
+      <h2 id="adam">Adam：待补</h2>
+      <div class="note-box">
+        <h3>待补小节</h3>
+        <p>Adam 把动量（梯度的指数滑动平均）和按坐标的自适应步长（梯度平方的指数滑动平均）合在一起，是当前大模型训练的默认选择之一。它和 RM、牛顿法的关系，偏差修正，以及为什么 \(\varepsilon\)、\(\beta_1\)、\(\beta_2\) 要那样取，留到后续专节再写。本篇只把它标在二阶 / 自适应这条线上：它试图用更便宜的统计量，处理 Hessian 所揭示的「各方向尺度不同」。</p>
+      </div>
+
+      <section class="ai-link" id="ai">
+        <h2>AI 联动：在大模型里用在哪</h2>
+<p>大模型预训练几乎都是 mini-batch 随机优化。全局损失对应整份语料上的平均 next-token 交叉熵；每一步只看见一个 batch。batch 更大，梯度噪声更小，但每步更贵，也更占显存。梯度累积是在不增加峰值显存的情况下，把多个小 batch 的梯度加起来，逼近更大的有效 batch。</p>
+        <p>学习率日程常常先升后降，和 RM 条件同一精神：前期步子够大，后期步子够碎，好让噪声平均掉。Adam / AdamW 则给每个参数自适应步长，缓解 Embedding、LayerNorm 增益、输出层这些尺度差很多的坐标。精确 Hessian 在千亿参数上不可行，所以二阶信息以近似或自适应的形式出现。</p>
+        <p>推理优化通常不跑 SGD，但蒸馏、投机解码里的小模型训练、以及 Agent 的策略更新，仍回到同一件事：用带噪声的梯度估计，去逼近一个写不成闭式的最优条件。</p>
+
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="gradient-descent.html"><span class="dir">上一篇</span><span class="ttl">梯度下降与收敛证明</span></a>
+      <a class="next" href="constrained-optimization.html"><span class="dir">下一篇</span><span class="ttl">带约束的优化：拉格朗日乘子与 KKT</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>

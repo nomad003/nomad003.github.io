@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="扔球、蒙提霍尔、先验乘似然得到后验。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="条件概率、似然与贝叶斯直觉">
+  <meta property="og:description" content="扔球、蒙提霍尔、先验乘似然得到后验。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/bayes-intuition.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>条件概率、似然与贝叶斯直觉 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/bayes-intuition.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">数学</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">条件概率、似然与贝叶斯直觉</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>概率统计与贝叶斯</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>三 · 1</span>
+      </p>
+      <h1>条件概率、似然与贝叶斯直觉</h1>
+      <p class="deck">看到线索之后，判断要改。条件概率是扔掉不可能的再重算比例；贝叶斯定理把「由因推果」翻成「由果推因」。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+        <li><a href="#update">看见线索之后改判断</a></li>
+        <li><a href="#throw">条件概率：扔掉不可能的</a></li>
+        <li><a href="#monty">蒙提霍尔</a></li>
+        <li><a href="#bridge">贝叶斯定理与双向桥</a></li>
+        <li><a href="#like">似然：横看概率，竖看似然</a></li>
+        <li><a href="#seq">连续更新与决定性证据</a></li>
+        <li><a href="#ai">AI 联动</a></li>
+        </ol>
+      </nav>
+<h2 id="update">看见线索之后改判断</h2>
+      <p>贝叶斯方法的核心是：根据新线索修正原来的判断。看见线索之前的判断叫<strong>先验</strong>，线索本身提供<strong>似然</strong>，修正后的判断叫<strong>后验</strong>。同事平时迟到的印象是先验；看到「地铁坏了」的朋友圈之后，把迟到概率上调，是一次非正式的后验更新。</p>
+      <div class="example">
+        <h3>罕见病体检</h3>
+        <p>发病率 \(1/1000\)。检测灵敏度 \(99\%\)（病人呈阳性的概率），特异度 \(99\%\)（健康人呈阴性的概率），因此假阳性率 \(1\%\)。这里不宜只说「准确率 \(99\%\)」，因为准确率还取决于人群里病人有多少。</p>
+        <p>一万人里约 \(10\) 个病人，约 \(9.9\) 个真阳性；约 \(9990\) 个健康人，约 \(99.9\) 个假阳性。阳性者里真患病的比例大约是 \(9.9/(9.9+99.9)\approx 9\%\)，远不是 \(99\%\)。病人检测虽准，但人少；健康人误报虽少，但人多。两股力量在拔河。</p>
+      </div>
+      <p>人往往对「像不像」敏感，对「原本多不多」迟钝。贝叶斯直觉的一个可操作标准是：遇到条件概率时，先问原本比例是多少，精确数字再交给计算。</p>
+
+      <h2 id="throw">条件概率：扔掉不可能的</h2>
+      <p>条件概率 \(P(A\mid B)\) 的画面是：已经知道 \(B\) 发生了，与 \(B\) 矛盾的可能全部排除，在剩下的世界里重算比例。骰子被告知是偶数，是 \(6\) 的概率从 \(1/6\) 变成 \(1/3\)，因为奇数被扔掉了。</p>
+      <div class="example">
+        <h3>两个箱子，以及「为什么可以扔掉」</h3>
+        <p>A 箱 \(9\) 红 \(1\) 白，B 箱 \(1\) 红 \(9\) 白，等概率选箱。摸出红球后，是 A 箱的概率为 \(9/10\)。若把红球放回再摸到红球，上一次的后验变成下一次的先验：A 的得分 \(0.9\times 0.9=0.81\)，B 的得分 \(0.1\times 0.1=0.01\)，后验 \(0.81/0.82\approx 98.8\%\)。</p>
+        <p>再看反转：\(10\) 个箱子里 \(1\) 个 A、\(9\) 个 B，摸到红球。把球摊开：A 队贡献 \(9\) 个红球，B 队 \(9\) 个箱子各贡献 \(1\) 个红球，也是 \(9\) 个。白球与「已经摸到红球」矛盾，扔掉。剩下 \(18\) 个红球里 A、B 各半，所以 \(50\%\)。扔掉是合法的，因为条件已经把那些可能排除了。</p>
+      </div>
+      <div class="example">
+        <h3>男厕所长发</h3>
+        <p>一万人进男厕所，\(9990\) 男、\(10\) 女。长发男约 \(9990\times 2\%\approx 200\)，长发女 \(10\times 80\%=8\)。看见长发后是女生的后验 \(8/208\approx 3.8\%\)。若在大街上男女各半，同样的似然会给出高得多的后验。先验能压过似然。</p>
+      </div>
+
+      <h2 id="monty">蒙提霍尔</h2>
+      <p>三扇门后有一辆车。你选 \(1\) 号门。知道答案的主持人打开一扇山羊门，比如 \(3\) 号，问你换不换。不换赢的概率是 \(1/3\)，换是 \(2/3\)。</p>
+      <p>放大到 \(100\) 扇门：你先选中的概率只有 \(1\%\)。主持人把其余 \(99\) 扇里的 \(98\) 扇山羊门打开，只留下一扇，那一扇集中了 \(99\%\) 的概率。三扇门是同一逻辑的缩小版。</p>
+      <p>用贝叶斯表：车在 \(1,2,3\) 号门的先验各 \(1/3\)。在「你选 \(1\)、主持人打开 \(3\)」这一规则下，主持人打开 \(3\) 号门的似然分别是 \(1/2\)、\(1\)、\(0\)。后验正比于 \(1/6\)、\(1/3\)、\(0\)，归一化后不换为 \(1/3\)，换为 \(2/3\)。</p>
+      <div class="callout">
+        <h3>主持人的动作本身是线索</h3>
+        <p>关键是主持人知道车在哪，并且刻意避开车。如果主持人随机开门、碰巧开出山羊，剩下两扇才是 \(50/50\)。同一扇被打开的门，在两种规则下提供的信息不同。</p>
+      </div>
+
+      <h2 id="bridge">贝叶斯定理与双向桥</h2>
+      <p>由条件概率定义，</p>
+      $$
+      P(A\text{ 且 }B)=P(A)P(B\mid A)=P(B)P(A\mid B).
+      $$
+      <p>两边除以 \(P(B)>0\)，得到</p>
+      $$
+      P(A\mid B)=\frac{P(B\mid A)\,P(A)}{P(B)}.
+      $$
+      <p>验证：男生占 \(50\%\)，男生中戴眼镜 \(40\%\)；戴眼镜的人占 \(25\%\)。则戴眼镜者中男生的比例是 \(0.5\times 0.4/0.25=0.8\)，与「戴眼镜中男生 \(80\%\)」一致，两种算法都得到联合比例 \(20\%\)。</p>
+      <p>所谓双向桥：\(P(\text{结果}\mid\text{原因})\) 往往好统计，\(P(\text{原因}\mid\text{结果})\) 才是想要的。甲流病人发烧的比例可以查病历；发烧的人里有多少是甲流，随季节变化，要用贝叶斯换算。分母可用全概率公式拼出来：</p>
+      $$
+      P(B)=P(B\mid A)P(A)+P(B\mid\neg A)P(\neg A).
+      $$
+      <p>只比较哪个原因更可能时，各候选共用同一个分母，可以不算它。口诀是：后验正比于先验乘似然。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>名称</th><th>含义</th><th>甲流例子</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>先验 \(P(A)\)</td><td>看见线索前的判断</td><td>甲流流行率</td></tr>
+            <tr><td>似然 \(P(B\mid A)\)</td><td>假设是这个原因时，出现该线索的可能性</td><td>甲流病人发烧的比例</td></tr>
+            <tr><td>后验 \(P(A\mid B)\)</td><td>看见线索后的判断</td><td>发烧后是甲流的概率</td></tr>
+            <tr><td>证据 \(P(B)\)</td><td>线索本身出现的总概率，归一化常数</td><td>总发烧率</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>在同一个问题里，分母对所有候选相同，作用就是归一化，让后验加起来等于 \(1\)。「线索越罕见越能改判断」要跨问题比较才成立，不宜把分母单独说成线索的含金量。</p>
+
+      <h2 id="like">似然：横看概率，竖看似然</h2>
+      <p>概率是原因已知、预测未来结果；似然是结果已经发生、给不同猜想打分。同一个式子 \(p(x\mid\theta)\)：固定 \(\theta\)、让 \(x\) 变，是概率；固定 \(x\)、让 \(\theta\) 变，是似然，常写作 \(L(\theta\mid x)\)。</p>
+      <div class="example">
+        <h3>辣菜与菜馆</h3>
+        <p>川、湘、粤三家对「这道菜是辣的」的似然可以是 \(90\%\)、\(85\%\)、\(5\%\)，加起来 \(180\%\)。似然不是概率，不必加起来等于 \(1\)。它是给各猜想的匹配分。似然通常比后验稳定：换城市之后，先改的是「这里哪種菜馆更多」这个先验；菜馆风格本身也可能随地点变化，所以「似然永远不变」只是理想化说法。</p>
+      </div>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>猜想 \(\theta\)</th><th>正面</th><th>反面</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>\(0.2\)</td><td class="num">0.2</td><td class="num">0.8</td></tr>
+            <tr><td>\(0.5\)</td><td class="num">0.5</td><td class="num">0.5</td></tr>
+            <tr><td>\(0.8\)</td><td class="num">0.8</td><td class="num">0.2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>横着看一行：\(\theta\) 固定，结果在变，一行加起来为 \(1\)，这是概率。竖着看一列：结果固定为正面，\(\theta\) 在变，\(0.2,0.5,0.8\)，这是似然，可看成各猜想对「已经出现正面」的匹配程度。</p>
+      <div class="example">
+        <h3>三投两中</h3>
+        <p>独立投篮，命中率 \(\theta\)，观测为进、进、没进，似然 \(\theta^2(1-\theta)\)。</p>
+        <div class="math-table-wrap">
+          <table class="math-table">
+            <thead>
+              <tr><th>\(\theta\)</th><th>0.2</th><th>0.5</th><th>2/3</th><th>0.8</th><th>1.0</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>似然</td><td class="num">0.032</td><td class="num">0.125</td><td class="num">0.148</td><td class="num">0.128</td><td class="num">0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>只看似然，最大在 \(\theta=2/3\)。若再加上街球场先验：菜鸟 \(0.2\) 占 \(70\%\)，普通人 \(0.5\) 占 \(25\%\)，大神 \(0.8\) 占 \(5\%\)，后验约为菜鸟 \(37.3\%\)、普通人 \(52.0\%\)、大神 \(10.7\%\)。小样本里，先验把「看起来像大神」拉了回来。</p>
+      </div>
+      <p>似然有两个常见来源：按规则正推计算，例如骰子的 \(1/6\)、上面的 \(\theta^2(1-\theta)\)；按历史数据统计，例如垃圾邮件里的词频、检测的灵敏度。</p>
+      <div class="example">
+        <h3>朴素贝叶斯过滤</h3>
+        <p>垃圾邮件先验 \(20\%\)，正常 \(80\%\)。「免费」在垃圾中 \(50\%\)、正常中 \(10\%\)；「中奖」在垃圾中 \(40\%\)、正常中 \(1\%\)。在给定类别下假设两词独立，得分分别为 \(0.2\times 0.5\times 0.4=0.04\) 与 \(0.8\times 0.1\times 0.01=0.0008\)，后验约为 \(98\%\)。「朴素」指的就是这个条件独立假设。</p>
+      </div>
+
+      <h2 id="seq">连续更新与决定性证据</h2>
+      <p>袋中有 \(4\) 面、\(6\) 面、\(12\) 面骰各一颗，先验各 \(1/3\)。掷出 \(5\)：\(4\) 面骰似然为 \(0\)，出局；\(6\) 面为 \(1/6\)，\(12\) 面为 \(1/12\)，后验 \(2/3\) 与 \(1/3\)。\(6\) 面骰更可能，因为它把概率质量放得更集中。再掷出 \(4\)，后验变成 \(80\%\) 与 \(20\%\)。若掷出 \(11\)，\(6\) 面骰似然为 \(0\)，只剩 \(12\) 面骰。贝叶斯既能温和累积，也能被决定性证据一票否决。</p>
+
+      <section class="ai-link" id="ai">
+        <h2>AI 联动：在大模型里用在哪</h2>
+<p>语言模型每一步都在输出条件分布 \(P(\text{下一个 token}\mid\text{上文})\)。这是「原因已知、预测结果」的方向：上文给定，词表上每个 token 一个概率。训练时最大化这些条件概率的乘积，也就是最大似然；生成时从该分布采样或取众数。</p>
+        <p>贝叶斯方向在模型里同样常见：已知输出或观测，反推隐变量、提示意图或哪一段上下文真正起了作用。分类头、检索重排、以及「这段话更像哪一类指令」都可以写成先验乘似然。先验在这里往往是标签频率、用户历史或参考模型给出的分布。</p>
+        <p>Agent 根据工具返回更新对世界状态的判断，也是连续贝叶斯更新：上一次的后验就是下一次的先验。决定性证据——例如编译器报错、测试失败——会把一批假设的似然打成零，对应骰子掷出 \(11\) 的那种一票否决。</p>
+
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="constrained-optimization.html"><span class="dir">上一篇</span><span class="ttl">带约束的优化：拉格朗日乘子与 KKT</span></a>
+      <a class="next" href="continuous-probability.html"><span class="dir">下一篇</span><span class="ttl">连续概率、高斯分布与密度估计</span></a>
+    </nav>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>

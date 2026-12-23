@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="数学专栏大纲：线性代数、微积分与最优化、概率统计与贝叶斯、信息论。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="AI 的四大数学基石">
+  <meta property="og:description" content="数学专栏大纲：线性代数、微积分与最优化、概率统计与贝叶斯、信息论。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/math/">
+  <meta property="og:locale" content="zh_CN">
+  <title>AI 的四大数学基石 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/math/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 数学笔记</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="页面">
+        <a href="../">首页</a>
+        <a href="./" class="on">数学</a>
+        <a href="../#learn">学习</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="math-main wide">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">数学</span>
+    </p>
+    <section class="math-hero">
+      <p class="kicker">
+        <span>数学专栏</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>学习笔记</span>
+      </p>
+      <h1>AI 的四大数学基石</h1>
+      <p class="lede">读大模型时反复碰到的四块数学：线性代数是骨架，微积分与最优化是训练引擎，概率统计与贝叶斯是世界观，信息论是尺子。下面按这四根柱子排章节。已经写完的八篇可以直接打开；还没动笔的标成待补。</p>
+    </section>
+
+    <section class="block" id="pillars">
+      <div class="pillar-grid">
+        <article class="pillar" id="linalg">
+          <p class="pillar-k">Pillar I · 待补</p>
+          <h2>线性代数：模型的「骨架」</h2>
+          <p class="pillar-lead">向量、矩阵和谱，决定表示怎么摆、一层怎么变换。</p>
+          <ul class="chapters">
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">1. 向量、内积与空间直觉</span><p class="ch-n">AI 联动：Embedding、余弦相似度与语义空间。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. 矩阵乘法与线性变换</span><p class="ch-n">AI 联动：权重层、注意力矩阵 \(QK^T\)。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">3. 特征值、谱半径与低秩分解</span><p class="ch-n">AI 联动：LoRA、SVD、KV Cache 压缩。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">4. 协方差矩阵与高维分布形状</span><p class="ch-n">AI 联动：特征相关性与多元高斯。</p></div></li>
+          </ul>
+        </article>
+
+        <article class="pillar live" id="calculus">
+          <p class="pillar-k">Pillar II · 已发布</p>
+          <h2>微积分与最优化：模型的「训练引擎」</h2>
+          <p class="pillar-lead">导数告诉方向，优化算法决定怎么走、何时停。</p>
+          <ul class="chapters">
+            <li><a href="partial-derivatives.html"><span class="ch-k">笔记</span><span class="ch-t">1. 偏导数、梯度与多元链式法则</span><p class="ch-n">反向传播的计算图与双层手算拆解。AI 联动：Backprop。</p></a></li>
+            <li><a href="gradient-descent.html"><span class="ch-k">笔记</span><span class="ch-t">2. 梯度下降与收敛证明</span><p class="ch-n">中值定理、Banach 不动点、步长上限 \(2/L\) 与条件数 \(\kappa\)。AI 联动：学习率与狭长地形。</p></a></li>
+            <li><a href="stochastic-optimization.html"><span class="ch-k">笔记</span><span class="ch-t">3. 随机优化与二阶曲率</span><p class="ch-n">Robbins–Monro、SGD、牛顿法与 Hessian。Adam 待补。AI 联动：mini-batch 与二阶 / 自适应优化。</p></a></li>
+            <li><a href="constrained-optimization.html"><span class="ch-k">笔记</span><span class="ch-t">4. 带约束的优化：拉格朗日乘子与 KKT</span><p class="ch-n">等高线相切、影子价格 \(\lambda\)、KKT。AI 联动：最大熵推导 Softmax、RLHF 的 KL 惩罚系数 \(\beta\)。</p></a></li>
+          </ul>
+        </article>
+
+        <article class="pillar live" id="bayes">
+          <p class="pillar-k">Pillar III · 已发布</p>
+          <h2>概率统计与贝叶斯：模型的「世界观」</h2>
+          <p class="pillar-lead">不确定时如何根据线索改判断，以及怎样从数据估参数。</p>
+          <ul class="chapters">
+            <li><a href="bayes-intuition.html"><span class="ch-k">笔记</span><span class="ch-t">1. 条件概率、似然与贝叶斯直觉</span><p class="ch-n">扔球 / 蒙提霍尔，先验 × 似然 → 后验。AI 联动：Next-token 条件概率分布。</p></a></li>
+            <li><a href="continuous-probability.html"><span class="ch-k">笔记</span><span class="ch-t">2. 连续概率、高斯分布与密度估计</span><p class="ch-n">PDF / CDF、二维切面、直方图 / 参数估计 / KDE。AI 联动：特征分布、噪声与隐空间。</p></a></li>
+            <li><a href="mle-map.html"><span class="ch-k">笔记</span><span class="ch-t">3. 参数估计：MLE 与 MAP</span><p class="ch-n">\(\arg\max\)、小样本过拟合、MAP 与 L2。AI 联动：最大似然训练与正则化。</p></a></li>
+            <li><a href="bayesian-computation.html"><span class="ch-k">笔记</span><span class="ch-t">4. 绕过难算的分母：共轭先验、MCMC 与变分推断</span><p class="ch-n">Beta 共轭、ELBO、重参数化。AI 联动：VAE 与扩散模型。</p></a></li>
+          </ul>
+        </article>
+
+        <article class="pillar" id="infotheory">
+          <p class="pillar-k">Pillar IV · 待补</p>
+          <h2>信息论：模型的「尺子」</h2>
+          <p class="pillar-lead">用熵、交叉熵和 KL 度量分布之间差多少。</p>
+          <ul class="chapters">
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">1. 信息量与熵</span><p class="ch-n">AI 联动：分布不确定性、ELBO 熵项与最大熵。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">2. 交叉熵 Cross-Entropy</span><p class="ch-n">AI 联动：大模型预训练损失函数。</p></div></li>
+            <li><div class="plan"><span class="ch-k">待补 / 规划中</span><span class="ch-t">3. KL 散度</span><p class="ch-n">AI 联动：ELBO、TRPO、PPO、GRPO 与 RLHF 对齐。</p></div></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">数学</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="math.js"></script>
+</body>
+</html>
