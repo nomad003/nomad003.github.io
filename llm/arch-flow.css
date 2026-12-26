@@ -54,7 +54,6 @@
 .model-fam {
   font-size: 11px;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-3);
   font-weight: 650;
   padding-right: 2px;
@@ -734,9 +733,9 @@
   .model-group { flex: none; flex-wrap: nowrap; }
   .model-chip { flex: none; }
   .model-spec {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
   }
   .kv-row {
     grid-template-columns: 1fr;
