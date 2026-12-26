@@ -31,9 +31,10 @@ window.LEARNING = [
     id: "llm",
     title: "大模型原理",
     href: "llm/",
-    count: "3 篇",
+    count: "3 篇 · 1 图解",
     blurb: "结构、训练，以及模型为什么能工作。",
     items: [
+      { title: "架构与矩阵数据流", href: "llm/arch-flow.html" },
       { title: "监督微调 SFT", href: "llm/sft.html" },
       { title: "RLHF / PPO / DPO", href: "llm/rlhf-ppo-dpo.html" },
       { title: "推理模型与 GRPO", href: "llm/reasoning-grpo.html" }

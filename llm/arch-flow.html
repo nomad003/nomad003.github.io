@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="用二维矩阵网格走完 GPT-2、GPT-3 与 LLaMA 的分词、残差主干、因果注意力和下一个词预测。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="GPT-2 / GPT-3 / LLaMA 架构与矩阵数据流">
+  <meta property="og:description" content="用二维矩阵网格走完 GPT-2、GPT-3 与 LLaMA 的分词、残差主干、因果注意力和下一个词预测。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/llm/arch-flow.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>GPT-2 / GPT-3 / LLaMA 架构与矩阵数据流 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/llm/arch-flow.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="arch-flow.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="arch-page">
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="../math/">数学</a>
+        <a href="./" class="on" aria-current="page">大模型原理</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="../agent/">Agent</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="content" class="llm-main wide arch-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">大模型原理</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">架构与矩阵数据流</span>
+    </p>
+
+    <section class="llm-hero arch-hero">
+      <p class="kicker">
+        <span>核心架构</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>交互图解</span>
+      </p>
+      <h1>GPT-2 / GPT-3 / LLaMA：架构与二维矩阵数据流</h1>
+      <p class="lede">输入固定为四个 token：<code>The</code> <code>cat</code> <code>sat</code> <code>on</code>。下面整张图画的是真实形状的矩阵：行是 token，列是隐藏维的一段切片。切换模型时，K/V 宽度、归一化、位置编码和 MLP 结构会跟着变。</p>
+    </section>
+
+    <section class="arch-toolbar" aria-label="模型与步进">
+      <div class="model-switch" id="model-switch" role="tablist" aria-label="选择模型"></div>
+      <p class="model-spec" id="model-spec"></p>
+      <div class="stepper" role="group" aria-label="数据流步进">
+        <button class="btn" id="btn-prev" type="button">上一步</button>
+        <button class="btn primary" id="btn-next" type="button">下一步</button>
+        <button class="btn" id="btn-play" type="button" aria-pressed="false">自动播放</button>
+        <p class="step-now" id="step-now"></p>
+      </div>
+      <ol class="step-pills" id="step-pills"></ol>
+    </section>
+
+    <div class="arch-layout">
+      <div class="arch-canvas" id="arch-canvas" aria-live="polite"></div>
+      <aside class="arch-inspect" id="arch-inspect" aria-label="当前步骤说明"></aside>
+    </div>
+
+    <section class="block" id="compare">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">Compare</p>
+          <h2>三代结构对照</h2>
+        </div>
+      </div>
+      <div class="math-table-wrap">
+        <table class="math-table" id="gen-table"></table>
+      </div>
+    </section>
+
+    <section class="block" id="kv">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">KV Cache</p>
+          <h2>GQA 如何压缩 KV Cache</h2>
+        </div>
+        <p class="sec-s">同一上下文长度下，Cache 体积正比于 \(L \times n_{\mathrm{kv}} \times d_{\mathrm{head}}\)。</p>
+      </div>
+      <div class="kv-board" id="kv-board"></div>
+    </section>
+
+    <section class="block" id="specs">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">Specs</p>
+          <h2>六个模型的规格</h2>
+        </div>
+      </div>
+      <div class="math-table-wrap">
+        <table class="math-table spec-table" id="spec-table"></table>
+      </div>
+      <p class="formula-note">矩阵格子里的颜色是教学用的确定性切片，用来看形状、掩码和数据怎么流；不是某次真实前向的权重 dump。注意力分数由同一套 8 维玩具向量按 \(\mathrm{softmax}(QK^\top/\sqrt{d_h})\) 算出来，方便核对因果掩码。</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">大模型原理</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+
+  <script src="../main.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="arch-flow.js"></script>
+</body>
+</html>
