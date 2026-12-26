@@ -1,6 +1,6 @@
 # nomad003.github.io
 
-[Nomad](https://nomad003.github.io) 的公开主页。游戏后端，也看内核、Linux。学习笔记分成四栏：数学、大模型原理、AI Infra、Agent。数学专栏在 [`/math/`](math/)：大纲是「AI 的四大数学基石」，微积分与最优化、概率统计与贝叶斯已有正文。大模型原理在 [`/llm/`](llm/)：大纲是「从输入文本到会思考的模型」，后训练三篇已有正文。AI Infra 在 [`/infra/`](infra/)：33 课，覆盖推理引擎、多卡并行、训练通信、集群调度与在线部署。Agent 在 [`/agent/`](agent/)：大纲是循环、Harness、安全沙箱与 Agentic RL，安全沙箱与近五年论文全景已有正文。公式用本仓库内的 KaTeX 渲染。静态 HTML / CSS / JS，无构建，无统计。
+[Nomad](https://nomad003.github.io) 的公开主页。游戏后端，也看内核、Linux。学习笔记分成四栏：数学、大模型原理、AI Infra、Agent。数学专栏在 [`/math/`](math/)：大纲是「AI 的四大数学基石」，微积分与最优化、概率统计与贝叶斯已有正文。大模型原理在 [`/llm/`](llm/)：大纲是「从输入文本到会思考的模型」，架构矩阵图解与后训练三篇已有正文。图解页是 [`/llm/arch-flow.html`](llm/arch-flow.html)。AI Infra 在 [`/infra/`](infra/)：33 课，覆盖推理引擎、多卡并行、训练通信、集群调度与在线部署。Agent 在 [`/agent/`](agent/)：大纲是循环、Harness、安全沙箱与 Agentic RL，安全沙箱与近五年论文全景已有正文。公式用本仓库内的 KaTeX 渲染。静态 HTML / CSS / JS，无构建，无统计。
 
 ## 预览
 
@@ -30,7 +30,7 @@ python3 -m http.server 4173
 
 四个栏目的 `id` 是 `math`、`llm`、`infra`、`agent`。首页用 2×2 卡片列出这四个专栏。
 
-数学文章页共用 [`styles.css`](styles.css)、[`main.js`](main.js) 和 [`math/math.js`](math/math.js)。大模型原理页同样共用这些样式与脚本，公式渲染在 [`llm/llm.js`](llm/llm.js)。AI Infra 页同样共用这些样式与脚本，公式渲染在 [`infra/infra.js`](infra/infra.js)。Agent 页同样共用这些样式与脚本，公式渲染在 [`agent/agent.js`](agent/agent.js)。KaTeX 放在 [`vendor/katex/`](vendor/katex/)。
+数学文章页共用 [`styles.css`](styles.css)、[`main.js`](main.js) 和 [`math/math.js`](math/math.js)。大模型原理页同样共用这些样式与脚本，公式渲染在 [`llm/llm.js`](llm/llm.js)。架构图解页另用 [`llm/arch-flow.js`](llm/arch-flow.js) 与 [`llm/arch-flow.css`](llm/arch-flow.css)。AI Infra 页同样共用这些样式与脚本，公式渲染在 [`infra/infra.js`](infra/infra.js)。Agent 页同样共用这些样式与脚本，公式渲染在 [`agent/agent.js`](agent/agent.js)。KaTeX 放在 [`vendor/katex/`](vendor/katex/)。
 
 ## GitHub Pages
 
