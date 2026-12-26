@@ -37,14 +37,19 @@ jobs:
           test -f agent/agent.js
           test -f agent/security-sandbox.html
           test -f agent/five-year-papers.html
+          test -f visual/index.html
+          test -f llm/arch-flow.html
+          test -f llm/arch-flow.js
+          test -f llm/arch-flow.css
           python3 - << 'PY'
           from pathlib import Path
           files = ["index.html", "404.html", "main.js", "learning.js", "projects.js", "styles.css", "README.md", "data/github-repos.json"]
           text = "\n".join(Path(name).read_text(encoding="utf-8") for name in files)
           required = [
               "Nomad", "nomad003", "pi-analysis", "本站", "游戏后端", "内核",
-              "#5b63d3", "数学", "LLM", "AI Infra", "Agent",
-              "https://pi-analysis-apv.pages.dev", "图解 Pi Agent", "infra/", "agent/",
+              "#5b63d3", "图解", "数学", "LLM", "AI Infra", "Agent",
+              "https://pi-analysis-apv.pages.dev", "图解 Pi Agent", "visual/", "infra/", "agent/",
+              "llm/arch-flow.html",
               "安全与沙箱", "近五年论文全景", "data/github-repos.json",
           ]
           for item in required:
