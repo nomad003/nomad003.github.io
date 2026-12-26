@@ -49,7 +49,7 @@
   </script>
 </head>
 <body class="home">
-  <a class="skip" href="#learn">跳到学习</a>
+  <a class="skip" href="#visual">跳到图解</a>
 
   <header class="top">
     <div class="top-in">
@@ -91,11 +91,31 @@
       <p class="lede">做游戏服务器，也看内核和 Linux。这里整理图解、数学、LLM、AI Infra 与 Agent 的系统笔记。</p>
     </section>
 
-    <a class="viz-banner" href="visual/">
-      <span class="viz-k">图解</span>
-      <span class="viz-t">GPT-2 / GPT-3 / LLaMA / Qwen 架构与矩阵数据流</span>
-      <span class="viz-s">两级图解 · 八个模型可切换</span>
-    </a>
+    <section id="visual" class="block">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">Visual</p>
+          <h2>图解</h2>
+        </div>
+        <a class="sec-s" href="visual/">全部图解 →</a>
+      </div>
+      <div class="viz-grid">
+        <article class="note-col">
+          <header class="note-h">
+            <h3><a href="llm/arch-flow.html">LLM 架构数据流图解 →</a></h3>
+            <span class="count">8 个模型</span>
+          </header>
+          <p class="note-blurb">先看整体结构，再点开矩阵和数据怎么流。覆盖 GPT-2、GPT-3、LLaMA 与千问。</p>
+        </article>
+        <article class="note-col">
+          <header class="note-h">
+            <h3><a rel="noreferrer" href="https://pi-analysis-apv.pages.dev">图解 Pi Agent ↗</a></h3>
+            <span class="count">专题</span>
+          </header>
+          <p class="note-blurb">开源项目 pi 的架构图解，发布在独立站点。</p>
+        </article>
+      </div>
+    </section>
 
     <section id="learn" class="block">
       <div class="sec-h">
@@ -107,14 +127,6 @@
 
       <div class="learn-grid" id="learn-grid">
         <noscript>
-          <article class="note-col">
-            <header class="note-h"><h3><a href="visual/">图解 →</a></h3><span class="count">1 图解 · 1 专题</span></header>
-            <p class="note-blurb">先看整体结构，再点开矩阵和数据怎么流。</p>
-            <div class="note-chips">
-              <a class="note-chip" href="llm/arch-flow.html">架构与矩阵数据流</a>
-              <a class="note-chip" rel="noreferrer" href="https://pi-analysis-apv.pages.dev">图解 Pi Agent ↗</a>
-            </div>
-          </article>
           <article class="note-col">
             <header class="note-h"><h3><a href="math/">数学 →</a></h3><span class="count">8 篇</span></header>
             <p class="note-blurb">AI 的四大数学基石：骨架、训练引擎、世界观与尺子。</p>

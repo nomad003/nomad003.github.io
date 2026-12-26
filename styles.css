@@ -294,35 +294,12 @@ main {
   line-height: 1.7;
 }
 
-.viz-banner {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 10px 14px;
-  align-items: baseline;
-  margin: 18px 0 0;
-  padding: 12px 16px;
-  background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
-  border-radius: var(--r-2);
-  text-decoration: none;
-  color: inherit;
-}
-.viz-banner:hover { border-color: var(--accent); }
 .viz-k {
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent-fg);
   font-weight: 650;
-}
-.viz-t {
-  font-weight: 620;
-  font-size: var(--fs-2);
-}
-.viz-s {
-  color: var(--text-3);
-  font-size: var(--fs-1);
-  white-space: nowrap;
 }
 
 .block {
@@ -360,16 +337,16 @@ main {
   color: var(--text-3);
   font-size: var(--fs-2);
   text-align: right;
+  text-decoration: none;
 }
+a.sec-s:hover { color: var(--accent); }
 
-.learn-grid {
+.learn-grid,
+.viz-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: stretch;
-}
-.learn-grid .note-col:first-child {
-  grid-column: 1 / -1;
 }
 
 .note-col {
@@ -550,12 +527,9 @@ a.note-chip:hover {
 @media (max-width: 720px) {
   main, .foot { padding-left: 16px; padding-right: 16px; }
   .home .hero { padding-top: 22px; }
-  .learn-grid { grid-template-columns: 1fr; }
+  .learn-grid,
+  .viz-grid { grid-template-columns: 1fr; }
   .note-col { min-height: 0; }
-  .viz-banner {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .viz-s { grid-column: 2; white-space: normal; }
   .proj-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 12px;
