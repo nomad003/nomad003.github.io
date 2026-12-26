@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用二维矩阵网格走完 GPT-2、GPT-3 与 LLaMA 的分词、残差主干、因果注意力和下一个词预测。">
+  <meta name="description" content="先看清 GPT-2、GPT-3 与 LLaMA 的整体宏观架构，再点选模块展开内部二维矩阵过程。">
   <meta name="theme-color" content="#F7F6F3">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
-  <meta property="og:title" content="GPT-2 / GPT-3 / LLaMA 架构与矩阵数据流">
-  <meta property="og:description" content="用二维矩阵网格走完 GPT-2、GPT-3 与 LLaMA 的分词、残差主干、因果注意力和下一个词预测。">
+  <meta property="og:title" content="GPT-2 / GPT-3 / LLaMA 两级架构图解">
+  <meta property="og:description" content="先看清整体宏观架构，再点选模块展开内部矩阵过程。可切换六个模型。">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://nomad003.github.io/llm/arch-flow.html">
   <meta property="og:locale" content="zh_CN">
-  <title>GPT-2 / GPT-3 / LLaMA 架构与矩阵数据流 · Nomad</title>
+  <title>GPT-2 / GPT-3 / LLaMA 两级架构图解 · Nomad</title>
   <link rel="canonical" href="https://nomad003.github.io/llm/arch-flow.html">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -49,7 +49,7 @@
       <nav class="top-nav" aria-label="栏目">
         <a href="../">首页</a>
         <a href="../math/">数学</a>
-        <a href="./" class="on" aria-current="page">大模型原理</a>
+        <a href="./" class="on" aria-current="page">LLM</a>
         <a href="../infra/">AI Infra</a>
         <a href="../agent/">Agent</a>
       </nav>
@@ -67,7 +67,7 @@
     <p class="crumb">
       <a href="../">首页</a>
       <span aria-hidden="true">/</span>
-      <a href="./">大模型原理</a>
+      <a href="./">LLM</a>
       <span aria-hidden="true">/</span>
       <span class="here">架构与矩阵数据流</span>
     </p>
@@ -76,27 +76,33 @@
       <p class="kicker">
         <span>核心架构</span>
         <span class="dot" aria-hidden="true"></span>
-        <span>交互图解</span>
+        <span>两级图解</span>
       </p>
-      <h1>GPT-2 / GPT-3 / LLaMA：架构与二维矩阵数据流</h1>
-      <p class="lede">输入固定为四个 token：<code>The</code> <code>cat</code> <code>sat</code> <code>on</code>。下面整张图画的是真实形状的矩阵：行是 token，列是隐藏维的一段切片。切换模型时，K/V 宽度、归一化、位置编码和 MLP 结构会跟着变。</p>
+      <h1>先看清整体架构，再点开内部矩阵</h1>
+      <p class="lede">先看宏观数据流，再点选模块展开内部矩阵。输入固定为 <code>The</code> <code>cat</code> <code>sat</code> <code>on</code>。切换模型时，形状、归一化、位置编码和 MLP 会一起更新。</p>
     </section>
 
-    <section class="arch-toolbar" aria-label="模型与步进">
+    <section class="arch-toolbar" aria-label="选择模型">
       <div class="model-switch" id="model-switch" role="tablist" aria-label="选择模型"></div>
       <p class="model-spec" id="model-spec"></p>
-      <div class="stepper" role="group" aria-label="数据流步进">
-        <button class="btn" id="btn-prev" type="button">上一步</button>
-        <button class="btn primary" id="btn-next" type="button">下一步</button>
-        <button class="btn" id="btn-play" type="button" aria-pressed="false">自动播放</button>
-        <p class="step-now" id="step-now"></p>
-      </div>
-      <ol class="step-pills" id="step-pills"></ol>
     </section>
 
-    <div class="arch-layout">
-      <div class="arch-canvas" id="arch-canvas" aria-live="polite"></div>
-      <aside class="arch-inspect" id="arch-inspect" aria-label="当前步骤说明"></aside>
+    <div class="explorer" id="explorer">
+      <section class="macro-pane" aria-labelledby="macro-title">
+        <div class="pane-h">
+          <p class="pane-k">Level 1 · 整体宏观架构</p>
+          <h2 id="macro-title" class="sr-only">第一眼看清全局</h2>
+        </div>
+        <div class="macro-overview" id="macro-overview"></div>
+      </section>
+
+      <section class="drill-pane" aria-labelledby="drill-title">
+        <div class="pane-h">
+          <p class="pane-k">Level 2 · 内部矩阵过程</p>
+          <h2 id="drill-title" class="sr-only">点选模块后展开</h2>
+        </div>
+        <div class="drill-panel" id="drill-panel" aria-live="polite"></div>
+      </section>
     </div>
 
     <section class="block" id="compare">
@@ -139,7 +145,7 @@
   <footer class="foot">
     <span>© 2026 Nomad</span>
     <a href="../">首页</a>
-    <a href="./">大模型原理</a>
+    <a href="./">LLM</a>
     <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
   </footer>
 
