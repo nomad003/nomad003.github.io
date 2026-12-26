@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="关于我：Nomad，上海。游戏后端，也看内核和 Linux。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="关于我">
+  <meta property="og:description" content="Nomad，上海。游戏后端，也看内核和 Linux。">
+  <meta property="og:type" content="profile">
+  <meta property="og:url" content="https://nomad003.github.io/about/">
+  <meta property="og:locale" content="zh_CN">
+  <title>关于我 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/about/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Nomad",
+    "alternateName": "nomad003",
+    "url": "https://nomad003.github.io/about/",
+    "jobTitle": "游戏后端",
+    "homeLocation": {
+      "@type": "Place",
+      "name": "Shanghai"
+    },
+    "sameAs": ["https://github.com/nomad003"]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="../visual/">图解</a>
+        <a href="../math/">数学</a>
+        <a href="../llm/">LLM</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="../agent/">Agent</a>
+        <a href="./" class="on" aria-current="page">关于我</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="about-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">关于我</span>
+    </p>
+    <section class="hero about-hero" aria-labelledby="hero-name">
+      <p class="kicker">
+        <span>上海</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>游戏后端</span>
+        <span class="dot" aria-hidden="true"></span>
+        <a rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
+      </p>
+      <h1 id="hero-name">Nomad</h1>
+      <p class="lede">做游戏服务器，也看内核和 Linux。这里整理图解、数学、LLM、AI Infra 与 Agent 的系统笔记。</p>
+      <p class="about-act">
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+        <a class="btn" href="../">回到首页</a>
+      </p>
+    </section>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">关于我</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+</body>
+</html>
