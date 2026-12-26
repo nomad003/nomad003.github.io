@@ -66,6 +66,18 @@ jobs:
                   raise SystemExit(f"disallowed content: {item}")
           if 'src="http' in lowered or "src='http" in lowered:
               raise SystemExit("third-party script")
+          index = Path("index.html").read_text(encoding="utf-8")
+          if 'id="visual"' not in index or "全部图解" not in index:
+              raise SystemExit("homepage missing standalone 图解 section")
+          if 'class="viz-banner"' in index:
+              raise SystemExit("homepage still has the old 图解 banner")
+          visual_at = index.find('id="visual"')
+          learn_at = index.find('id="learn"')
+          if visual_at < 0 or learn_at < 0 or visual_at > learn_at:
+              raise SystemExit("图解 section should sit above 学习")
+          learning = Path("learning.js").read_text(encoding="utf-8")
+          if 'id: "visual"' in learning:
+              raise SystemExit("图解 should not remain inside the 学习 grid")
           import json
           payload = json.loads(Path("data/github-repos.json").read_text(encoding="utf-8"))
           projects = payload.get("projects") if isinstance(payload, dict) else None
