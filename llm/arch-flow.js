@@ -1,6 +1,7 @@
 (function () {
   var TOKENS = ["The", "cat", "sat", "on"];
   var T = TOKENS.length;
+  var B = 1;
   var VIS = 12;
   var NEXT = [
     { t: "the", p: 0.41 },
@@ -14,8 +15,8 @@
   var MODELS = [
     {
       id: "gpt2s",
-      name: "GPT-2 Small",
-      short: "GPT-2 S",
+      name: "GPT-2 Small 124M",
+      short: "GPT-2 Small 124M",
       family: "gpt2",
       params: "124M",
       L: 12, d: 768, nQ: 12, nKV: 12, dHead: 64, dFF: 3072,
@@ -26,8 +27,8 @@
     },
     {
       id: "gpt2xl",
-      name: "GPT-2 XL",
-      short: "GPT-2 XL",
+      name: "GPT-2 XL 1.5B",
+      short: "GPT-2 XL 1.5B",
       family: "gpt2",
       params: "1.5B",
       L: 48, d: 1600, nQ: 25, nKV: 25, dHead: 64, dFF: 6400,
@@ -39,7 +40,7 @@
     {
       id: "gpt3",
       name: "GPT-3 175B",
-      short: "GPT-3",
+      short: "GPT-3 175B",
       family: "gpt3",
       params: "175B",
       L: 96, d: 12288, nQ: 96, nKV: 96, dHead: 128, dFF: 49152,
@@ -51,7 +52,7 @@
     {
       id: "llama2",
       name: "LLaMA 2 7B",
-      short: "LLaMA 2",
+      short: "LLaMA 2 7B",
       family: "llama",
       params: "7B",
       L: 32, d: 4096, nQ: 32, nKV: 32, dHead: 128, dFF: 11008,
@@ -86,36 +87,28 @@
     }
   ];
 
-  var STEPS = [
-    { id: "tok", title: "分词" },
-    { id: "embed", title: "词嵌入" },
-    { id: "pos", title: "位置" },
-    { id: "stream", title: "残差主干" },
-    { id: "ln1", title: "Pre-Norm" },
-    { id: "qkv", title: "Q / K / V" },
-    { id: "rope", title: "RoPE" },
-    { id: "attn", title: "因果注意力" },
-    { id: "wo", title: "Concat · W_O" },
-    { id: "res1", title: "残差 h₁" },
-    { id: "ln2", title: "Pre-Norm ②" },
-    { id: "mlp", title: "MLP" },
-    { id: "res2", title: "残差 h₂" },
-    { id: "head", title: "LM Head" },
-    { id: "softmax", title: "下一个词" }
+  var MODULES = [
+    { id: "embed", title: "输入与嵌入", idx: "1" },
+    { id: "attn", title: "自注意力子层", idx: "2a" },
+    { id: "ffn", title: "前馈网络子层", idx: "2b" },
+    { id: "residual", title: "残差连接与主干流", idx: "3" },
+    { id: "output", title: "输出与预测", idx: "4" }
   ];
 
   var state = {
     modelId: "gpt2s",
-    step: 0,
-    play: false,
-    timer: null,
-    attnRow: 3,
-    hoverCell: null
+    moduleId: "embed",
+    attnRow: 3
   };
 
   function model() {
     for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === state.modelId) return MODELS[i];
     return MODELS[0];
+  }
+
+  function moduleIndex() {
+    for (var i = 0; i < MODULES.length; i++) if (MODULES[i].id === state.moduleId) return i;
+    return 0;
   }
 
   function hash(n) {
@@ -127,11 +120,14 @@
     return hash(seed * 19.13 + i * 7.1 + j * 3.7) * 2 - 1;
   }
 
-  function color(v, masked) {
-    if (masked) return "";
+  function color(v) {
     var t = (v + 1) / 2;
     var a = 0.18 + t * 0.78;
     return "rgba(91,99,211," + a.toFixed(3) + ")";
+  }
+
+  function shapeBTD(d) {
+    return "[" + B + ", " + T + ", " + d + "]";
   }
 
   function matGrid(rows, cols, seed, opt) {
@@ -148,7 +144,8 @@
         var v = opt.values ? opt.values[r][c] : val(seed, r, c);
         var cls = "cell" + (masked ? " masked" : "");
         if (opt.hot && opt.hot(r, c)) cls += " hot";
-        var style = masked ? "" : ' style="background:' + color(typeof v === "number" && opt.attn ? v * 2 - 1 : v, false) + '"';
+        if (opt.lastRow && r === rows - 1) cls += " last-row";
+        var style = masked ? "" : ' style="background:' + color(typeof v === "number" && opt.attn ? v * 2 - 1 : v) + '"';
         var label = "";
         if (opt.attn) label = masked ? "−∞" : (opt.showNum ? Number(v).toFixed(2) : "");
         var extra = opt.attn ? ' data-r="' + r + '" data-c="' + c + '"' : "";
@@ -190,6 +187,19 @@
     return e;
   }
 
+  function rope(vec, pos, theta) {
+    var out = vec.slice();
+    var base = theta || 10000;
+    for (var i = 0; i < vec.length; i += 2) {
+      var freq = 1 / Math.pow(base, i / vec.length);
+      var ang = pos * freq;
+      var c = Math.cos(ang), s = Math.sin(ang);
+      out[i] = vec[i] * c - vec[i + 1] * s;
+      out[i + 1] = vec[i] * s + vec[i + 1] * c;
+    }
+    return out;
+  }
+
   function attention(m) {
     var Q = [], K = [], V = [];
     var i, j;
@@ -220,19 +230,6 @@
     return { Q: Q, K: K, V: V, scores: scores, weights: weights };
   }
 
-  function rope(vec, pos, theta) {
-    var out = vec.slice();
-    var base = theta || 10000;
-    for (var i = 0; i < vec.length; i += 2) {
-      var freq = 1 / Math.pow(base, i / vec.length);
-      var ang = pos * freq;
-      var c = Math.cos(ang), s = Math.sin(ang);
-      out[i] = vec[i] * c - vec[i + 1] * s;
-      out[i + 1] = vec[i] * s + vec[i + 1] * c;
-    }
-    return out;
-  }
-
   function kvCols(m) {
     var ratio = m.nKV / m.nQ;
     return Math.max(2, Math.round(VIS * ratio));
@@ -257,6 +254,67 @@
     });
   }
 
+  function badges(list) {
+    var html = '<div class="badge-row">';
+    for (var i = 0; i < list.length; i++) html += '<span class="badge">' + list[i] + "</span>";
+    html += "</div>";
+    return html;
+  }
+
+  function macroCard(id, idx, title, shape, badgeList) {
+    var on = state.moduleId === id ? " is-on" : "";
+    return '<button class="macro-card' + on + '" type="button" data-mod="' + id + '" aria-pressed="' +
+      (state.moduleId === id ? "true" : "false") + '">' +
+      '<span class="idx">' + idx + "</span><h3>" + title + "</h3>" +
+      '<p class="macro-shape">' + shape + "</p>" +
+      badges(badgeList) + "</button>";
+  }
+
+  function renderMacro() {
+    var m = model();
+    var posBadge = m.pos === "RoPE" ? "RoPE" : "绝对位置";
+    var html = "";
+    html += macroCard(
+      "embed", "1", "输入与嵌入",
+      "ids [" + B + ", " + T + "] → " + shapeBTD(m.d),
+      [m.norm, posBadge, m.pos === "learned" ? "+ Pos Emb" : "无 Pos Emb", "V=" + fmt(m.V)]
+    );
+    html += '<div class="macro-arrow" aria-hidden="true">↓</div>';
+    html += '<div class="block-frame">';
+    html += '<div class="block-head"><strong>× ' + m.L + " 层 Transformer Block</strong><span>" + shapeBTD(m.d) + "</span></div>";
+    html += '<div class="block-body"><div class="block-subs">';
+    html += macroCard(
+      "attn", "2a", "自注意力子层",
+      shapeBTD(m.d),
+      [m.norm, m.attn, m.pos === "RoPE" ? "RoPE" : "无 RoPE"].concat(m.sparse ? ["局部稀疏"] : [])
+    );
+    html += macroCard(
+      "ffn", "2b", "前馈网络子层",
+      shapeBTD(m.d),
+      [m.norm, m.mlp, "d_ff=" + fmt(m.dFF)]
+    );
+    html += "</div>";
+    html += '<button class="residual-rail' + (state.moduleId === "residual" ? " is-on" : "") +
+      '" type="button" data-mod="residual" aria-pressed="' + (state.moduleId === "residual" ? "true" : "false") +
+      '" aria-label="残差主干 Residual Stream">' +
+      '<span class="rail-label">残差<br>主干</span>' +
+      '<span class="rail-track" aria-hidden="true"></span></button>';
+    html += "</div></div>";
+    html += '<div class="macro-arrow" aria-hidden="true">↓</div>';
+    html += macroCard(
+      "residual", "3", "残差连接与主干流",
+      shapeBTD(m.d) + " 全程不变",
+      ["y = x + F(x)", "Residual Stream", "× " + m.L]
+    );
+    html += '<div class="macro-arrow" aria-hidden="true">↓</div>';
+    html += macroCard(
+      "output", "4", "输出与预测",
+      shapeBTD(m.d) + " → [" + B + ", " + T + ", " + fmt(m.V) + "]",
+      [m.norm, m.tied ? "Weight Tying" : "独立 LM Head", "Softmax"]
+    );
+    document.getElementById("macro-overview").innerHTML = html;
+  }
+
   function tokenChips(m) {
     var html = '<div class="tok-row">';
     for (var i = 0; i < T; i++) {
@@ -270,92 +328,68 @@
     return html;
   }
 
-  function highway(label, seed) {
-    return '<div class="highway"><div class="highway-label"><span>残差主干 Residual Stream</span><span>' + label + "</span></div>" +
-      matGrid(T, VIS, seed, { rowLabs: TOKENS }) +
-      '<p class="skip-note">形状始终是 \\([T \\times d]\\)。旁路把旧向量原样加回去，梯度可以沿主干直接回传。</p></div>';
+  function substep(title, body) {
+    return '<section class="substep"><h4>' + title + "</h4>" + body + "</section>";
   }
 
-  function stageWrap(id, kicker, title, body) {
-    var idx = -1;
-    for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) idx = i;
-    var cls = "stage";
-    if (idx === state.step) cls += " is-active";
-    else cls += " is-dim";
-    return '<section class="' + cls + '" id="stage-' + id + '" data-step="' + idx + '"><div class="stage-h"><h2>' + title +
-      '</h2><p class="stage-k">' + kicker + "</p></div>" + body + "</section>";
-  }
-
-  function renderCanvas() {
-    var m = model();
-    var attn = attention(m);
-    var kCols = kvCols(m);
-    var html = "";
-
-    html += stageWrap("tok", "01 输入", "分词：文本变成编号", tokenChips(m) +
-      '<p class="stage-note">模型看不见字母，只看见词表里的整数。后面所有矩阵的行，都按这四个位置对齐。</p>');
-
+  function vizEmbed(m) {
+    var html = substep("Token IDs", tokenChips(m));
     var vocab = '<div class="embed-lookup"><div class="vocab-col" aria-hidden="true">';
     for (var r = 0; r < 16; r++) vocab += '<div class="vrow' + (r === 2 || r === 6 || r === 9 || r === 13 ? " hit" : "") + '"></div>';
-    vocab += "</div><div>" + matBlock("X = W_E[ids]", "[4 × " + m.d + "]", T, VIS, 3, { rowLabs: TOKENS }) +
-      '<p class="stage-note">\\(W_E \\in \\mathbb{R}^{' + fmt(m.V) + " \\times " + m.d + "}\\)。每个 ID 取出一行，得到 \\(X\\)。图上只画出前 " + VIS + " 列。</p></div></div>";
-    html += stageWrap("embed", "02 表示", "Embedding lookup", vocab);
-
+    vocab += "</div><div>" + matBlock("W_E 按 ID 取行", "[" + fmt(m.V) + " × " + m.d + "]", T, VIS, 3, { rowLabs: TOKENS }) +
+      '<p class="stage-note">\\(W_E \\in \\mathbb{R}^{' + fmt(m.V) + " \\times " + m.d + "}\\)。每个 ID 取出一行，得到 Token Emb。图上只画出前 " + VIS + " 列。</p></div></div>";
+    html += substep("W_E 查表 → Token Emb", vocab);
     if (m.pos === "learned") {
-      html += stageWrap("pos", "03 位置", "加上可学习绝对位置",
-        '<div class="add-row">' + matBlock("W_E[ids]", "[4 × d]", T, VIS, 3, { rowLabs: TOKENS }) +
-        '<span class="op">+</span>' + matBlock("W_P[0:4]", "[4 × d]", T, VIS, 5, { rowLabs: ["p0", "p1", "p2", "p3"] }) +
+      html += substep("加上可学习绝对位置",
+        '<div class="add-row">' + matBlock("Token Emb", "[4 × d]", T, VIS, 3, { rowLabs: TOKENS }) +
+        '<span class="op">+</span>' + matBlock("Pos Emb", "[4 × d]", T, VIS, 5, { rowLabs: ["p0", "p1", "p2", "p3"] }) +
         '<span class="op">=</span>' + matBlock("x⁰", "[4 × d]", T, VIS, 8, { rowLabs: TOKENS }) + "</div>" +
         '<p class="stage-note">\\(x^0_t = W_E[\\mathrm{id}_t] + W_P[t]\\)。位置表长度等于上下文上限 ' + fmt(m.ctx) + "。</p>");
     } else {
-      html += stageWrap("pos", "03 位置", "不加绝对位置表",
-        matBlock("x⁰ = W_E[ids]", "[4 × " + m.d + "]", T, VIS, 3, { rowLabs: TOKENS }) +
+      html += substep("LLaMA 跳过 Pos Emb",
+        matBlock("x⁰ = Token Emb", "[4 × " + m.d + "]", T, VIS, 3, { rowLabs: TOKENS }) +
         '<p class="stage-note">LLaMA 把位置放进注意力：稍后对 Q、K 做 RoPE。这里没有 \\(W_P\\)。</p>');
     }
+    return html;
+  }
 
-    html += stageWrap("stream", "04 主干", "残差主干贯穿 × " + m.L + " 层",
-      highway("x⁰  [4 × " + m.d + "]", 8) +
-      '<p class="stage-note">每一层只往主干上加两项：注意力写出的增量，以及 MLP 写出的增量。层数 L=' + m.L + "。</p>");
-
-    html += '<div class="block-frame">';
-    html += '<p class="stage-k" style="margin:0 0 8px">一层 Decoder Block · 重复 ' + m.L + " 次</p>";
-
-    var lnName = m.norm;
-    html += stageWrap("ln1", "05 归一化", "Pre-Norm ① · " + lnName,
+  function vizAttn(m) {
+    var attn = attention(m);
+    var kCols = kvCols(m);
+    var html = "";
+    html += substep("Pre-Norm · " + m.norm,
       '<div class="add-row">' + matBlock("x", "[4 × d]", T, VIS, 8, { rowLabs: TOKENS }) +
-      '<span class="op">→</span>' + matBlock(lnName + "(x)", "[4 × d]", T, VIS, 9, { rowLabs: TOKENS }) + "</div>" +
+      '<span class="op">→</span>' + matBlock(m.norm + "(x)", "[4 × d]", T, VIS, 9, { rowLabs: TOKENS }) + "</div>" +
       '<p class="stage-note">' + (m.norm === "LayerNorm"
         ? "LayerNorm：减均值、除标准差，再乘 \\(\\gamma\\)、加 \\(\\beta\\)。"
-        : "RMSNorm：不减均值，只除 RMS，再乘 \\(\\gamma\\)。无 bias。") +
-      " Pre-LN 把归一化放在子层前面，深层更稳。</p>");
+        : "RMSNorm：不减均值，只除 RMS，再乘 \\(\\gamma\\)。无 bias。") + "</p>");
 
-    html += stageWrap("qkv", "06 投影", "Q / K / V 投影",
+    html += substep("Q / K / V 投影" + (m.nKV === m.nQ ? "" : " · " + m.attn),
       '<div class="qkv-row">' +
       matBlock("Q = x W_Q", "[4 × " + (m.nQ * m.dHead) + "]", T, VIS, 12, { rowLabs: TOKENS }) +
       matBlock("K = x W_K", "[4 × " + (m.nKV * m.dHead) + "]", T, kCols, 14, { rowLabs: TOKENS }) +
       matBlock("V = x W_V", "[4 × " + (m.nKV * m.dHead) + "]", T, kCols, 16, { rowLabs: TOKENS }) +
-      "</div><p class=\"stage-note\">Q 有 " + m.nQ + " 头，K/V 有 " + m.nKV + " 头。宽度按 \\(n_{kv}/n_q\\) 画：" +
+      "</div><p class=\"stage-note\">Q 有 " + m.nQ + " 头，K/V 有 " + m.nKV + " 头。" +
       (m.nKV === m.nQ ? "三者同宽（MHA）。" : "K、V 明显变窄（" + m.attn + "），KV Cache 也按这个比例缩小。") +
       (m.bias ? " GPT 系列投影带 bias。" : " LLaMA 投影无 bias。") + "</p>");
 
     if (m.pos === "RoPE") {
       var q0 = toyVec(12, 3);
       var qr = rope(q0, 3, m.ropeTheta);
-      html += stageWrap("rope", "07 旋转", "RoPE 作用在 Q 与 K",
+      html += substep("RoPE 作用在 Q 与 K",
         '<div class="rope-pair"><div class="rope-card"><b>位置 t=3 的一对分量</b><span>旋转前 (' +
         q0[0].toFixed(2) + ", " + q0[1].toFixed(2) + ")</span><br><span>旋转后 (" +
         qr[0].toFixed(2) + ", " + qr[1].toFixed(2) + ")</span></div>" +
         '<div class="rope-card"><b>公式</b><span>\\(\\theta=' + fmt(m.ropeTheta) + "\\)</span><br><span>二维平面按位置转角</span></div></div>" +
         '<p class="stage-note">\\(\\mathrm{RoPE}(q,t)\\) 只转 Q 和 K，不转 V。相对位置 \\(t-s\\) 会进入 \\(q_t^\\top k_s\\)。</p>');
     } else {
-      html += stageWrap("rope", "07 旋转", "本模型不做 RoPE",
+      html += substep("本模型不做 RoPE",
         '<p class="stage-note">GPT-2 / GPT-3 已在嵌入阶段写入绝对位置，Q、K 不再旋转。</p>');
     }
 
     var w = attn.weights;
-    html += stageWrap("attn", "08 注意力", "因果自注意力矩阵乘",
-      '<div class="attn-flow">' +
-      '<div class="attn-line">' +
+    html += substep("Q × Kᵀ → 4×4 因果掩码权重",
+      '<div class="attn-flow"><div class="attn-line">' +
       matBlock("Q", "[4 × d_h]", T, 8, 12, { rowLabs: TOKENS }) +
       '<span class="op">×</span>' +
       matBlock("Kᵀ", "[d_h × 4]", 8, T, 14, { colLabs: TOKENS }) +
@@ -365,7 +399,13 @@
         mask: function (r, c) { return attn.scores[r][c] === -Infinity; },
         hot: function (r) { return r === state.attnRow; }
       }) +
-      "</div><div class=\"attn-line\">" +
+      "</div></div>" +
+      '<p class="attn-readout" id="attn-readout"></p>' +
+      '<p class="stage-note">上三角先写成 \\(-\\infty\\)，Softmax 后变成 0。悬停或点击一行，看这个 token 把权重分给哪些过去位置。' +
+      (m.sparse ? " 当前按局部窗宽 2 示意 GPT-3 的带状稀疏层。" : "") + "</p>");
+
+    html += substep("A × V → 头输出",
+      '<div class="attn-line">' +
       matBlock("A", "[4 × 4]", T, T, 0, {
         attn: true, showNum: true, values: w, rowLabs: TOKENS, colLabs: TOKENS,
         mask: function (r, c) { return attn.scores[r][c] === -Infinity; },
@@ -375,87 +415,185 @@
       matBlock("V", "[4 × d_h]", T, 8, 16, { rowLabs: TOKENS }) +
       '<span class="op">→</span>' +
       matBlock("头输出", "[4 × d_h]", T, 8, 18, { rowLabs: TOKENS }) +
-      "</div></div>" +
-      '<p class="attn-readout" id="attn-readout"></p>' +
-      '<p class="stage-note">上三角（以及 GPT-3 局部窗外）先写成 \\(-\\infty\\)，Softmax 后变成 0。点一行，看这个 token 把权重分给哪些过去位置。' +
-      (m.sparse ? " 当前按局部窗宽 2 示意 GPT-3 的带状稀疏层；相邻层仍是稠密因果注意力。" : "") +
-      " 多头各自算完后在特征维拼接。</p>");
-
-    html += stageWrap("wo", "09 写出", "Concat 与 W_O",
-      '<div class="add-row">' + matBlock("Concat(heads)", "[4 × d]", T, VIS, 18, { rowLabs: TOKENS }) +
-      '<span class="op">× W_O →</span>' + matBlock("AttnOut", "[4 × d]", T, VIS, 19, { rowLabs: TOKENS }) +
       "</div>");
 
-    html += stageWrap("res1", "10 残差", "h₁ = x + AttnOut",
-      '<div class="add-row">' + matBlock("x", "[4 × d]", T, VIS, 8, { rowLabs: TOKENS }) +
-      '<span class="op">+</span>' + matBlock("AttnOut", "[4 × d]", T, VIS, 19, { rowLabs: TOKENS }) +
-      '<span class="op">=</span></div>' + highway("h₁", 21));
+    html += substep("拼头 × W_O",
+      '<div class="add-row">' + matBlock("Concat(heads)", "[4 × d]", T, VIS, 18, { rowLabs: TOKENS }) +
+      '<span class="op">× W_O →</span>' + matBlock("AttnOut", "[4 × d]", T, VIS, 19, { rowLabs: TOKENS }) +
+      "</div><p class=\"stage-note\">多头各自算完后在特征维拼接，再经 \\(W_O\\) 写回残差宽度。</p>");
+    return html;
+  }
 
-    html += stageWrap("ln2", "11 归一化", "Pre-Norm ② · " + lnName,
-      matBlock(lnName + "(h₁)", "[4 × d]", T, VIS, 22, { rowLabs: TOKENS }));
+  function vizResidual(m) {
+    return substep("逐元素相加：X + F(X) = H",
+      '<div class="add-row">' + matBlock("X", "[4 × d]", T, VIS, 8, { rowLabs: TOKENS }) +
+      '<span class="op">+</span>' + matBlock("F(X)", "[4 × d]", T, VIS, 19, { rowLabs: TOKENS }) +
+      '<span class="op">=</span>' + matBlock("H", "[4 × d]", T, VIS, 21, { rowLabs: TOKENS }) + "</div>" +
+      '<div class="highway" style="margin-top:12px"><div class="highway-label"><span>残差主干 Residual Stream</span><span>' +
+      shapeBTD(m.d) + "</span></div>" +
+      matGrid(T, VIS, 21, { rowLabs: TOKENS }) +
+      '<p class="skip-note">形状始终是 \\([B, T, d]\\)。旁路把旧向量原样加回去。</p></div>' +
+      '<div class="grad-card">前向：信息可以沿主干直通，子层只学习增量 \\(F(x)\\)。反向：\\(\\partial L/\\partial x = \\partial L/\\partial y \\cdot (1 + \\partial F/\\partial x)\\)，其中的 \\(1\\) 就是梯度高速公路。</div>');
+  }
 
+  function vizFFN(m) {
+    var html = substep("Pre-Norm · " + m.norm,
+      matBlock(m.norm + "(h₁)", "[4 × d]", T, VIS, 22, { rowLabs: TOKENS }));
+    html += '<div class="ffn-scale" aria-hidden="true">' +
+      '<div class="ffn-col"><div class="ffn-bar" style="height:36px"></div><span>d</span></div>' +
+      '<span class="op">→</span>' +
+      '<div class="ffn-col"><div class="ffn-bar" style="height:' + (m.mlp === "SwiGLU" ? "78" : "72") + 'px"></div><span>' +
+      (m.mlp === "SwiGLU" ? "宽中间态" : "4d") + "</span></div>" +
+      '<span class="op">→</span>' +
+      '<div class="ffn-col"><div class="ffn-bar" style="height:36px"></div><span>d</span></div></div>';
     if (m.mlp === "SwiGLU") {
-      html += stageWrap("mlp", "12 前馈", "SwiGLU：双支路再收缩",
+      html += substep("SwiGLU：双支路再收缩",
         '<div class="mlp-row">' +
-        matBlock("W_gate", "[4 × " + m.dFF + "]", T, 18, 24, { rowLabs: TOKENS }) +
-        matBlock("W_up", "[4 × " + m.dFF + "]", T, 18, 26, { rowLabs: TOKENS }) +
+        matBlock("SiLU(x W_gate)", "[4 × " + fmt(m.dFF) + "]", T, 18, 24, { rowLabs: TOKENS }) +
+        matBlock("x W_up", "[4 × " + fmt(m.dFF) + "]", T, 18, 26, { rowLabs: TOKENS }) +
         "</div><div class=\"flow-line\">SiLU(W_gate) ⊙ W_up → 宽中间态</div>" +
         matBlock("hidden ⊙", "[4 × " + fmt(m.dFF) + "]", T, 18, 28, { rowLabs: TOKENS }) +
         '<div class="flow-line">× W_down → 回到 d</div>' +
         matBlock("MLPOut", "[4 × d]", T, VIS, 30, { rowLabs: TOKENS }) +
-        '<p class="stage-note">\\(\\mathrm{SwiGLU}(x)=(\\mathrm{SiLU}(xW_g)\\odot xW_u)W_d\\)。中间宽度 ' + fmt(m.dFF) + "，比 4d 的记号更贴 LLaMA 实现。</p>");
+        '<p class="stage-note">\\(\\mathrm{SwiGLU}(x)=(\\mathrm{SiLU}(xW_g)\\odot xW_u)W_d\\)。中间宽度 ' + fmt(m.dFF) + "。</p>");
     } else {
-      html += stageWrap("mlp", "12 前馈", "MLP：d → 4d → d，GELU",
+      html += substep("MLP：d → 4d → d，GELU",
         '<div class="mlp-row">' +
+        matBlock("[4 × d]", "[4 × " + m.d + "]", T, VIS, 22, { rowLabs: TOKENS }) +
+        '<span class="op">× W_1</span>' +
         matBlock("x W_1", "[4 × " + fmt(m.dFF) + "]", T, 18, 24, { rowLabs: TOKENS }) +
         '<span class="op">GELU</span>' +
         matBlock("GELU(·)", "[4 × 4d]", T, 18, 26, { rowLabs: TOKENS }) +
         '<span class="op">× W_2</span>' +
         matBlock("MLPOut", "[4 × d]", T, VIS, 30, { rowLabs: TOKENS }) +
-        "</div><p class=\"stage-note\">先扩到 \\(4d=" + fmt(m.dFF) + "\\)，GELU 后再投回 \\(d\\)。</p>");
+        "</div><p class=\"stage-note\">先扩到 \\(4d=" + fmt(m.dFF) + "\\)，GELU 后再投回 \\(d\\)。每个 token 独立做，不混合序列。</p>");
     }
+    return html;
+  }
 
-    html += stageWrap("res2", "13 残差", "h₂ = h₁ + MLPOut",
-      '<div class="add-row">' + matBlock("h₁", "[4 × d]", T, VIS, 21, { rowLabs: TOKENS }) +
-      '<span class="op">+</span>' + matBlock("MLPOut", "[4 × d]", T, VIS, 30, { rowLabs: TOKENS }) +
-      '<span class="op">=</span></div>' + highway("h₂  交给下一层或输出头", 32));
-
-    html += "</div>";
-
-    var headTitle = m.tied ? "Final Norm → LM Head（与 W_E 绑权）" : "Final Norm → 独立 W_LM";
-    html += stageWrap("head", "14 输出", headTitle,
-      matBlock(m.norm + "(hᴸ)", "[4 × d]", T, VIS, 33, { rowLabs: TOKENS }) +
-      '<div class="flow-line">最后一行（"on"）乘 ' + (m.tied ? "W_Eᵀ" : "W_LM") + " 得到词表 logits</div>" +
+  function vizOutput(m) {
+    var html = substep("Final Norm · " + m.norm,
+      matBlock(m.norm + "(hᴸ)", "[4 × d]", T, VIS, 33, { rowLabs: TOKENS }));
+    html += substep("LM Head → Logits",
+      '<div class="add-row">' +
+      matBlock("H_final", "[4 × d]", T, VIS, 33, { rowLabs: TOKENS, lastRow: true }) +
+      '<span class="op">×</span>' +
       matBlock(m.tied ? "W_Eᵀ" : "W_LM", "[" + m.d + " × " + fmt(m.V) + "]", 8, 16, 35, {}) +
+      '<span class="op">=</span>' +
+      matBlock("Logits", "[4 × V]", T, 16, 36, { rowLabs: TOKENS, lastRow: true }) +
+      "</div>" +
+      '<p class="stage-note">最后一行（"on"）高亮。推理时只用这一行去预测下一个词。</p>' +
       (m.tied
         ? '<div class="tie-link">Weight Tying：输出矩阵就是嵌入矩阵的转置，参数共用</div>'
-        : '<div class="tie-link">Untied：W_LM 与 W_E 分开训练</div>'));
-
+        : '<div class="tie-link">独立 LM Head：W_LM 与 W_E 分开训练</div>'));
     var bars = '<div class="prob-bars">';
     for (var i = 0; i < NEXT.length; i++) {
       bars += '<div class="prob-row"><span>"' + NEXT[i].t + '"</span><span class="bar"><i style="width:' +
         Math.round(NEXT[i].p * 100) + '%"></i></span><span class="p">' + NEXT[i].p.toFixed(2) + "</span></div>";
     }
     bars += "</div>";
-    html += stageWrap("softmax", "15 预测", "Softmax：下一个词分布",
+    html += substep("Softmax：下一个词分布",
       '<p class="stage-note">只取最后一行 logits，\\(p=\\mathrm{softmax}(z)\\)。示意分布，用来看「on 后面更常接什么」。</p>' + bars);
-
-    document.getElementById("arch-canvas").innerHTML = html;
-    bindAttn();
-    bindStages();
-    updateAttnReadout(attn);
-    renderMath(document.getElementById("arch-canvas"));
+    return html;
   }
 
-  function bindStages() {
-    var stages = document.querySelectorAll(".stage");
-    for (var i = 0; i < stages.length; i++) {
-      stages[i].addEventListener("click", function (ev) {
-        if (ev.target.closest(".mat.attn")) return;
-        var idx = Number(this.getAttribute("data-step"));
-        if (isFinite(idx)) setStep(idx, false);
-      });
-    }
+  function inspectCopy(m) {
+    var d = m.d, L = m.L;
+    var map = {
+      embed: {
+        inT: "字符串 \"The cat sat on\" → ids [" + B + ", " + T + "]",
+        outT: "x⁰ " + shapeBTD(d),
+        f: m.pos === "learned"
+          ? "\\(x^0_t = W_E[\\mathrm{id}_t] + W_P[t]\\)"
+          : "\\(x^0 = W_E[\\mathrm{ids}]\\)，位置留给 RoPE",
+        what: "按词表把四个词换成编号，再取出嵌入行。GPT-2/3 还要加上绝对位置；LLaMA 在这一步不加位置表。",
+        why: "神经网络只对数字做矩阵乘。位置信号让相同的词在不同位置不再完全一样。",
+        diff: m.pos === "learned"
+          ? "GPT-2/3 用可学习绝对位置。GPT-2 上下文 1024，GPT-3 为 2048。"
+          : "LLaMA 嵌入后不加 W_P。LLaMA 2 的 RoPE 底数常用 10000；LLaMA 3 提到 500000。"
+      },
+      attn: {
+        inT: "x " + shapeBTD(d),
+        outT: "AttnOut " + shapeBTD(d) + "，随后 h₁ = x + AttnOut",
+        f: "\\(A=\\mathrm{softmax}(QK^\\top/\\sqrt{d_h}+M),\\; O=AV\\)",
+        what: "先 Pre-Norm，再投出 Q/K/V。每个 token 用自己的 Q 去对可见 K 打分，按权重混合 V，多头拼回后写回主干。",
+        why: "因果掩码保证生成时看不见未来。除以 √d_h 防止点积过大、Softmax 过尖。",
+        diff: m.sparse
+          ? "GPT-3 在稠密层与局部带状稀疏层之间交替。归一化仍是 LayerNorm。"
+          : (m.nKV === m.nQ
+            ? (m.family === "llama" ? "LLaMA 2 仍是稠密 MHA，但用 RMSNorm 与 RoPE。" : "稠密因果 MHA，LayerNorm。")
+            : "当前是 " + m.attn + "。K/V 头更少，图上矩阵更窄，Cache 更小。")
+      },
+      ffn: m.mlp === "SwiGLU" ? {
+        inT: "h₁ " + shapeBTD(d),
+        outT: "MLPOut " + shapeBTD(d) + "，随后 h₂ = h₁ + MLPOut",
+        f: "\\(\\mathrm{SwiGLU}(x)=(\\mathrm{SiLU}(xW_g)\\odot xW_u)W_d\\)",
+        what: "一条支路做门控，一条支路提供内容，逐元素相乘后再投回 d。每个位置独立变换。",
+        why: "注意力负责交流，前馈负责在每个位置上做特征变换。门控让网络决定哪些中间特征放行。",
+        diff: "LLaMA 用 SwiGLU，中间宽 " + fmt(m.dFF) + "，无 bias。"
+      } : {
+        inT: "h₁ " + shapeBTD(d),
+        outT: "MLPOut " + shapeBTD(d) + "，随后 h₂ = h₁ + MLPOut",
+        f: "\\(\\mathrm{MLP}(x)=\\mathrm{GELU}(xW_1+b_1)W_2+b_2\\)",
+        what: "先扩到 4d，GELU 非线性，再缩回 d。每个 token 独立做，不混合序列。",
+        why: "注意力负责交流，MLP 负责在每个位置上做特征变换。",
+        diff: "GPT-2/3 用 GELU 与 4d=" + fmt(m.dFF) + "，有 bias。"
+      },
+      residual: {
+        inT: "x 与 F(x)，皆 " + shapeBTD(d),
+        outT: "y = x + F(x)，形状仍是 " + shapeBTD(d),
+        f: "\\(y = x + F(x),\\quad \\partial L/\\partial x = \\partial L/\\partial y\\,(1+\\partial F/\\partial x)\\)",
+        what: "子层结果加回主干，而不是替换主干。一层里做两次：注意力一次，前馈一次。",
+        why: "加法让梯度有直通路，深层不容易梯度消失；旧信息也不必被每一层重写。",
+        diff: "三家都用残差。差别在 Norm、注意力和 MLP 的内部。本模型重复 L=" + L + " 次。"
+      },
+      output: {
+        inT: "hᴸ " + shapeBTD(d),
+        outT: "logits [" + B + ", " + T + ", " + fmt(m.V) + "]，再对最后一行 Softmax",
+        f: m.tied ? "\\(z = \\mathrm{Norm}(h^L) W_E^\\top,\\; p=\\mathrm{softmax}(z)\\)" : "\\(z = \\mathrm{Norm}(h^L) W_{LM},\\; p=\\mathrm{softmax}(z)\\)",
+        what: "最后一次归一化后，把隐藏向量投到词表每一项上。只拿位置 \"on\" 的那一行做 Softmax。",
+        why: "每个词表项得到一个分数，表示「下一个 token 是它」的证据。训练时对真实下一个词做交叉熵。",
+        diff: m.tied ? "GPT-2/3 绑权，输出头就是嵌入表转置。" : "LLaMA 不绑权，W_LM 独立。"
+      }
+    };
+    return map[state.moduleId];
+  }
+
+  function renderDrill() {
+    var m = model();
+    var idx = moduleIndex();
+    var mod = MODULES[idx];
+    var viz = "";
+    if (mod.id === "embed") viz = vizEmbed(m);
+    else if (mod.id === "attn") viz = vizAttn(m);
+    else if (mod.id === "ffn") viz = vizFFN(m);
+    else if (mod.id === "residual") viz = vizResidual(m);
+    else viz = vizOutput(m);
+
+    var c = inspectCopy(m);
+    var html = '<div class="drill-head"><div><h3>' + mod.idx + " · " + mod.title + "</h3>" +
+      '<p class="macro-shape">' + m.name + " · " + shapeBTD(m.d) + "</p></div></div>";
+    html += viz;
+    html += '<div class="inspect">';
+    html += "<h3>输入张量</h3><p><code>" + c.inT + "</code></p>";
+    html += "<h3>输出张量</h3><p><code>" + c.outT + "</code></p>";
+    html += "<h3>核心公式</h3><div class=\"formula\">" + c.f + "</div>";
+    html += "<h3>这一步在干什么</h3><p>" + c.what + "</p>";
+    html += "<h3>为什么这样设计</h3><p>" + c.why + "</p>";
+    html += "<h3>GPT-2 / GPT-3 / LLaMA 三代差异</h3><p>" + c.diff + "</p>";
+    html += "</div>";
+    html += '<div class="drill-nav">' +
+      '<button class="btn" id="btn-prev-mod" type="button"' + (idx === 0 ? " disabled" : "") + ">上一模块</button>" +
+      '<button class="btn primary" id="btn-next-mod" type="button"' + (idx === MODULES.length - 1 ? " disabled" : "") + ">下一模块</button>" +
+      "</div>";
+
+    var box = document.getElementById("drill-panel");
+    box.innerHTML = html;
+    document.getElementById("drill-title").textContent = mod.title;
+    bindAttn();
+    bindDrillNav();
+    if (mod.id === "attn") updateAttnReadout(attention(m));
+    renderMath(box);
   }
 
   function bindAttn() {
@@ -470,10 +608,6 @@
     var r = Number(ev.currentTarget.getAttribute("data-r"));
     if (!isFinite(r)) return;
     state.attnRow = r;
-    if (ev.type === "click" && state.step !== 7) {
-      setStep(7, false);
-      return;
-    }
     var attn = attention(model());
     var cells = document.querySelectorAll(".mat.attn .cell");
     for (var i = 0; i < cells.length; i++) {
@@ -496,203 +630,27 @@
       "。右边未来位置保持 −∞ → 0。";
   }
 
-  function inspectCopy(m, step) {
-    var id = STEPS[step].id;
-    var d = m.d, L = m.L;
-    var map = {
-      tok: {
-        inT: "字符串 \"The cat sat on\"",
-        outT: "ids ∈ ℕ⁴",
-        f: "\\(\\mathrm{id}_t = \\mathrm{Tokenizer}(s)_t\\)",
-        what: "按词表切成 token，再换成整数。本页固定 4 个英文词，方便把每一行对上名字。",
-        why: "神经网络只对数字做矩阵乘。词表大小 V 决定嵌入表有多高。",
-        diff: "GPT-2/3 用约 50257 的 BPE；LLaMA 2 用 32000；LLaMA 3 扩到 128256。"
-      },
-      embed: {
-        inT: "ids [4]",
-        outT: "X [4 × " + d + "]",
-        f: "\\(X_t = W_E[\\mathrm{id}_t],\\quad W_E\\in\\mathbb{R}^{V\\times d}\\)",
-        what: "每个编号取出嵌入表的一行。四行叠起来就是输入矩阵。",
-        why: "离散符号先变成可加减的向量，语义相近的词在训练后会靠近。",
-        diff: "V 与 d 随模型变；取行这件事本身三家相同。"
-      },
-      pos: m.pos === "learned" ? {
-        inT: "X [4 × d]",
-        outT: "x⁰ [4 × d]",
-        f: "\\(x^0_t = X_t + W_P[t]\\)",
-        what: "把位置 t 的一行加到词向量上，让相同的词在不同位置不再完全一样。",
-        why: "自注意力本身对顺序不敏感，必须另给位置信号。",
-        diff: "GPT-2 上下文 1024，GPT-3 为 2048。LLaMA 不用这张表。"
-      } : {
-        inT: "X [4 × d]",
-        outT: "x⁰ = X",
-        f: "\\(x^0 = W_E[\\mathrm{ids}]\\)",
-        what: "LLaMA 在嵌入后不加绝对位置向量。",
-        why: "位置改由 RoPE 写进 Q、K 的夹角，外推到更长上下文更自然。",
-        diff: "LLaMA 2 的 RoPE 底数常用 10000；LLaMA 3 提到 500000。"
-      },
-      stream: {
-        inT: "x⁰ [4 × d]",
-        outT: "每层仍是 [4 × d]",
-        f: "\\(h_1=x+\\mathrm{Attn}(\\mathrm{Norm}(x)),\\; h_2=h_1+\\mathrm{MLP}(\\mathrm{Norm}(h_1))\\)",
-        what: "残差主干是一条宽度为 d 的信息公路。子层只学习「往上加什么」。",
-        why: "加法让梯度有直通路，深层不容易梯度消失；旧信息也不必被每一层重写。",
-        diff: "三家都用残差。差别在 Norm、注意力和 MLP 的内部。"
-      },
-      ln1: {
-        inT: "x [4 × d]",
-        outT: "Norm(x) [4 × d]",
-        f: m.norm === "LayerNorm"
-          ? "\\(\\mathrm{LN}(x)=\\gamma\\odot\\frac{x-\\mu}{\\sqrt{\\sigma^2+\\varepsilon}}+\\beta\\)"
-          : "\\(\\mathrm{RMS}(x)=\\gamma\\odot\\frac{x}{\\sqrt{\\frac1d\\|x\\|_2^2+\\varepsilon}}\\)",
-        what: "先把每个 token 的向量尺度稳住，再送进注意力。",
-        why: "Pre-Norm 让残差主干保持近似恒等，深层 Transformer 更好训。",
-        diff: "GPT-2/3 用 LayerNorm（含 β）；LLaMA 用 RMSNorm，且无 bias。"
-      },
-      qkv: {
-        inT: "Norm(x) [4 × d]",
-        outT: "Q [4 × " + (m.nQ * m.dHead) + "], K/V [4 × " + (m.nKV * m.dHead) + "]",
-        f: "\\(Q=xW_Q,\\; K=xW_K,\\; V=xW_V\\)",
-        what: "同一条隐藏向量投出三套角色：查询、键、值。",
-        why: "Q 问「我要找什么」，K 回答「我有什么」，V 是被加权求和的内容。",
-        diff: m.nKV === m.nQ
-          ? "当前是 MHA，Q/K/V 头数相同。"
-          : "当前是 " + m.attn + "。K/V 头更少，图上矩阵更窄，Cache 更小。"
-      },
-      rope: m.pos === "RoPE" ? {
-        inT: "Q, K",
-        outT: "旋转后的 Q, K",
-        f: "\\(\\begin{pmatrix}q'_{2i}\\\\q'_{2i+1}\\end{pmatrix}=R(t,\\theta_i)\\begin{pmatrix}q_{2i}\\\\q_{2i+1}\\end{pmatrix}\\)",
-        what: "把每对分量看成平面向量，按位置 t 旋转。",
-        why: "内积只依赖相对位置，不必再学一张绝对位置表。",
-        diff: "只出现在 LLaMA。θ 在 LLaMA 3 为 500000。"
-      } : {
-        inT: "Q, K",
-        outT: "原样进入打分",
-        f: "\\(\\mathrm{score}_{ij}=q_i^\\top k_j/\\sqrt{d_h}\\)",
-        what: "GPT 系列跳过这一步。",
-        why: "位置已经加在 x⁰ 里。",
-        diff: "与 LLaMA 的 RoPE 相对。"
-      },
-      attn: {
-        inT: "Q [4 × d_h], Kᵀ [d_h × 4], V [4 × d_h]",
-        outT: "头输出 [4 × d_h]，多头拼回 [4 × d]",
-        f: "\\(A=\\mathrm{softmax}(QK^\\top/\\sqrt{d_h}+M),\\; O=AV\\)",
-        what: "每个 token 用自己的 Q 去对所有可见 K 打分，再按权重混合 V。",
-        why: "因果掩码保证生成时看不见未来。除以 √d_h 防止点积过大、Softmax 过尖。",
-        diff: m.sparse
-          ? "GPT-3 在稠密层与局部带状稀疏层之间交替。"
-          : (m.nKV === m.nQ ? "稠密因果 MHA。" : "GQA：多组 Q 共享同一组 K/V。")
-      },
-      wo: {
-        inT: "Concat heads [4 × d]",
-        outT: "AttnOut [4 × d]",
-        f: "\\(\\mathrm{AttnOut}=\\mathrm{Concat}(O_1,\\ldots,O_H)W_O\\)",
-        what: "各头看到的子空间拼回去，再混合一次。",
-        why: "多头让不同关系可以并行出现；W_O 把它们写回残差宽度。",
-        diff: "头数 H 与 d_head 随模型变，公式相同。"
-      },
-      res1: {
-        inT: "x 与 AttnOut，皆 [4 × d]",
-        outT: "h₁ [4 × d]",
-        f: "\\(h_1 = x + \\mathrm{AttnOut}\\)",
-        what: "注意力的结果加回主干，而不是替换主干。",
-        why: "即使 AttnOut 接近 0，h₁ 仍保留 x。反向时 ∂L/∂x 含有直通项。",
-        diff: "三家相同。"
-      },
-      ln2: {
-        inT: "h₁ [4 × d]",
-        outT: "Norm(h₁) [4 × d]",
-        f: "第二次 Pre-Norm，公式与第一次相同",
-        what: "MLP 之前再稳一次尺度。",
-        why: "两个子层各自吃归一化后的输入，残差仍走未归一化的主干。",
-        diff: m.norm
-      },
-      mlp: m.mlp === "SwiGLU" ? {
-        inT: "Norm(h₁) [4 × d]",
-        outT: "MLPOut [4 × d]",
-        f: "\\(\\mathrm{SwiGLU}(x)=(\\mathrm{SiLU}(xW_g)\\odot xW_u)W_d\\)",
-        what: "一条支路做门控，一条支路提供内容，逐元素相乘后再投回 d。",
-        why: "门控让网络按位置决定哪些中间特征放行。",
-        diff: "LLaMA 用 SwiGLU，中间宽 " + fmt(m.dFF) + "。"
-      } : {
-        inT: "Norm(h₁) [4 × d]",
-        outT: "MLPOut [4 × d]",
-        f: "\\(\\mathrm{MLP}(x)=\\mathrm{GELU}(xW_1+b_1)W_2+b_2\\)",
-        what: "先扩到 4d，非线性，再缩回 d。每个 token 独立做，不混合序列。",
-        why: "注意力负责交流，MLP 负责在每个位置上做特征变换。",
-        diff: "GPT-2/3 用 GELU 与 4d；有 bias。"
-      },
-      res2: {
-        inT: "h₁ 与 MLPOut",
-        outT: "h₂ [4 × d]",
-        f: "\\(h_2 = h_1 + \\mathrm{MLPOut}\\)",
-        what: "第二次残差相加，得到这一层的输出，交给下一层。",
-        why: "与第一次残差同一理由：主干不断，增量可学。",
-        diff: "重复 L=" + L + " 次。"
-      },
-      head: {
-        inT: "hᴸ [4 × d]",
-        outT: "logits [4 × V]",
-        f: m.tied ? "\\(z = \\mathrm{Norm}(h^L) W_E^\\top\\)" : "\\(z = \\mathrm{Norm}(h^L) W_{LM}\\)",
-        what: "最后一次归一化后，把隐藏向量投到词表每一项上。",
-        why: "每个词表项得到一个分数，表示「下一个 token 是它」的未归一化证据。",
-        diff: m.tied ? "GPT-2/3 绑权，输出头就是嵌入表转置。" : "LLaMA 不绑权，W_LM 独立。"
-      },
-      softmax: {
-        inT: "最后一行 logits [V]",
-        outT: "下一个词概率",
-        f: "\\(p(v)=\\frac{e^{z_v}}{\\sum_{v'}e^{z_{v'}}}\\)",
-        what: "只拿位置 \"on\" 的那一行做 Softmax，得到下一个词分布。",
-        why: "训练时对真实下一个词做交叉熵；推理时从该分布采样或取最大。",
-        diff: "词表大小改变分布的支撑集，机制相同。"
-      }
-    };
-    return map[id];
-  }
-
-  function renderInspect() {
-    var m = model();
-    var step = STEPS[state.step];
-    var c = inspectCopy(m, state.step);
-    var html = "<h2>" + (state.step + 1) + " / " + STEPS.length + " · " + step.title + "</h2>";
-    html += "<h3>输入张量</h3><p><code>" + c.inT + "</code></p>";
-    html += "<h3>输出张量</h3><p><code>" + c.outT + "</code></p>";
-    html += "<h3>核心公式</h3><div class=\"formula\">" + c.f + "</div>";
-    html += "<h3>这一步在干什么</h3><p>" + c.what + "</p>";
-    html += "<h3>为什么这样设计</h3><p>" + c.why + "</p>";
-    html += "<h3>GPT-2 / GPT-3 / LLaMA 差异</h3><p>" + c.diff + "</p>";
-    var box = document.getElementById("arch-inspect");
-    box.innerHTML = html;
-    renderMath(box);
+  function bindDrillNav() {
+    var prev = document.getElementById("btn-prev-mod");
+    var next = document.getElementById("btn-next-mod");
+    if (prev) prev.addEventListener("click", function () { setModule(MODULES[moduleIndex() - 1].id, true); });
+    if (next) next.addEventListener("click", function () { setModule(MODULES[moduleIndex() + 1].id, true); });
   }
 
   function renderModels() {
     var html = "";
     for (var i = 0; i < MODELS.length; i++) {
-      var m = MODELS[i];
-      html += '<button class="model-chip" type="button" role="tab" data-id="' + m.id + '" aria-selected="' +
-        (m.id === state.modelId ? "true" : "false") + '">' + m.short + "</button>";
+      var item = MODELS[i];
+      html += '<button class="model-chip" type="button" role="tab" data-id="' + item.id + '" aria-selected="' +
+        (item.id === state.modelId ? "true" : "false") + '">' + item.short + "</button>";
     }
     document.getElementById("model-switch").innerHTML = html;
     var m = model();
     document.getElementById("model-spec").textContent =
-      m.name + " · " + m.params + " · L=" + m.L + " · d=" + m.d + " · " + m.nQ + "Q/" + m.nKV +
+      m.name + " · L=" + m.L + " · d=" + m.d + " · " + m.nQ + "Q/" + m.nKV +
       "KV · d_head=" + m.dHead + " · d_ff=" + m.dFF + " · V=" + fmt(m.V) + " · ctx=" + fmt(m.ctx) +
       " · " + m.norm + " · " + m.pos + " · " + m.attn + " · " + m.mlp +
       (m.tied ? " · Weight Tying" : " · Untied") + (m.bias ? "" : " · no bias");
-  }
-
-  function renderPills() {
-    var html = "";
-    for (var i = 0; i < STEPS.length; i++) {
-      html += '<li><button type="button" data-i="' + i + '" class="' + (i === state.step ? "on" : "") + '">' +
-        (i + 1) + " " + STEPS[i].title + "</button></li>";
-    }
-    document.getElementById("step-pills").innerHTML = html;
-    document.getElementById("step-now").textContent = "当前：" + STEPS[state.step].title;
-    document.getElementById("btn-prev").disabled = state.step === 0;
-    document.getElementById("btn-next").disabled = state.step === STEPS.length - 1 && !state.play;
   }
 
   function renderTables() {
@@ -709,7 +667,8 @@
     var maxB = 0;
     var seq = 4096;
     var rows = [];
-    for (var i = 0; i < MODELS.length; i++) {
+    var i;
+    for (i = 0; i < MODELS.length; i++) {
       var b = kvBytes(MODELS[i], Math.min(seq, MODELS[i].ctx));
       rows.push(b);
       if (b > maxB) maxB = b;
@@ -742,50 +701,23 @@
     renderMath(document.getElementById("specs"));
   }
 
-  function focusStep() {
-    var el = document.getElementById("stage-" + STEPS[state.step].id);
-    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
-
-  function setStep(i, scroll) {
-    state.step = Math.max(0, Math.min(STEPS.length - 1, i));
-    renderCanvas();
-    renderInspect();
-    renderPills();
-    if (scroll) focusStep();
+  function setModule(id, scrollDrill) {
+    if (!id) return;
+    state.moduleId = id;
+    renderMacro();
+    renderDrill();
+    if (scrollDrill && window.matchMedia("(max-width: 1040px)").matches) {
+      var pane = document.querySelector(".drill-pane");
+      if (pane && pane.scrollIntoView) pane.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   function setModel(id) {
     state.modelId = id;
     renderModels();
-    renderCanvas();
-    renderInspect();
+    renderMacro();
+    renderDrill();
     renderTables();
-  }
-
-  function stopPlay() {
-    state.play = false;
-    if (state.timer) {
-      clearInterval(state.timer);
-      state.timer = null;
-    }
-    var btn = document.getElementById("btn-play");
-    btn.setAttribute("aria-pressed", "false");
-    btn.textContent = "自动播放";
-  }
-
-  function startPlay() {
-    state.play = true;
-    var btn = document.getElementById("btn-play");
-    btn.setAttribute("aria-pressed", "true");
-    btn.textContent = "暂停";
-    state.timer = setInterval(function () {
-      if (state.step >= STEPS.length - 1) {
-        stopPlay();
-        return;
-      }
-      setStep(state.step + 1, true);
-    }, 2200);
   }
 
   function bind() {
@@ -793,38 +725,25 @@
       var btn = ev.target.closest("[data-id]");
       if (btn) setModel(btn.getAttribute("data-id"));
     });
-    document.getElementById("step-pills").addEventListener("click", function (ev) {
-      var btn = ev.target.closest("[data-i]");
-      if (btn) setStep(Number(btn.getAttribute("data-i")), true);
-    });
-    document.getElementById("btn-prev").addEventListener("click", function () {
-      stopPlay();
-      setStep(state.step - 1, true);
-    });
-    document.getElementById("btn-next").addEventListener("click", function () {
-      stopPlay();
-      setStep(state.step + 1, true);
-    });
-    document.getElementById("btn-play").addEventListener("click", function () {
-      if (state.play) stopPlay();
-      else startPlay();
+    document.getElementById("macro-overview").addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-mod]");
+      if (btn) setModule(btn.getAttribute("data-mod"), true);
     });
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "ArrowRight") {
-        stopPlay();
-        setStep(state.step + 1, true);
+        var n = MODULES[moduleIndex() + 1];
+        if (n) setModule(n.id, false);
       } else if (ev.key === "ArrowLeft") {
-        stopPlay();
-        setStep(state.step - 1, true);
+        var p = MODULES[moduleIndex() - 1];
+        if (p) setModule(p.id, false);
       }
     });
   }
 
   function init() {
     renderModels();
-    renderPills();
-    renderCanvas();
-    renderInspect();
+    renderMacro();
+    renderDrill();
     renderTables();
     bind();
   }
