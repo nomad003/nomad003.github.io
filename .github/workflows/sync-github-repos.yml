@@ -1,0 +1,36 @@
+name: sync-github-repos
+
+on:
+  schedule:
+    - cron: "20 4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/sync-github-repos.py"
+      - "data/github-repos-overrides.json"
+      - ".github/workflows/sync-github-repos.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh public repository list
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/sync-github-repos.py
+      - name: Commit updates when repositories change
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/github-repos.json index.html
+          if git diff --cached --quiet; then
+            echo "project list already current"
+            exit 0
+          fi
+          git commit -m "Sync public GitHub repositories into the homepage project list."
+          git push

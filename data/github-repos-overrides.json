@@ -1,0 +1,15 @@
+{
+  "pi-analysis": {
+    "description": "开源项目 pi 的架构图解。",
+    "tag": "pages.dev",
+    "tagHref": "https://pi-analysis-apv.pages.dev"
+  },
+  "nomad003.github.io": {
+    "name": "本站",
+    "description": "nomad003.github.io，静态页面。",
+    "href": "./",
+    "tag": "源码",
+    "tagHref": "https://github.com/nomad003/nomad003.github.io",
+    "pin": "end"
+  }
+}

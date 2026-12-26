@@ -1,0 +1,67 @@
+{
+  "user": "nomad003",
+  "source": "https://api.github.com/users/nomad003/repos",
+  "syncedAt": "2026-12-26T02:18:04Z",
+  "projects": [
+    {
+      "repo": "n-skills",
+      "name": "n-skills",
+      "description": "Curated open-source & personal Agent Skills (SKILL.md)",
+      "href": "https://github.com/nomad003/n-skills",
+      "tag": "GitHub",
+      "tagHref": "https://github.com/nomad003/n-skills",
+      "stars": 0,
+      "pushedAt": "2026-12-26T02:11:43Z"
+    },
+    {
+      "repo": "pi-session-vault",
+      "name": "pi-session-vault",
+      "description": "Turn local Pi Coding Agent sessions into a searchable engineering vault — milestones, diffs, context waterfall, file footprints, and Markdown/Skill distillation. Zero dependencies.",
+      "href": "https://github.com/nomad003/pi-session-vault",
+      "tag": "GitHub",
+      "tagHref": "https://github.com/nomad003/pi-session-vault",
+      "stars": 0,
+      "pushedAt": "2026-12-25T09:16:44Z"
+    },
+    {
+      "repo": "n-simple-agent",
+      "name": "n-simple-agent",
+      "description": "",
+      "href": "https://github.com/nomad003/n-simple-agent",
+      "tag": "GitHub",
+      "tagHref": "https://github.com/nomad003/n-simple-agent",
+      "stars": 0,
+      "pushedAt": "2026-12-24T08:48:21Z"
+    },
+    {
+      "repo": "pi-analysis",
+      "name": "pi-analysis",
+      "description": "开源项目 pi 的架构图解。",
+      "href": "https://github.com/nomad003/pi-analysis",
+      "tag": "pages.dev",
+      "tagHref": "https://pi-analysis-apv.pages.dev",
+      "stars": 0,
+      "pushedAt": "2026-12-22T05:34:16Z"
+    },
+    {
+      "repo": "n-mini-game",
+      "name": "n-mini-game",
+      "description": "Browser mini-games: 脊线坦克 & 电子宠物",
+      "href": "https://github.com/nomad003/n-mini-game",
+      "tag": "GitHub",
+      "tagHref": "https://github.com/nomad003/n-mini-game",
+      "stars": 0,
+      "pushedAt": "2026-12-17T04:54:38Z"
+    },
+    {
+      "repo": "nomad003.github.io",
+      "name": "本站",
+      "description": "nomad003.github.io，静态页面。",
+      "href": "./",
+      "tag": "源码",
+      "tagHref": "https://github.com/nomad003/nomad003.github.io",
+      "stars": 0,
+      "pushedAt": "2026-12-26T02:17:30Z"
+    }
+  ]
+}
