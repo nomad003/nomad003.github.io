@@ -149,6 +149,7 @@
   var openItem = null;
   var pinnedItem = null;
   var closeTimer = 0;
+  var suppressFocusOpen = false;
 
   function esc(value) {
     return String(value == null ? "" : value)
@@ -364,6 +365,7 @@
   });
 
   nav.addEventListener("focusin", function (event) {
+    if (suppressFocusOpen) return;
     var item = itemFromEvent(event);
     if (!item) return;
     closeAll(item);
@@ -380,7 +382,11 @@
     if (event.key !== "Escape" || !openItem) return;
     var caret = openItem.querySelector(".nav-caret");
     closeAll();
-    if (caret) caret.focus();
+    if (caret) {
+      suppressFocusOpen = true;
+      caret.focus();
+      suppressFocusOpen = false;
+    }
   });
 
   window.addEventListener("resize", function () {
