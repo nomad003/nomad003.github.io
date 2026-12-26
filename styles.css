@@ -368,6 +368,9 @@ main {
   gap: 12px;
   align-items: stretch;
 }
+.learn-grid .note-col:first-child {
+  grid-column: 1 / -1;
+}
 
 .note-col {
   display: flex;
@@ -566,13 +569,15 @@ a.note-chip:hover {
 .math-main,
 .llm-main,
 .infra-main,
-.agent-main {
+.agent-main,
+.visual-main {
   max-width: 740px;
 }
 .math-main.wide,
 .llm-main.wide,
 .infra-main.wide,
-.agent-main.wide {
+.agent-main.wide,
+.visual-main.wide {
   max-width: var(--page);
 }
 
@@ -596,10 +601,12 @@ a.note-chip:hover {
 .math-hero,
 .llm-hero,
 .infra-hero,
-.agent-hero {
+.agent-hero,
+.visual-hero {
   padding: 18px 0 8px;
 }
 .math-hero h1,
+.visual-hero h1,
 .llm-hero h1,
 .infra-hero h1,
 .agent-hero h1 {
@@ -610,9 +617,34 @@ a.note-chip:hover {
 .math-hero .lede,
 .llm-hero .lede,
 .infra-hero .lede,
-.agent-hero .lede {
+.agent-hero .lede,
+.visual-hero .lede {
   max-width: 40rem;
 }
+
+.viz-feature {
+  display: block;
+  padding: 18px 18px 16px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: var(--r-2);
+  text-decoration: none;
+  color: inherit;
+}
+.viz-feature:hover { border-color: var(--accent); }
+.viz-feature h2 {
+  margin: 8px 0 0;
+  font-size: 22px;
+}
+.viz-lead {
+  margin: 10px 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  line-height: 1.65;
+  max-width: 46rem;
+}
+.viz-feature .note-chips { margin-top: 14px; }
+.viz-feature .note-chip { pointer-events: none; }
 .infra-count,
 .agent-count {
   margin: 14px 0 0;

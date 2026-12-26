@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="先看清 GPT-2、GPT-3 与 LLaMA 的整体宏观架构，再点选模块展开内部二维矩阵过程。">
+  <meta name="description" content="先看清 GPT-2、GPT-3、LLaMA 与千问 Qwen 的整体宏观架构，再点选模块展开内部二维矩阵过程。">
   <meta name="theme-color" content="#F7F6F3">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
-  <meta property="og:title" content="GPT-2 / GPT-3 / LLaMA 两级架构图解">
-  <meta property="og:description" content="先看清整体宏观架构，再点选模块展开内部矩阵过程。可切换六个模型。">
+  <meta property="og:title" content="GPT-2 / GPT-3 / LLaMA / Qwen 两级架构图解">
+  <meta property="og:description" content="先看清整体宏观架构，再点选模块展开内部矩阵过程。可切换八个模型，含千问 Qwen2.5 与 Qwen3。">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://nomad003.github.io/llm/arch-flow.html">
   <meta property="og:locale" content="zh_CN">
-  <title>GPT-2 / GPT-3 / LLaMA 两级架构图解 · Nomad</title>
+  <title>GPT-2 / GPT-3 / LLaMA / Qwen 两级架构图解 · Nomad</title>
   <link rel="canonical" href="https://nomad003.github.io/llm/arch-flow.html">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -48,8 +48,9 @@
       </a>
       <nav class="top-nav" aria-label="栏目">
         <a href="../">首页</a>
+        <a href="../visual/" class="on" aria-current="page">图解</a>
         <a href="../math/">数学</a>
-        <a href="./" class="on" aria-current="page">LLM</a>
+        <a href="./">LLM</a>
         <a href="../infra/">AI Infra</a>
         <a href="../agent/">Agent</a>
       </nav>
@@ -67,7 +68,7 @@
     <p class="crumb">
       <a href="../">首页</a>
       <span aria-hidden="true">/</span>
-      <a href="./">LLM</a>
+      <a href="../visual/">图解</a>
       <span aria-hidden="true">/</span>
       <span class="here">架构与矩阵数据流</span>
     </p>
@@ -79,7 +80,7 @@
         <span>两级图解</span>
       </p>
       <h1>先看清整体架构，再点开内部矩阵</h1>
-      <p class="lede">先看宏观数据流，再点选模块展开内部矩阵。输入固定为 <code>The</code> <code>cat</code> <code>sat</code> <code>on</code>。切换模型时，形状、归一化、位置编码和 MLP 会一起更新。</p>
+      <p class="lede">先看宏观数据流，再点选模块展开内部矩阵。输入固定为 <code>The</code> <code>cat</code> <code>sat</code> <code>on</code>。切换模型时，形状、归一化、位置编码、GQA、QKV Bias / QK-Norm 和 MLP 会一起更新。</p>
     </section>
 
     <section class="arch-toolbar" aria-label="选择模型">
@@ -109,7 +110,7 @@
       <div class="sec-h">
         <div>
           <p class="sec-k">Compare</p>
-          <h2>三代结构对照</h2>
+          <h2>GPT / LLaMA / Qwen 结构对照</h2>
         </div>
       </div>
       <div class="math-table-wrap">
@@ -132,7 +133,7 @@
       <div class="sec-h">
         <div>
           <p class="sec-k">Specs</p>
-          <h2>六个模型的规格</h2>
+          <h2>八个模型的规格</h2>
         </div>
       </div>
       <div class="math-table-wrap">
@@ -145,6 +146,7 @@
   <footer class="foot">
     <span>© 2026 Nomad</span>
     <a href="../">首页</a>
+    <a href="../visual/">图解</a>
     <a href="./">LLM</a>
     <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
   </footer>

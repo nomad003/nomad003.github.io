@@ -1,6 +1,6 @@
 # nomad003.github.io
 
-[Nomad](https://nomad003.github.io) 的公开主页。游戏后端，也看内核、Linux。学习笔记分成四栏：数学、LLM、AI Infra、Agent。数学专栏在 [`/math/`](math/)：大纲是「AI 的四大数学基石」，微积分与最优化、概率统计与贝叶斯已有正文。LLM 在 [`/llm/`](llm/)：大纲是「从输入文本到会思考的模型」，架构矩阵图解与后训练三篇已有正文。图解页是 [`/llm/arch-flow.html`](llm/arch-flow.html)。AI Infra 在 [`/infra/`](infra/)：33 课，覆盖推理引擎、多卡并行、训练通信、集群调度与在线部署。Agent 在 [`/agent/`](agent/)：大纲是循环、Harness、安全沙箱与 Agentic RL，安全沙箱与近五年论文全景已有正文。公式用本仓库内的 KaTeX 渲染。静态 HTML / CSS / JS，无构建，无统计。
+[Nomad](https://nomad003.github.io) 的公开主页。游戏后端，也看内核、Linux。学习笔记分成五栏：图解、数学、LLM、AI Infra、Agent。图解在 [`/visual/`](visual/)，置顶收录架构矩阵图解 [`/llm/arch-flow.html`](llm/arch-flow.html)（GPT-2 / GPT-3 / LLaMA / Qwen）与专题「图解 Pi Agent」。数学专栏在 [`/math/`](math/)：大纲是「AI 的四大数学基石」，微积分与最优化、概率统计与贝叶斯已有正文。LLM 在 [`/llm/`](llm/)：大纲是「从输入文本到会思考的模型」，架构矩阵图解与后训练三篇已有正文。图解页仍是 [`/llm/arch-flow.html`](llm/arch-flow.html)。AI Infra 在 [`/infra/`](infra/)：33 课，覆盖推理引擎、多卡并行、训练通信、集群调度与在线部署。Agent 在 [`/agent/`](agent/)：大纲是循环、Harness、安全沙箱与 Agentic RL，安全沙箱与近五年论文全景已有正文。公式用本仓库内的 KaTeX 渲染。静态 HTML / CSS / JS，无构建，无统计。
 
 ## 预览
 
@@ -28,7 +28,7 @@ python3 -m http.server 4173
 - 栏目还是空的就保持 `items: []`，页面显示「持续整理中」。
 - 不要为还没写好的内容编造标题、日期或链接。
 
-四个栏目的 `id` 是 `math`、`llm`、`infra`、`agent`。首页用 2×2 卡片列出这四个专栏。
+五个栏目的 `id` 是 `visual`、`math`、`llm`、`infra`、`agent`。首页学习区把图解卡片置顶，其余专栏仍按两列排列。
 
 ## 项目列表
 

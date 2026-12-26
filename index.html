@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：数学、LLM、AI Infra、Agent。GitHub：nomad003。">
+  <meta name="description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：图解、数学、LLM、AI Infra、Agent。GitHub：nomad003。">
   <meta name="theme-color" content="#F7F6F3">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="Nomad">
-  <meta property="og:description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：数学、LLM、AI Infra、Agent。">
+  <meta property="og:description" content="Nomad，上海。游戏后端，内核与 Linux。学习笔记：图解、数学、LLM、AI Infra、Agent。">
   <meta property="og:type" content="profile">
   <meta property="og:url" content="https://nomad003.github.io/">
   <meta property="og:locale" content="zh_CN">
@@ -62,6 +62,7 @@
       </a>
       <nav class="top-nav" aria-label="栏目">
         <a href="./" class="on" aria-current="page">首页</a>
+        <a href="visual/">图解</a>
         <a href="math/">数学</a>
         <a href="llm/">LLM</a>
         <a href="infra/">AI Infra</a>
@@ -87,13 +88,13 @@
         <a rel="noreferrer" href="https://github.com/nomad003">nomad003</a>
       </p>
       <h1 id="hero-name">Nomad</h1>
-      <p class="lede">做游戏服务器，也看内核和 Linux。这里整理数学、LLM、AI Infra 与 Agent 的系统笔记。</p>
+      <p class="lede">做游戏服务器，也看内核和 Linux。这里整理图解、数学、LLM、AI Infra 与 Agent 的系统笔记。</p>
     </section>
 
-    <a class="viz-banner" href="llm/arch-flow.html">
+    <a class="viz-banner" href="visual/">
       <span class="viz-k">图解</span>
-      <span class="viz-t">GPT-2 / GPT-3 / LLaMA 架构与矩阵数据流</span>
-      <span class="viz-s">二维矩阵网格 · 六个模型可切换</span>
+      <span class="viz-t">GPT-2 / GPT-3 / LLaMA / Qwen 架构与矩阵数据流</span>
+      <span class="viz-s">两级图解 · 八个模型可切换</span>
     </a>
 
     <section id="learn" class="block">
@@ -106,6 +107,14 @@
 
       <div class="learn-grid" id="learn-grid">
         <noscript>
+          <article class="note-col">
+            <header class="note-h"><h3><a href="visual/">图解 →</a></h3><span class="count">1 图解 · 1 专题</span></header>
+            <p class="note-blurb">先看整体结构，再点开矩阵和数据怎么流。</p>
+            <div class="note-chips">
+              <a class="note-chip" href="llm/arch-flow.html">架构与矩阵数据流</a>
+              <a class="note-chip" rel="noreferrer" href="https://pi-analysis-apv.pages.dev">图解 Pi Agent ↗</a>
+            </div>
+          </article>
           <article class="note-col">
             <header class="note-h"><h3><a href="math/">数学 →</a></h3><span class="count">8 篇</span></header>
             <p class="note-blurb">AI 的四大数学基石：骨架、训练引擎、世界观与尺子。</p>

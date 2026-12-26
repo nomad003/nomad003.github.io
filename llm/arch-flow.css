@@ -40,7 +40,24 @@
 .model-switch {
   display: flex;
   flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+}
+
+.model-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+}
+
+.model-fam {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  font-weight: 650;
+  padding-right: 2px;
 }
 
 .model-chip {
@@ -641,8 +658,8 @@
   color: var(--text-2);
 }
 
-.spec-table { min-width: 860px; }
-#gen-table { min-width: 640px; }
+.spec-table { min-width: 1080px; }
+#gen-table { min-width: 920px; }
 #gen-table th:first-child,
 #gen-table td:first-child { white-space: nowrap; }
 .attn-readout {
@@ -714,6 +731,7 @@
     -webkit-overflow-scrolling: touch;
     padding-bottom: 2px;
   }
+  .model-group { flex: none; flex-wrap: nowrap; }
   .model-chip { flex: none; }
   .model-spec {
     white-space: nowrap;

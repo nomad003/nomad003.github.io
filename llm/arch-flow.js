@@ -84,7 +84,40 @@
       norm: "RMSNorm", pos: "RoPE", attn: "GQA 8:1",
       mlp: "SwiGLU", tied: false, bias: false, sparse: false,
       ropeTheta: 500000, ids: [791, 8415, 7731, 389], idNote: "示意编号，LLaMA 3 词表 128256"
+    },
+    {
+      id: "qwen25-7b",
+      name: "Qwen2.5-7B",
+      short: "Qwen2.5-7B",
+      family: "qwen",
+      series: "qwen25",
+      params: "7B",
+      L: 28, d: 3584, nQ: 28, nKV: 4, dHead: 128, dFF: 18944,
+      V: 152064, ctx: 32768, ctxYarn: 131072,
+      norm: "RMSNorm", pos: "RoPE", attn: "GQA 7:1",
+      mlp: "SwiGLU", tied: false, bias: false, qkvBias: true, qkNorm: false, sparse: false,
+      ropeTheta: 1000000, ids: [785, 8251, 7531, 389], idNote: "示意编号，Qwen2.5 词表 152064"
+    },
+    {
+      id: "qwen3-8b",
+      name: "Qwen3-8B",
+      short: "Qwen3-8B",
+      family: "qwen",
+      series: "qwen3",
+      params: "8B",
+      L: 36, d: 4096, nQ: 32, nKV: 8, dHead: 128, dFF: 12288,
+      V: 151936, ctx: 32768, ctxYarn: 131072,
+      norm: "RMSNorm", pos: "RoPE", attn: "GQA 4:1",
+      mlp: "SwiGLU", tied: false, bias: false, qkvBias: false, qkNorm: true, sparse: false,
+      ropeTheta: 1000000, ids: [785, 8251, 7531, 389], idNote: "示意编号，Qwen3 词表 151936"
     }
+  ];
+
+  var FAMILIES = [
+    { id: "gpt2", label: "GPT-2" },
+    { id: "gpt3", label: "GPT-3" },
+    { id: "llama", label: "LLaMA" },
+    { id: "qwen", label: "千问 / Qwen" }
   ];
 
   var MODULES = [
@@ -200,6 +233,16 @@
     return out;
   }
 
+  function rmsNorm(vec) {
+    var s = 0;
+    var i;
+    for (i = 0; i < vec.length; i++) s += vec[i] * vec[i];
+    var rms = Math.sqrt(s / vec.length + 1e-6);
+    var out = [];
+    for (i = 0; i < vec.length; i++) out.push(vec[i] / rms);
+    return out;
+  }
+
   function attention(m) {
     var Q = [], K = [], V = [];
     var i, j;
@@ -207,6 +250,12 @@
       Q.push(toyVec(11, i));
       K.push(toyVec(23, i));
       V.push(toyVec(37, i));
+    }
+    if (m.qkNorm) {
+      for (i = 0; i < T; i++) {
+        Q[i] = rmsNorm(Q[i]);
+        K[i] = rmsNorm(K[i]);
+      }
     }
     if (m.pos === "RoPE") {
       for (i = 0; i < T; i++) {
@@ -237,6 +286,25 @@
 
   function fmt(n) {
     return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  function ctxLabel(m) {
+    if (m.ctxYarn) return fmt(m.ctx) + " · YaRN " + fmt(m.ctxYarn);
+    return fmt(m.ctx);
+  }
+
+  function qkvBiasNote(m) {
+    if (m.qkvBias) return "Qwen2.5 的 \\(W_Q, W_K, W_V\\) 带 bias，\\(W_O\\) 无 bias。";
+    if (m.qkNorm) return "Qwen3 去掉 QKV bias，改在每个头上做 QK-Norm。";
+    if (m.bias) return " GPT 系列投影带 bias。";
+    return " LLaMA 投影无 bias。";
+  }
+
+  function familyDiffLead(m) {
+    if (m.family === "qwen") return m.series === "qwen3" ? "Qwen3" : "Qwen2.5";
+    if (m.family === "llama") return "LLaMA";
+    if (m.family === "gpt3") return "GPT-3";
+    return "GPT-2";
   }
 
   function kvBytes(m, seq) {
@@ -286,7 +354,10 @@
     html += macroCard(
       "attn", "2a", "自注意力子层",
       shapeBTD(m.d),
-      [m.norm, m.attn, m.pos === "RoPE" ? "RoPE" : "无 RoPE"].concat(m.sparse ? ["局部稀疏"] : [])
+      [m.norm, m.attn, m.pos === "RoPE" ? "RoPE θ=" + fmt(m.ropeTheta) : "无 RoPE"]
+        .concat(m.qkvBias ? ["QKV Bias"] : [])
+        .concat(m.qkNorm ? ["QK-Norm"] : [])
+        .concat(m.sparse ? ["局部稀疏"] : [])
     );
     html += macroCard(
       "ffn", "2b", "前馈网络子层",
@@ -346,9 +417,12 @@
         '<span class="op">=</span>' + matBlock("x⁰", "[4 × d]", T, VIS, 8, { rowLabs: TOKENS }) + "</div>" +
         '<p class="stage-note">\\(x^0_t = W_E[\\mathrm{id}_t] + W_P[t]\\)。位置表长度等于上下文上限 ' + fmt(m.ctx) + "。</p>");
     } else {
-      html += substep("LLaMA 跳过 Pos Emb",
+      html += substep((m.family === "qwen" ? "Qwen" : "LLaMA") + " 跳过 Pos Emb",
         matBlock("x⁰ = Token Emb", "[4 × " + m.d + "]", T, VIS, 3, { rowLabs: TOKENS }) +
-        '<p class="stage-note">LLaMA 把位置放进注意力：稍后对 Q、K 做 RoPE。这里没有 \\(W_P\\)。</p>');
+        '<p class="stage-note">' + (m.family === "qwen" ? "Qwen" : "LLaMA") +
+        " 把位置放进注意力：稍后对 Q、K 做 RoPE。这里没有 \\(W_P\\)。" +
+        (m.ctxYarn ? " 训练上下文 " + fmt(m.ctx) + "，YaRN 可外推到 " + fmt(m.ctxYarn) + "。" : "") +
+        "</p>");
     }
     return html;
   }
@@ -364,14 +438,27 @@
         ? "LayerNorm：减均值、除标准差，再乘 \\(\\gamma\\)、加 \\(\\beta\\)。"
         : "RMSNorm：不减均值，只除 RMS，再乘 \\(\\gamma\\)。无 bias。") + "</p>");
 
-    html += substep("Q / K / V 投影" + (m.nKV === m.nQ ? "" : " · " + m.attn),
+    html += substep("Q / K / V 投影" + (m.nKV === m.nQ ? "" : " · " + m.attn) + (m.qkvBias ? " · QKV Bias" : ""),
       '<div class="qkv-row">' +
-      matBlock("Q = x W_Q", "[4 × " + (m.nQ * m.dHead) + "]", T, VIS, 12, { rowLabs: TOKENS }) +
-      matBlock("K = x W_K", "[4 × " + (m.nKV * m.dHead) + "]", T, kCols, 14, { rowLabs: TOKENS }) +
-      matBlock("V = x W_V", "[4 × " + (m.nKV * m.dHead) + "]", T, kCols, 16, { rowLabs: TOKENS }) +
+      matBlock(m.qkvBias ? "Q = x W_Q + b_Q" : "Q = x W_Q", "[4 × " + (m.nQ * m.dHead) + "]", T, VIS, 12, { rowLabs: TOKENS }) +
+      matBlock(m.qkvBias ? "K = x W_K + b_K" : "K = x W_K", "[4 × " + (m.nKV * m.dHead) + "]", T, kCols, 14, { rowLabs: TOKENS }) +
+      matBlock(m.qkvBias ? "V = x W_V + b_V" : "V = x W_V", "[4 × " + (m.nKV * m.dHead) + "]", T, kCols, 16, { rowLabs: TOKENS }) +
       "</div><p class=\"stage-note\">Q 有 " + m.nQ + " 头，K/V 有 " + m.nKV + " 头。" +
       (m.nKV === m.nQ ? "三者同宽（MHA）。" : "K、V 明显变窄（" + m.attn + "），KV Cache 也按这个比例缩小。") +
-      (m.bias ? " GPT 系列投影带 bias。" : " LLaMA 投影无 bias。") + "</p>");
+      qkvBiasNote(m) + "</p>");
+
+    if (m.qkNorm) {
+      html += substep("QK-Norm · 每个头上的 RMSNorm",
+        '<div class="qkv-row">' +
+        matBlock("Q", "[4 × d_h]", T, 8, 12, { rowLabs: TOKENS }) +
+        '<span class="op">RMSNorm →</span>' +
+        matBlock("Q̂", "[4 × d_h]", T, 8, 13, { rowLabs: TOKENS }) +
+        matBlock("K", "[4 × d_h]", T, 8, 14, { rowLabs: TOKENS }) +
+        '<span class="op">RMSNorm →</span>' +
+        matBlock("K̂", "[4 × d_h]", T, 8, 15, { rowLabs: TOKENS }) +
+        "</div><p class=\"stage-note\">Qwen3 在每个头的 \\(d_h=" + m.dHead +
+        "\\) 维上对 Q、K 做 RMSNorm，再进入 RoPE 与点积。V 不归一化。这样点积幅度被压住，训练更稳，也不再需要 QKV bias。</p>");
+    }
 
     if (m.pos === "RoPE") {
       var q0 = toyVec(12, 3);
@@ -420,7 +507,9 @@
     html += substep("拼头 × W_O",
       '<div class="add-row">' + matBlock("Concat(heads)", "[4 × d]", T, VIS, 18, { rowLabs: TOKENS }) +
       '<span class="op">× W_O →</span>' + matBlock("AttnOut", "[4 × d]", T, VIS, 19, { rowLabs: TOKENS }) +
-      "</div><p class=\"stage-note\">多头各自算完后在特征维拼接，再经 \\(W_O\\) 写回残差宽度。</p>");
+      "</div><p class=\"stage-note\">多头各自算完后在特征维拼接，再经 \\(W_O\\) 写回残差宽度。" +
+      (m.qkvBias ? " Qwen2.5 的 \\(W_O\\) 不加 bias。" : "") +
+      (m.qkNorm ? " Qwen3 的 \\(W_O\\) 同样无 bias。" : "") + "</p>");
     return html;
   }
 
@@ -506,23 +595,35 @@
         f: m.pos === "learned"
           ? "\\(x^0_t = W_E[\\mathrm{id}_t] + W_P[t]\\)"
           : "\\(x^0 = W_E[\\mathrm{ids}]\\)，位置留给 RoPE",
-        what: "按词表把四个词换成编号，再取出嵌入行。GPT-2/3 还要加上绝对位置；LLaMA 在这一步不加位置表。",
+        what: "按词表把四个词换成编号，再取出嵌入行。GPT-2/3 还要加上绝对位置；LLaMA 与 Qwen 在这一步不加位置表。",
         why: "神经网络只对数字做矩阵乘。位置信号让相同的词在不同位置不再完全一样。",
         diff: m.pos === "learned"
           ? "GPT-2/3 用可学习绝对位置。GPT-2 上下文 1024，GPT-3 为 2048。"
-          : "LLaMA 嵌入后不加 W_P。LLaMA 2 的 RoPE 底数常用 10000；LLaMA 3 提到 500000。"
+          : (m.family === "qwen"
+            ? "Qwen 嵌入后不加 W_P。RoPE 底数 θ=1,000,000，训练上下文 32768，YaRN 可到 128K。"
+            : "LLaMA 嵌入后不加 W_P。LLaMA 2 的 RoPE 底数常用 10000；LLaMA 3 提到 500000。")
       },
       attn: {
         inT: "x " + shapeBTD(d),
         outT: "AttnOut " + shapeBTD(d) + "，随后 h₁ = x + AttnOut",
-        f: "\\(A=\\mathrm{softmax}(QK^\\top/\\sqrt{d_h}+M),\\; O=AV\\)",
-        what: "先 Pre-Norm，再投出 Q/K/V。每个 token 用自己的 Q 去对可见 K 打分，按权重混合 V，多头拼回后写回主干。",
+        f: m.qkNorm
+          ? "\\(\\hat Q=\\mathrm{RMSNorm}(Q),\\; \\hat K=\\mathrm{RMSNorm}(K),\\; A=\\mathrm{softmax}(\\hat Q\\hat K^\\top/\\sqrt{d_h}+M)\\)"
+          : (m.qkvBias
+            ? "\\(Q=xW_Q+b_Q,\\; K=xW_K+b_K,\\; V=xW_V+b_V,\\; A=\\mathrm{softmax}(QK^\\top/\\sqrt{d_h}+M)\\)"
+            : "\\(A=\\mathrm{softmax}(QK^\\top/\\sqrt{d_h}+M),\\; O=AV\\)"),
+        what: m.qkNorm
+          ? "先 Pre-RMSNorm，再投出 Q/K/V。Qwen3 对每个头的 Q、K 做 RMSNorm，然后 RoPE，再打分、混合 V。"
+          : "先 Pre-Norm，再投出 Q/K/V。每个 token 用自己的 Q 去对可见 K 打分，按权重混合 V，多头拼回后写回主干。",
         why: "因果掩码保证生成时看不见未来。除以 √d_h 防止点积过大、Softmax 过尖。",
         diff: m.sparse
           ? "GPT-3 在稠密层与局部带状稀疏层之间交替。归一化仍是 LayerNorm。"
-          : (m.nKV === m.nQ
-            ? (m.family === "llama" ? "LLaMA 2 仍是稠密 MHA，但用 RMSNorm 与 RoPE。" : "稠密因果 MHA，LayerNorm。")
-            : "当前是 " + m.attn + "。K/V 头更少，图上矩阵更窄，Cache 更小。")
+          : (m.qkvBias
+            ? "Qwen2.5 是 GQA 7:1（28Q/4KV），QKV 带 bias，W_O 无 bias，RoPE θ=1,000,000。"
+            : (m.qkNorm
+              ? "Qwen3 是 GQA 4:1（32Q/8KV），无 QKV bias，用每头 QK-Norm，RoPE θ=1,000,000。"
+              : (m.nKV === m.nQ
+                ? (m.family === "llama" ? "LLaMA 2 仍是稠密 MHA，但用 RMSNorm 与 RoPE。" : "稠密因果 MHA，LayerNorm。")
+                : "当前是 " + m.attn + "。K/V 头更少，图上矩阵更窄，Cache 更小。")))
       },
       ffn: m.mlp === "SwiGLU" ? {
         inT: "h₁ " + shapeBTD(d),
@@ -530,7 +631,7 @@
         f: "\\(\\mathrm{SwiGLU}(x)=(\\mathrm{SiLU}(xW_g)\\odot xW_u)W_d\\)",
         what: "一条支路做门控，一条支路提供内容，逐元素相乘后再投回 d。每个位置独立变换。",
         why: "注意力负责交流，前馈负责在每个位置上做特征变换。门控让网络决定哪些中间特征放行。",
-        diff: "LLaMA 用 SwiGLU，中间宽 " + fmt(m.dFF) + "，无 bias。"
+        diff: familyDiffLead(m) + " 用 SwiGLU，中间宽 " + fmt(m.dFF) + "，无 bias。"
       } : {
         inT: "h₁ " + shapeBTD(d),
         outT: "MLPOut " + shapeBTD(d) + "，随后 h₂ = h₁ + MLPOut",
@@ -545,7 +646,7 @@
         f: "\\(y = x + F(x),\\quad \\partial L/\\partial x = \\partial L/\\partial y\\,(1+\\partial F/\\partial x)\\)",
         what: "子层结果加回主干，而不是替换主干。一层里做两次：注意力一次，前馈一次。",
         why: "加法让梯度有直通路，深层不容易梯度消失；旧信息也不必被每一层重写。",
-        diff: "三家都用残差。差别在 Norm、注意力和 MLP 的内部。本模型重复 L=" + L + " 次。"
+        diff: "各家都用残差。差别在 Norm、注意力和 MLP 的内部。本模型重复 L=" + L + " 次。"
       },
       output: {
         inT: "hᴸ " + shapeBTD(d),
@@ -553,7 +654,7 @@
         f: m.tied ? "\\(z = \\mathrm{Norm}(h^L) W_E^\\top,\\; p=\\mathrm{softmax}(z)\\)" : "\\(z = \\mathrm{Norm}(h^L) W_{LM},\\; p=\\mathrm{softmax}(z)\\)",
         what: "最后一次归一化后，把隐藏向量投到词表每一项上。只拿位置 \"on\" 的那一行做 Softmax。",
         why: "每个词表项得到一个分数，表示「下一个 token 是它」的证据。训练时对真实下一个词做交叉熵。",
-        diff: m.tied ? "GPT-2/3 绑权，输出头就是嵌入表转置。" : "LLaMA 不绑权，W_LM 独立。"
+        diff: m.tied ? "GPT-2/3 绑权，输出头就是嵌入表转置。" : familyDiffLead(m) + " 不绑权，W_LM 独立。"
       }
     };
     return map[state.moduleId];
@@ -580,7 +681,7 @@
     html += "<h3>核心公式</h3><div class=\"formula\">" + c.f + "</div>";
     html += "<h3>这一步在干什么</h3><p>" + c.what + "</p>";
     html += "<h3>为什么这样设计</h3><p>" + c.why + "</p>";
-    html += "<h3>GPT-2 / GPT-3 / LLaMA 三代差异</h3><p>" + c.diff + "</p>";
+    html += "<h3>GPT-2 / GPT-3 / LLaMA / Qwen 差异</h3><p>" + c.diff + "</p>";
     html += "</div>";
     html += '<div class="drill-nav">' +
       '<button class="btn" id="btn-prev-mod" type="button"' + (idx === 0 ? " disabled" : "") + ">上一模块</button>" +
@@ -639,29 +740,40 @@
 
   function renderModels() {
     var html = "";
-    for (var i = 0; i < MODELS.length; i++) {
-      var item = MODELS[i];
-      html += '<button class="model-chip" type="button" role="tab" data-id="' + item.id + '" aria-selected="' +
-        (item.id === state.modelId ? "true" : "false") + '">' + item.short + "</button>";
+    for (var f = 0; f < FAMILIES.length; f++) {
+      var fam = FAMILIES[f];
+      html += '<div class="model-group" role="group" aria-label="' + fam.label + '">';
+      html += '<span class="model-fam">' + fam.label + "</span>";
+      for (var i = 0; i < MODELS.length; i++) {
+        var item = MODELS[i];
+        if (item.family !== fam.id) continue;
+        html += '<button class="model-chip" type="button" role="tab" data-id="' + item.id + '" aria-selected="' +
+          (item.id === state.modelId ? "true" : "false") + '">' + item.short + "</button>";
+      }
+      html += "</div>";
     }
     document.getElementById("model-switch").innerHTML = html;
     var m = model();
     document.getElementById("model-spec").textContent =
       m.name + " · L=" + m.L + " · d=" + m.d + " · " + m.nQ + "Q/" + m.nKV +
-      "KV · d_head=" + m.dHead + " · d_ff=" + m.dFF + " · V=" + fmt(m.V) + " · ctx=" + fmt(m.ctx) +
-      " · " + m.norm + " · " + m.pos + " · " + m.attn + " · " + m.mlp +
-      (m.tied ? " · Weight Tying" : " · Untied") + (m.bias ? "" : " · no bias");
+      "KV · d_head=" + m.dHead + " · d_ff=" + m.dFF + " · V=" + fmt(m.V) + " · ctx=" + ctxLabel(m) +
+      " · " + m.norm + " · " + m.pos + (m.ropeTheta ? " θ=" + fmt(m.ropeTheta) : "") +
+      " · " + m.attn + " · " + m.mlp +
+      (m.tied ? " · Weight Tying" : " · Untied") +
+      (m.qkvBias ? " · QKV Bias" : "") +
+      (m.qkNorm ? " · QK-Norm" : "") +
+      (m.bias ? "" : (m.qkvBias ? " · W_O no bias" : " · no bias"));
   }
 
   function renderTables() {
     document.getElementById("gen-table").innerHTML =
-      "<thead><tr><th></th><th>GPT-2</th><th>GPT-3</th><th>LLaMA 2 / 3</th></tr></thead><tbody>" +
-      "<tr><td>归一化</td><td>Pre-LN · LayerNorm</td><td>Pre-LN · LayerNorm</td><td>Pre-Norm · RMSNorm</td></tr>" +
-      "<tr><td>位置</td><td>可学习绝对位置</td><td>可学习绝对位置</td><td>RoPE，嵌入后不加 W_P</td></tr>" +
-      "<tr><td>注意力</td><td>稠密 MHA</td><td>稠密与局部带状稀疏交替</td><td>LLaMA 2 为 MHA；LLaMA 3 为 GQA</td></tr>" +
-      "<tr><td>前馈</td><td>GELU，宽 4d</td><td>GELU，宽 4d</td><td>SwiGLU，宽见规格表</td></tr>" +
-      "<tr><td>偏置 / 绑权</td><td>有 bias，Weight Tying</td><td>有 bias，Weight Tying</td><td>无 bias，输出头不绑权</td></tr>" +
-      "<tr><td>上下文</td><td>1024</td><td>2048</td><td>4096 / 8192</td></tr>" +
+      "<thead><tr><th></th><th>GPT-2</th><th>GPT-3</th><th>LLaMA 2 / 3</th><th>Qwen2.5</th><th>Qwen3</th></tr></thead><tbody>" +
+      "<tr><td>归一化</td><td>Pre-LN · LayerNorm</td><td>Pre-LN · LayerNorm</td><td>Pre-Norm · RMSNorm</td><td>Pre-RMSNorm</td><td>Pre-RMSNorm</td></tr>" +
+      "<tr><td>位置</td><td>可学习绝对位置</td><td>可学习绝对位置</td><td>RoPE，嵌入后不加 W_P</td><td>RoPE θ=1,000,000</td><td>RoPE θ=1,000,000</td></tr>" +
+      "<tr><td>注意力</td><td>稠密 MHA</td><td>稠密与局部带状稀疏交替</td><td>LLaMA 2 为 MHA；LLaMA 3 为 GQA</td><td>GQA 7:1 · QKV Bias</td><td>GQA 4:1 · QK-Norm</td></tr>" +
+      "<tr><td>前馈</td><td>GELU，宽 4d</td><td>GELU，宽 4d</td><td>SwiGLU，宽见规格表</td><td>SwiGLU，d_ff=18944</td><td>SwiGLU，d_ff=12288</td></tr>" +
+      "<tr><td>偏置 / 绑权</td><td>有 bias，Weight Tying</td><td>有 bias，Weight Tying</td><td>无 bias，输出头不绑权</td><td>QKV 有 bias，W_O 无；不绑权</td><td>无 QKV bias，QK-Norm；不绑权</td></tr>" +
+      "<tr><td>上下文</td><td>1024</td><td>2048</td><td>4096 / 8192</td><td>32768 · YaRN 128K</td><td>32768 · YaRN 128K</td></tr>" +
       "</tbody>";
 
     var maxB = 0;
@@ -686,14 +798,15 @@
     }
     document.getElementById("kv-board").innerHTML = kv;
 
-    var spec = "<thead><tr><th>模型</th><th>参数</th><th>L</th><th>d</th><th>头</th><th>d_ff</th><th>V</th><th>ctx</th><th>Norm</th><th>位置</th><th>MLP</th><th>绑权</th></tr></thead><tbody>";
+    var spec = "<thead><tr><th>模型</th><th>参数</th><th>L</th><th>d</th><th>头</th><th>d_ff</th><th>V</th><th>ctx</th><th>Norm</th><th>位置</th><th>MLP</th><th>绑权</th><th>注意力细节</th></tr></thead><tbody>";
     for (i = 0; i < MODELS.length; i++) {
       m = MODELS[i];
       spec += "<tr><td>" + m.name + "</td><td class=\"num\">" + m.params + "</td><td class=\"num\">" + m.L +
         "</td><td class=\"num\">" + m.d + "</td><td>" + m.nQ + "Q/" + m.nKV + "KV</td><td class=\"num\">" +
-        fmt(m.dFF) + "</td><td class=\"num\">" + fmt(m.V) + "</td><td class=\"num\">" + fmt(m.ctx) +
+        fmt(m.dFF) + "</td><td class=\"num\">" + fmt(m.V) + "</td><td class=\"num\">" + ctxLabel(m) +
         "</td><td>" + m.norm + "</td><td>" + m.pos + (m.ropeTheta ? " θ=" + fmt(m.ropeTheta) : "") +
-        "</td><td>" + m.mlp + "</td><td>" + (m.tied ? "是" : "否") + "</td></tr>";
+        "</td><td>" + m.mlp + "</td><td>" + (m.tied ? "是" : "否") + "</td><td>" +
+        (m.qkvBias ? "QKV Bias" : (m.qkNorm ? "QK-Norm" : (m.bias ? "有" : "无"))) + "</td></tr>";
     }
     spec += "</tbody>";
     document.getElementById("spec-table").innerHTML = spec;

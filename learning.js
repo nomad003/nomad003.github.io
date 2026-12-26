@@ -1,7 +1,7 @@
 /* 学习栏目数据。页面从这里渲染，改这个文件即可。
  *
  * 栏目字段：
- *   id     锚点（math / llm / infra / agent）
+ *   id     锚点（visual / math / llm / infra / agent）
  *   title  栏目标题，链到对应专栏
  *   href   专栏入口
  *   count  标题右侧的数量，如「8 篇」「33 课」
@@ -16,6 +16,17 @@
  * 新增条目：在对应栏目的 items 里追加一个对象，保存后刷新页面。
  */
 window.LEARNING = [
+  {
+    id: "visual",
+    title: "图解",
+    href: "visual/",
+    count: "1 图解 · 1 专题",
+    blurb: "先看整体结构，再点开矩阵和数据怎么流。",
+    items: [
+      { title: "架构与矩阵数据流", href: "llm/arch-flow.html" },
+      { title: "图解 Pi Agent ↗", href: "https://pi-analysis-apv.pages.dev" }
+    ]
+  },
   {
     id: "math",
     title: "数学",

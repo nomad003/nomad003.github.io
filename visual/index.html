@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="图解：用可切换的架构图看清 GPT-2、GPT-3、LLaMA 与千问 Qwen 的矩阵数据流。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="图解">
+  <meta property="og:description" content="图解：用可切换的架构图看清 GPT-2、GPT-3、LLaMA 与千问 Qwen 的矩阵数据流。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/visual/">
+  <meta property="og:locale" content="zh_CN">
+  <title>图解 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/visual/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="./" class="on" aria-current="page">图解</a>
+        <a href="../math/">数学</a>
+        <a href="../llm/">LLM</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="../agent/">Agent</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="visual-main wide">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">图解</span>
+    </p>
+    <section class="visual-hero">
+      <p class="kicker">
+        <span>图解</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>交互可视化</span>
+      </p>
+      <h1>图解</h1>
+      <p class="lede">把结构画出来，再点进去看矩阵怎么流。这里收本站已经能打开的图解页；长文仍按数学、LLM、AI Infra、Agent 分栏。</p>
+    </section>
+
+    <section class="block" id="featured">
+      <a class="viz-feature" href="../llm/arch-flow.html">
+        <p class="viz-k">主图解</p>
+        <h2>GPT-2 / GPT-3 / LLaMA / Qwen 两级架构图解</h2>
+        <p class="viz-lead">先看宏观数据流，再点选模块展开二维矩阵过程。可切换八个模型，对照 GQA、RoPE、RMSNorm、SwiGLU，以及 Qwen2.5 的 QKV Bias 与 Qwen3 的 QK-Norm。</p>
+        <div class="note-chips">
+          <span class="note-chip">GPT-2</span>
+          <span class="note-chip">GPT-3</span>
+          <span class="note-chip">LLaMA</span>
+          <span class="note-chip">Qwen</span>
+        </div>
+      </a>
+    </section>
+
+    <section class="block" id="catalog">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">Catalog</p>
+          <h2>全部图解</h2>
+        </div>
+      </div>
+      <div class="pillar-grid">
+        <article class="pillar live" id="llm-arch">
+          <p class="pillar-k">LLM · 已发布</p>
+          <h2>架构与矩阵数据流</h2>
+          <p class="pillar-lead">同一套两级浏览器，覆盖 GPT-2、GPT-3、LLaMA 与千问。</p>
+          <ul class="chapters">
+            <li><a href="../llm/arch-flow.html"><span class="ch-k">图解</span><span class="ch-t">GPT-2 / GPT-3 / LLaMA / Qwen 架构与矩阵数据流</span><p class="ch-n">Level 1 看整体模块，Level 2 展开嵌入、注意力、前馈、残差与输出。LLM 专栏仍保留同一入口。</p></a></li>
+          </ul>
+        </article>
+        <article class="pillar live" id="agent-pi">
+          <p class="pillar-k">Agent · 专题</p>
+          <h2>图解 Pi Agent</h2>
+          <p class="pillar-lead">开源项目 pi 的架构图解，发布在独立站点。</p>
+          <ul class="chapters">
+            <li><a href="https://pi-analysis-apv.pages.dev" rel="noreferrer"><span class="ch-k">专题</span><span class="ch-t">图解 Pi Agent ↗</span><p class="ch-n">Pi CLI / Pi Durable / Pi Roam 三大框架架构与 v1.10.0 源码。</p></a></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">图解</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+</body>
+</html>
