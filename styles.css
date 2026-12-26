@@ -656,6 +656,7 @@ a.note-chip:hover {
     left: 16px;
     right: 16px;
     width: auto;
+    min-width: 0;
   }
   .nav-drop-card {
     min-width: 0;

@@ -147,6 +147,7 @@
 
   var hoverMq = window.matchMedia("(hover: hover) and (pointer: fine)");
   var openItem = null;
+  var pinnedItem = null;
   var closeTimer = 0;
 
   function esc(value) {
@@ -242,7 +243,10 @@
       if (except && items[i] === except) continue;
       setOpen(items[i], false);
     }
-    if (!except) openItem = null;
+    if (!except) {
+      openItem = null;
+      pinnedItem = null;
+    }
   }
 
   function setOpen(item, open) {
@@ -255,8 +259,17 @@
     if (open) {
       openItem = item;
       placeDrop(item);
+      revealCurrent(item);
     } else if (openItem === item) {
       openItem = null;
+      if (pinnedItem === item) pinnedItem = null;
+    }
+  }
+
+  function revealCurrent(item) {
+    var current = item.querySelector(".nav-drop a.is-current");
+    if (current && current.scrollIntoView) {
+      current.scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -267,7 +280,7 @@
     drop.style.left = "";
     drop.style.right = "";
     card.style.maxWidth = "";
-    if (window.matchMedia("(max-width: 860px)").matches) return;
+    if (window.matchMedia("(max-width: 1100px)").matches) return;
     var rect = card.getBoundingClientRect();
     var pad = 12;
     if (rect.right > window.innerWidth - pad) {
@@ -330,6 +343,7 @@
     if (!hoverMq.matches) return;
     window.clearTimeout(closeTimer);
     closeTimer = window.setTimeout(function () {
+      if (pinnedItem) return;
       closeAll();
     }, 140);
   });
@@ -338,10 +352,15 @@
     var caret = event.target.closest ? event.target.closest(".nav-caret") : null;
     if (!caret) return;
     event.preventDefault();
+    event.stopPropagation();
     var item = caret.closest(".nav-item");
-    var willOpen = !item.classList.contains("is-open");
+    if (pinnedItem === item) {
+      closeAll();
+      return;
+    }
     closeAll();
-    setOpen(item, willOpen);
+    pinnedItem = item;
+    setOpen(item, true);
   });
 
   nav.addEventListener("focusin", function (event) {
