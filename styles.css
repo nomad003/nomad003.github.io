@@ -460,6 +460,7 @@ a.note-chip:hover {
 }
 .proj-row + .proj-row { border-top: 1px solid var(--border); }
 .proj-name {
+  grid-column: 1;
   font-weight: 620;
   color: var(--text);
   text-decoration: none;
@@ -468,12 +469,16 @@ a.note-chip:hover {
 }
 .proj-name:hover { color: var(--accent); }
 .proj-desc {
+  grid-column: 2;
   color: var(--text-2);
   font-size: var(--fs-2);
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.proj-desc:empty { display: none; }
 .proj-tag {
+  grid-column: 3;
+  justify-self: end;
   color: var(--text-3);
   font-size: var(--fs-1);
   text-decoration: none;
@@ -553,6 +558,7 @@ a.note-chip:hover {
     gap: 4px 12px;
   }
   .proj-desc { grid-column: 1 / -1; }
+  .proj-tag { grid-column: 2; }
 }
 
 /* Math and model notes: overview and article pages. Same paper, type, and indigo. */
