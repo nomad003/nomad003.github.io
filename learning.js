@@ -29,7 +29,7 @@ window.LEARNING = [
   },
   {
     id: "llm",
-    title: "大模型原理",
+    title: "LLM",
     href: "llm/",
     count: "3 篇 · 1 图解",
     blurb: "结构、训练，以及模型为什么能工作。",
