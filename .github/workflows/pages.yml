@@ -38,7 +38,14 @@ jobs:
           test -f agent/index.html
           test -f agent/agent.js
           test -f agent/security-sandbox.html
+          test -f agent/virtualization-to-sandbox.html
           test -f agent/five-year-papers.html
+          test -f agent/assets/virtualization-to-sandbox/00-evolution-overview.png
+          test -f agent/assets/virtualization-to-sandbox/01-os-process.png
+          test -f agent/assets/virtualization-to-sandbox/02-traditional-vm.png
+          test -f agent/assets/virtualization-to-sandbox/03-container-runc.png
+          test -f agent/assets/virtualization-to-sandbox/04-gvisor-vs-microvm.png
+          test -f agent/assets/virtualization-to-sandbox/05-agent-sandbox.png
           test -f visual/index.html
           test -f visual/agent-sandbox.html
           test -f visual/agent-sandbox.js
@@ -55,7 +62,7 @@ jobs:
               "#5b63d3", "图解", "数学", "LLM", "AI Infra", "Agent", "关于我",
               "https://pi-analysis-apv.pages.dev", "图解 Pi Agent", "visual/", "infra/", "agent/",
               "llm/arch-flow.html", "visual/agent-sandbox.html", "图解 Agent Sandbox",
-              "安全与沙箱", "近五年论文全景", "data/github-repos.json",
+              "安全与沙箱", "从虚拟化到 Agent Sandbox", "近五年论文全景", "data/github-repos.json",
           ]
           for item in required:
               if item not in text:

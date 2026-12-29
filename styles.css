@@ -698,6 +698,9 @@ a.note-chip:hover {
 .visual-main.wide {
   max-width: var(--page);
 }
+.agent-main.illustrated {
+  max-width: 980px;
+}
 
 .crumb {
   display: flex;
@@ -1021,6 +1024,51 @@ a.note-chip:hover {
 }
 .toc a { color: var(--text-2); }
 .toc a:hover { color: var(--accent); }
+
+.article .fig {
+  margin: 16px 0 22px;
+  padding: 0;
+  max-width: 100%;
+  background: #f7f6f3;
+  border: 1px solid var(--border);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+.article .fig a {
+  display: block;
+  line-height: 0;
+}
+.article .fig img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  background: #f7f6f3;
+}
+.article .fig figcaption {
+  margin: 0;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: var(--fs-1);
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+:root[data-theme="dark"] .article .fig {
+  border-color: var(--border-2);
+}
+:root[data-theme="dark"] .article .fig figcaption {
+  border-top-color: var(--border-2);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .article .fig {
+    border-color: var(--border-2);
+  }
+  :root:not([data-theme]) .article .fig figcaption {
+    border-top-color: var(--border-2);
+  }
+}
 
 .callout,
 .example,
