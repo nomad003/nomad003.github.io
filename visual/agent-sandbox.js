@@ -1,322 +1,257 @@
 (function () {
-  var LAYERS = [
+  var TOC = [
     {
-      id: "access",
-      idx: "1",
-      title: "应用接入",
-      sub: "SDK、Sandbox API、业务入口",
-      duty: "把创建环境、执行命令、读写文件、连接终端和查询状态，收成 Agent 或上层服务能调用的接口。",
-      up: "面向业务应用、Agent 产品和运维入口。",
-      down: "把生命周期请求交给控制面，把执行请求按实例标识路由到对应沙箱。",
-      not: "不直接创建虚拟机或容器，也不在这一层解释客户机里的系统调用。"
+      id: "place",
+      title: "01 位置与拓扑",
+      items: [
+        { id: "fig-stack", title: "五层架构" },
+        { id: "fig-topo", title: "双拓扑对比" }
+      ]
     },
     {
-      id: "infer",
-      idx: "2",
-      title: "模型推理",
-      sub: "Model Inference",
-      duty: "把输入上下文转成模型输出，包括文本、工具调用意图和下一步动作建议。",
-      up: "接收 Harness 整理好的上下文、工具描述和历史观察。",
-      down: "只返回模型结果。真正改文件、起进程、开端口，要等 Harness 把动作交给 Sandbox。",
-      not: "不持有工作区，也不负责隔离不可信代码。"
+      id: "isolate",
+      title: "02 四种隔离边界",
+      items: [
+        { id: "fig-iso", title: "四列对比" },
+        { id: "fig-syscall", title: "系统调用剖面" }
+      ]
     },
     {
-      id: "harness",
-      idx: "3",
-      title: "Agent Harness",
-      sub: "循环、上下文、工具调度",
-      duty: "组织模型调用、任务循环、上下文管理和工具调度。它决定何时创建沙箱、何时执行命令、何时把输出写回上下文。",
-      up: "对接应用会话和模型推理。",
-      down: "通过 Sandbox SDK / API 申请执行环境，并提交命令、文件和终端请求。",
-      not: "Harness 本身不是隔离边界。不可信代码是否碰到宿主机，取决于它把执行放到哪一层。"
+      id: "exec",
+      title: "03 工具执行全链路",
+      items: [
+        { id: "fig-exec", title: "控制面与执行面" },
+        { id: "fig-guest", title: "Guest Agent 对比" }
+      ]
     },
     {
-      id: "sandbox",
-      idx: "4",
-      title: "Agent Sandbox",
-      sub: "控制面、实例、Guest Agent、工作区",
-      duty: "为任务、会话或 Agent 实例提供可编程计算环境。控制面管调度、模板、配额和预热池；Guest Agent 管沙箱内的进程、文件和终端。",
-      up: "向 Harness 暴露生命周期接口和执行接口。",
-      down: "调用节点运行时创建隔离环境，并准备磁盘、网络和客户机内执行服务。",
-      not: "Sandbox 产品不等于某一种运行时。同一套执行接口下面，可以是原生进程、容器、gVisor 或 MicroVM。"
-    },
-    {
-      id: "runtime",
-      idx: "5",
-      title: "隔离运行时与基础资源",
-      sub: "内核 / VMM、存储、网络",
-      duty: "落实真正的隔离单位：受限进程、容器，或带独立 Guest Kernel 的虚拟机。同时提供镜像、快照、工作区和网络策略。",
-      up: "接受节点编排服务的创建、挂载、暂停和释放请求。",
-      down: "使用宿主机 CPU、内存、磁盘和网卡。MicroVM 路径上还会经过 KVM、VirtIO 和 Jailer。",
-      not: "运行时只提供计算隔离。文件属于哪个会话、释放后如何保存，仍由平台存储和状态管理负责。"
+      id: "life",
+      title: "04 生命周期与产品",
+      items: [
+        { id: "fig-life", title: "状态机与状态解耦" },
+        { id: "fig-matrix", title: "2026 产品矩阵" }
+      ]
     }
   ];
+
+  var LAYERS = {
+    access: {
+      title: "应用接入",
+      tag: "第 1 层",
+      body: "把创建环境、执行命令、读写文件收成 SDK / Sandbox API。",
+      note: "不创建虚拟机，也不解释客户机系统调用。"
+    },
+    infer: {
+      title: "模型推理",
+      tag: "第 2 层",
+      body: "把上下文转成文本或工具调用意图。",
+      note: "不持有工作区，真正改文件要等 Harness 把动作交给 Sandbox。"
+    },
+    harness: {
+      title: "Agent Harness",
+      tag: "第 3 层",
+      body: "组织循环、上下文和工具调度，决定何时创建沙箱、何时执行。",
+      note: "Harness 本身不是隔离边界。"
+    },
+    sandbox: {
+      title: "Agent Sandbox",
+      tag: "第 4 层",
+      body: "控制面管调度与预热；Guest Agent 管进程、文件和终端。",
+      note: "同一套执行接口下面，可以是容器、gVisor 或 MicroVM。"
+    },
+    runtime: {
+      title: "隔离运行时与宿主机",
+      tag: "第 5 层",
+      body: "落实受限进程、容器，或带 Guest Kernel 的虚拟机。",
+      note: "MicroVM 路径还会经过 KVM、VirtIO 和 Jailer。"
+    }
+  };
 
   var TOPO = {
     call: {
       title: "Agent Call Sandbox",
-      note: "Harness 留在沙箱外，把 Sandbox 当成远程工具执行环境。模型循环和不可信执行分属两个生命周期。",
-      nodes: [
-        { title: "Agent Harness", sub: "循环、上下文、工具调度，运行在沙箱外", hot: true },
-        { title: "Sandbox API", sub: "按实例标识路由命令、文件和终端请求", hot: false },
-        { title: "Sandbox 实例", sub: "Guest Agent + 工作区 + 隔离运行时", hot: true }
-      ],
-      cols: "cols-3",
-      metrics: [
-        { k: "延迟", v: "每次工具调用多一跳远程执行。流式输出能缩短等待，但跨进程边界还在。" },
-        { k: "爆炸半径", v: "Harness 与不可信代码分开。沙箱失陷时，编排进程和会话上下文不一定一起丢掉。" },
-        { k: "状态位置", v: "工作区、后台进程留在沙箱内；对话上下文和工具决策留在 Harness。" },
-        { k: "典型场景", v: "通用任务 Agent、一次会话并行多个沙箱、Harness 需要独立扩缩。" }
-      ]
+      tag: "Harness 在墙外",
+      body: "Harness 把 Sandbox 当远程工具环境。工具调用跨过虚线墙。",
+      note: "爆炸半径较小；每次工具调用多一跳远程执行。"
     },
-    in: {
+    inn: {
       title: "Agent In Sandbox",
-      note: "完整 Agent 实例进入沙箱。Harness、工具进程和工作区共享同一生命周期。外部管理面仍可通过 Guest Agent 观察和控制实例。",
-      nodes: [
-        { title: "外部控制面", sub: "仍负责创建、暂停、恢复和销毁", hot: false },
-        { title: "Sandbox 内部", sub: "Harness + 本地工具 + 工作区同处一个隔离环境", hot: true }
-      ],
-      cols: "cols-2",
-      metrics: [
-        { k: "延迟", v: "一部分工具可以直接走本地系统调用，少一次远程命令往返。" },
-        { k: "爆炸半径", v: "Harness 与执行环境同生共死。沙箱被攻破时，Agent 进程也在同一边界内。" },
-        { k: "状态位置", v: "进程、文件、终端和部分 Agent 状态更集中，暂停恢复时要一起考虑。" },
-        { k: "典型场景", v: "需要长时间驻留、频繁本地操作的 Coding Agent 或完整计算机操作任务。" }
-      ]
+      tag: "Harness 在墙内",
+      body: "Harness、本地工具和工作区共享同一隔离环境，经出口网关访问模型。",
+      note: "本地工具延迟更低；沙箱失陷时 Agent 进程也在同一边界内。"
     }
   };
 
   var RUNTIMES = {
     native: {
       title: "OS 原生",
-      layers: [
-        { title: "命令 / Agent 进程", sub: "bubblewrap、Landlock、seccomp；macOS 上常见 Seatbelt", bound: false },
-        { title: "宿主机内核", sub: "系统调用仍由同一内核处理", bound: true },
-        { title: "宿主机资源", sub: "复用本机目录、工具链和网络代理", bound: false }
-      ],
-      facts: [
-        { k: "信任边界 / 攻击面", v: "边界落在进程权限、挂载视图和网络代理。正常运行仍要把一批系统调用开放给应用，内核缺陷会直接碰到宿主机。" },
-        { k: "内核", v: "共享宿主机内核。没有独立 Guest Kernel。" },
-        { k: "系统调用路径", v: "应用 → 宿主机内核。seccomp 在入口过滤调用号和参数，LSM / Landlock / Seatbelt 再检查具体资源。" },
-        { k: "冷启动", v: "不必准备完整容器或虚拟机，环境准备开销最低。适合本机已有工具链的命令执行。" },
-        { k: "内存开销", v: "接近普通受限进程，没有 Guest 内核和 VMM 的固定成本。" },
-        { k: "多租户 / 存储", v: "更适合本地 Coding Agent 和已有操作系统上的权限管理。跨租户不可信代码通常不够。" }
-      ]
+      tag: "共享宿主机内核",
+      body: "信任墙落在进程权限、挂载视图和 seccomp。系统调用仍进同一内核。",
+      note: "冷启动最低，跨租户不可信代码通常不够。"
     },
     runc: {
-      title: "runc 标准容器",
-      layers: [
-        { title: "容器进程", sub: "镜像 RootFS + 应用", bound: false },
-        { title: "Namespace / cgroups / seccomp", sub: "视图隔离、额度限制、调用过滤", bound: true },
-        { title: "宿主机内核", sub: "所有容器共享同一内核", bound: true },
-        { title: "宿主机资源", sub: "containerd / shim 管生命周期，内核持续实施隔离", bound: false }
-      ],
-      facts: [
-        { k: "信任边界 / 攻击面", v: "Namespace 划分可见资源，cgroups 限制用量，Capabilities 和 seccomp 收权。隔离效果取决于宿主机内核、运行时配置和工作负载权限。" },
-        { k: "内核", v: "共享宿主机内核。容器里的解释器和动态库可以不同，系统调用仍由同一内核处理。" },
-        { k: "系统调用路径", v: "应用 → 宿主机内核。kubelet 经 CRI 到 containerd，再由 runc 落实 Namespace、cgroups 和安全限制。" },
-        { k: "冷启动", v: "容器生态成熟，镜像复用方便，执行环境开销通常低于用户态内核和虚拟机。" },
-        { k: "内存开销", v: "主要是容器进程和页缓存，没有额外 Guest 内核。" },
-        { k: "多租户 / 存储", v: "适合已有容器基础设施的内部任务。两个沙箱即使目录视图独立，仍可能挂到同一份可写存储。" }
-      ]
+      title: "runc 容器",
+      tag: "共享宿主机内核",
+      body: "Namespace 划分视图，cgroups 限额，seccomp 过滤调用。内核仍是同一份。",
+      note: "镜像复用方便；两个沙箱仍可能挂到同一份可写存储。"
     },
     gvisor: {
       title: "gVisor",
-      layers: [
-        { title: "应用进程", sub: "看到的是 Sentry 提供的 Linux 接口", bound: false },
-        { title: "Sentry 用户态内核", sub: "处理大部分系统调用，维护进程、内存、文件系统和网络抽象", bound: true },
-        { title: "Gofer / 受限宿主机接口", sub: "文件访问经 Gofer；需要真实资源时才向宿主机申请", bound: true },
-        { title: "宿主机内核", sub: "Sentry 自身仍是宿主机进程，可再套 Namespace 和 seccomp", bound: false }
-      ],
-      facts: [
-        { k: "信任边界 / 攻击面", v: "应用系统调用先进入 Sentry，不再直接面对完整宿主机内核接口。Sentry 和 Gofer 成为新的关键实现面。" },
-        { k: "内核", v: "应用侧由用户态应用内核处理。宿主机内核仍在，但不直接承接应用的大部分系统调用。" },
-        { k: "系统调用路径", v: "应用 → Sentry。Platform 可用 systrap 或 KVM 截获执行；即便走 KVM，系统调用仍由 Sentry 处理，而不是 Guest Kernel。" },
-        { k: "冷启动", v: "保留 OCI 运行时入口，可接入现有容器调度。启动和运行成本高于 runc，通常低于完整虚拟机。" },
-        { k: "内存开销", v: "每个沙箱多一个 Sentry，以及可能的 Gofer。Directfs 可减少部分跨进程文件开销。" },
-        { k: "多租户 / 存储", v: "适合需要比普通容器更强隔离、又想留在容器体系里的工作负载。特殊内核接口和 syscall 密集任务要单独验证兼容性与 I/O。" }
-      ]
+      tag: "Sentry 用户态内核",
+      body: "应用系统调用先进入 Sentry。文件访问经 Gofer，再向宿主机申请。",
+      note: "比普通容器更厚的墙，仍留在 OCI 运行时入口里。"
     },
     microvm: {
-      title: "MicroVM",
-      layers: [
-        { title: "Guest 应用", sub: "系统调用由 Guest Kernel 处理", bound: false },
-        { title: "Guest Kernel + VirtIO", sub: "独立内核、虚拟磁盘、虚拟网卡、vsock", bound: true },
-        { title: "Firecracker / Kata VMM + KVM", sub: "vCPU 线程执行客户机代码，设备请求可能触发 VM Exit", bound: true },
-        { title: "Jailer 约束下的宿主机", sub: "非特权 UID、独立挂载视图、seccomp 过滤 VMM 进程", bound: true }
-      ],
-      facts: [
-        { k: "信任边界 / 攻击面", v: "第一道边界是硬件虚拟化：客户机碰不到宿主机内核的完整接口。第二道边界是 Jailer 和 seccomp，用来限制 VMM 进程在设备实现出问题时能碰到什么。" },
-        { k: "内核", v: "每台 MicroVM 有独立 Guest Kernel。Kata 通常一台虚拟机对应一个 Pod，Pod 内容器仍共享该 Guest Kernel。" },
-        { k: "系统调用路径", v: "普通系统调用在客户机内完成。访问虚拟设备时，KVM 可能 VM Exit；能在宿主机内核处理的由 KVM 直接恢复，需要用户态模拟的才回到 VMM。VirtIO 用共享内存队列和 ioeventfd 减少这类切换。Jailer 在启动 Firecracker 前完成 cgroups、命名空间和权限收缩。" },
-        { k: "冷启动", v: "Firecracker 直接加载内核、精简设备模型，比通用虚拟机轻。平台交付时间还取决于 RootFS、网络、Guest Agent 就绪检查；Warm Pool 和快照恢复会改变这条路径。" },
-        { k: "内存开销", v: "要同时看虚拟机配置内存、实际占用物理页，以及 VMM 进程自身开销。按需分配时，配置 512 MiB 不等于立刻占满 512 MiB。" },
-        { k: "多租户 / 存储", v: "适合来源不确定的代码和跨租户任务。独立内核解决不了共享可写存储：两台虚拟机挂同一份数据，仍然能互相影响。" }
-      ]
+      title: "MicroVM / Firecracker",
+      tag: "Guest Kernel + KVM",
+      body: "第一道墙是硬件虚拟化；第二道墙是 Jailer 对 VMM 进程的约束。",
+      note: "适合来源不确定的代码。独立内核解决不了共享可写存储。"
     }
   };
 
-  var STEPS = [
-    {
-      id: "harness",
-      title: "Harness 发出工具调用",
-      sub: "命令、文件或终端请求",
-      detail: "模型决定要跑一段脚本、读一个产物或打开终端后，Harness 通过 Sandbox 接口提交请求。对 Agent 来说，这一层屏蔽了底下是容器、gVisor 还是 MicroVM。"
+  var SYSCALL = {
+    native: {
+      title: "OS 原生剖面",
+      tag: "共享宿主机内核",
+      body: "应用 → Namespace / cgroups / seccomp → 宿主机内核。",
+      note: "LSM / Landlock / Seatbelt 再检查具体资源。"
     },
-    {
-      id: "route",
-      title: "平台按实例路由",
-      sub: "生命周期与执行分流",
-      detail: "创建、暂停、恢复、销毁走控制面。已经运行的实例，其命令和文件请求按 sandbox 标识找到计算节点，再转到 Guest Agent。E2B 的公开路径里，这类执行请求经 client-proxy 和节点代理到达 envd。"
+    runc: {
+      title: "runc 剖面",
+      tag: "共享宿主机内核",
+      body: "容器进程 → 共享宿主机内核。运行时只负责落实隔离配置。",
+      note: "kubelet 经 CRI 到 containerd，再由 runc 落实 Namespace 与限制。"
     },
-    {
-      id: "guest",
-      title: "Guest Agent 接手",
-      sub: "常驻执行服务",
-      detail: "Guest Agent 是沙箱内的常驻进程。MicroVM 里它通常随 Guest 启动；容器里它可以打进镜像，或由节点运行时注入。它把远程请求翻译成进程、PTY 和文件系统操作。"
+    gvisor: {
+      title: "gVisor 剖面",
+      tag: "Sentry + Gofer",
+      body: "应用 → Sentry → Gofer / 受限宿主机接口 → 宿主机内核。",
+      note: "即便 Platform 走 KVM，系统调用仍由 Sentry 处理。"
     },
-    {
-      id: "os",
-      title: "落到进程 / PTY / 文件",
-      sub: "fork、execve、pipe、PTY、文件系统",
-      detail: "启动程序时配置 cwd、环境变量和 UID/GID。普通命令用 Pipe 接 stdin/stdout/stderr；交互程序分配 PTY。文件接口与任务进程看到的是同一工作区，后续步骤可以继续读这些产物。"
-    },
-    {
-      id: "stream",
-      title: "流式结果回到 Harness",
-      sub: "启动、输出、退出事件",
-      detail: "执行服务需要及时读走 Pipe，否则缓冲区写满会和 wait 互相卡住。长任务适合流式返回日志。请求超时和进程超时是两件事：连接断开后，原进程可能还在，应优先用原句柄查询，而不是直接重提同一条命令。"
+    microvm: {
+      title: "MicroVM 剖面",
+      tag: "Guest Kernel + KVM + Jailer",
+      body: "Guest App → Guest Kernel → VirtIO / ioeventfd → KVM → Firecracker，外包 Jailer。",
+      note: "普通系统调用在客户机内完成；设备访问才可能 VM Exit。"
     }
-  ];
+  };
 
-  var GUEST = {
-    proc: {
-      title: "进程启动与流式 stdout / stderr",
-      body: [
-        "Guest Agent 收到执行请求后，通常先 fork 或 clone，再在子进程里 execve。调用方可以给出明确的可执行文件和参数，也可以提交带重定向、管道和变量展开的 Shell 字符串。",
-        "进程启动后，服务要记下句柄、状态和输入输出端点。PID 会受 Namespace 限制，退出后还可能复用，所以对外更稳妥的是独立执行编号。",
-        "stdout 和 stderr 经 Pipe 读出后封装成远程消息。一次输出事件不一定对应程序的一次 write，调用方要按消息类型和顺序拼接。"
-      ]
+  var EXEC = {
+    life: {
+      title: "Lifecycle API",
+      tag: "控制面",
+      body: "create / pause / resume / destroy 走控制面和节点编排，不进 Guest Agent。",
+      note: "Firecracker 场景下，编排服务走 VMM 管理接口。"
     },
-    fgbg: {
-      title: "前台执行与后台执行",
-      body: [
-        "这里的前台、后台，指的是调用方是否等待进程结束，和终端里的前台进程组不是同一层概念。",
-        "前台执行会等到退出码。后台执行在进程起来后就返回句柄，后续再查状态、取日志、写输入或终止。Web 服务和长时间构建通常走后台。",
-        "后台任务的输出连接结束，不等于进程结束。取消时如果只杀掉最外层 Shell，子进程可能还在，所以常用独立进程组或 cgroups 覆盖整组任务进程。"
-      ]
+    harness: {
+      title: "Harness 发出工具调用",
+      tag: "数据面",
+      body: "模型决定跑脚本、读产物或开终端后，Harness 提交执行请求。",
+      note: "对 Agent 来说，这一层屏蔽底下是容器还是 MicroVM。"
+    },
+    route: {
+      title: "Execution API 路由",
+      tag: "数据面",
+      body: "按 sandbox 标识找到计算节点，再转到 Guest Agent。",
+      note: "E2B 公开路径里，执行请求经 client-proxy 和节点代理到达 envd。"
+    },
+    guest: {
+      title: "Guest Agent",
+      tag: "沙箱内",
+      body: "常驻执行服务，把远程请求翻译成进程、PTY 和文件系统操作。",
+      note: "MicroVM 里通常随 Guest 启动；容器里可打进镜像或由运行时注入。"
+    },
+    proc: {
+      title: "Process & SSE Stream",
+      tag: "沙箱内",
+      body: "fork / execve 后经 Pipe 读 stdout / stderr，再流式回到 Harness。",
+      note: "请求超时和进程超时是两件事。"
+    },
+    job: {
+      title: "Background Jobs",
+      tag: "沙箱内",
+      body: "后台执行在进程起来后返回句柄，后续再查状态、取日志或终止。",
+      note: "取消时要用进程组或 cgroups 覆盖整组任务。"
     },
     pty: {
-      title: "PTY 与 Pipe",
-      body: [
-        "Pipe 适合普通命令，能分开采集 stdout 和 stderr。它没有窗口尺寸、作业控制和终端按键语义。",
-        "PTY 是一对 Master / Slave。交互式 Shell 的标准流接到 Slave，Guest Agent 持有 Master。远程侧通常再用 WebSocket 把按键和输出接起来。",
-        "Ctrl+C 在默认 termios 下会变成发给前台进程组的 SIGINT；窗口变化会发 SIGWINCH。接到同一 Slave 的 stdout 和 stderr 会合成一条终端字节流。"
-      ]
-    },
-    shell: {
-      title: "有状态 Shell 会话",
-      body: [
-        "如果每次命令都新起一个 Shell，上一次 cd 和 export 不会自动带到下一次。会话机制要在多次执行之间保住工作目录和环境变量。",
-        "一种做法是复用同一个长期 Shell，把命令依次写入 stdin，并用完成标记识别一次命令的结束。同一会话通常要串行处理，避免输入互相干扰。",
-        "另一种做法是由执行服务保存 cwd 和环境变量，每次仍启动新 Shell，再把状态恢复回去。OpenSandbox 公开实现走的是这条路：能延续目录和环境变量，但上一轮进程里的普通变量和函数不会自然留下。Code Interpreter 则要把状态留在解释器进程内存里。"
-      ]
+      title: "PTY / Stateful Shell",
+      tag: "沙箱内",
+      body: "交互程序分配 PTY；有状态 Shell 要保住 cwd 和环境变量。",
+      note: "Ctrl+C 会变成发给前台进程组的 SIGINT。"
     },
     file: {
-      title: "文件读写、路径与监听",
-      body: [
-        "Harness 在沙箱外时，通常不能直接打开沙箱里的文件。上传、下载、目录管理和属性查询由 Guest Agent 的文件接口完成，任务进程再按同一工作区路径访问。",
-        "远程路径限制挡不住任务进程自己的系统调用。真正的访问范围还要靠运行身份、文件系统权限和底层隔离一起收。",
-        "大文件适合流式读写。需要完整替换时，可先写临时文件再原子重命名。inotify 能报告创建、修改、移动和删除，但事件本身不携带文件内容。"
-      ]
+      title: "File I/O",
+      tag: "沙箱内",
+      body: "上传、下载、目录管理由 Guest Agent 完成，任务进程看到同一工作区。",
+      note: "远程路径限制挡不住任务进程自己的系统调用。"
     }
   };
 
-  var IMPLS = {
+  var GUEST = {
     e2b: {
       title: "E2B envd",
-      note: "生命周期和执行面分开。Control Plane 与节点 Orchestrator 管 Firecracker 虚拟机；Guest 里的 envd 管进程和文件。",
-      cols: "cols-3",
-      nodes: [
-        { title: "Control Plane / Orchestrator", sub: "创建、暂停、恢复、销毁 MicroVM", hot: false },
-        { title: "client-proxy → 节点代理", sub: "按沙箱标识把执行请求送到 Guest", hot: false },
-        { title: "envd", sub: "Go 实现，通常由 systemd 拉起；公开默认端口 49983", hot: true }
-      ],
-      points: [
-        "Process Service 走 Connect RPC，覆盖启动、流式输出、后台执行、信号和 PTY。",
-        "Filesystem Service 提供目录、属性和变化监听；上传下载走 HTTP。",
-        "另有 /init 和 Health Check，供节点侧做实例初始化和存活检查。"
-      ]
+      tag: "Guest 执行面",
+      body: "Control Plane 管 MicroVM；envd 在 Guest 里管进程和文件。",
+      note: "Process 走 Connect RPC；上传下载走 HTTP。默认端口 49983。"
     },
     opensandbox: {
       title: "OpenSandbox execd",
-      note: "开放协议、可扩展后端。生命周期服务在外部创建容器或其他隔离环境，execd 在沙箱内执行命令和文件操作。公开默认端口 44772。",
-      cols: "cols-2",
-      nodes: [
-        { title: "生命周期服务 + Runtime", sub: "可把 execd 注入容器，或预置进虚拟机镜像", hot: false },
-        { title: "execd", sub: "按执行对象拆接口，而不是只围着单一进程服务转", hot: true }
-      ],
-      points: [
-        "/command 管普通命令的前台和后台；/session 维护多次命令共享的 cwd 和环境变量。",
-        "/code 借助 Jupyter 内核做有状态代码执行；/pty 建立交互式终端。",
-        "前台命令和代码执行用 SSE 回流式结果，终端走 WebSocket。Health Check 与 Readiness Check 分开。"
-      ]
+      tag: "Guest 执行面",
+      body: "生命周期服务在外部创建环境；execd 按执行对象拆接口。",
+      note: "/command、/session、/code、/pty。默认端口 44772。"
     },
     cube: {
-      title: "CubeSandbox cube-agent + envd",
-      note: "MicroVM 里再跑容器。容器管理和面向 Agent 的任务执行拆成两个组件。",
-      cols: "cols-3",
-      nodes: [
-        { title: "CubeShim", sub: "宿主机经 vsock 和 ttRPC 管理 Guest", hot: false },
-        { title: "cube-agent", sub: "源自 Kata 的 Guest 管理组件，以 PID 1 运行", hot: true },
-        { title: "任务容器中的 envd", sub: "命令、终端、文件；可复用 E2B 开源 envd 以兼容其 SDK", hot: true }
-      ],
-      points: [
-        "cube-agent 负责虚拟机内部的容器和进程管理。",
-        "envd 运行在任务容器内部，承接 Agent 侧执行请求。",
-        "CubeProxy 把执行请求转到容器中的 envd。这样换虚拟化实现时，仍可复用已有执行服务和协议。"
-      ]
+      title: "CubeSandbox",
+      tag: "双组件执行面",
+      body: "cube-agent 以 PID 1 管 Guest 内容器；任务容器里的 envd 承接 Agent 请求。",
+      note: "CubeShim 经 vsock / ttRPC 管理 Guest。"
     }
   };
 
-  var LIFE = [
-    {
-      id: "template",
+  var LIFE = {
+    template: {
       title: "Template",
-      sub: "预置环境",
-      detail: "把内核、RootFS、解释器、依赖和 Guest Agent 提前做进模板。同一模板可以拉起多个实例，但身份、凭证、工作区和环境变量仍要按实例初始化。"
+      tag: "存储平面先就位",
+      body: "内核、RootFS、依赖和 Guest Agent 提前做进模板。",
+      note: "身份、凭证和工作区仍要按实例初始化。"
     },
-    {
-      id: "warm",
+    warm: {
       title: "Warm Pool",
-      sub: "预热实例",
-      detail: "Guest Kernel 和 Guest Agent 可以在用户申请之前就起来。实例分配出去之后，再做会话级初始化。Health Check 看服务是否活着，Readiness Check 看它是否已经能接任务。"
+      tag: "计算可预热",
+      body: "Guest Kernel 和 Guest Agent 可以在用户申请前就起来。",
+      note: "Health Check 看活着，Readiness Check 看能否接任务。"
     },
-    {
-      id: "run",
+    run: {
       title: "Running",
-      sub: "占用计算",
-      detail: "实例处于可执行状态。Harness 提交命令、读写文件、连接终端。后台进程和中间文件会成为后续工具调用的输入。"
+      tag: "占用计算",
+      body: "实例可执行。后台进程和中间文件会成为后续工具调用的输入。",
+      note: "计算节点被会话占住，直到 Pause 或 Destroy。"
     },
-    {
-      id: "pause",
+    pause: {
       title: "Pause",
-      sub: "内存 / 磁盘快照",
-      detail: "会话还要保留，但计算可以先释放。Pause 配合内存快照或磁盘快照，把工作区和运行状态从当前节点占用里拆出来。E2B 材料里写到的快照恢复和 CoW，服务的就是这条路径。"
+      tag: "计算与状态解耦",
+      body: "会话保留，计算释放。内存 / 磁盘快照写入存储平面。",
+      note: "E2B 材料里的快照恢复和 CoW，服务的就是这条路径。"
     },
-    {
-      id: "resume",
+    resume: {
       title: "Resume",
-      sub: "恢复会话",
-      detail: "从快照或预热实例恢复后，还要重新接上工作区、网络和 Guest Agent。多轮对话产生较多交付文件时，恢复耗时会变得敏感，平台需要按完整就绪时间测量，而不是只看 VMM 启动。"
+      tag: "从快照回到计算",
+      body: "从快照或预热实例恢复后，还要重新接上工作区、网络和 Guest Agent。",
+      note: "应按完整就绪时间测量，而不是只看 VMM 启动。"
     },
-    {
-      id: "destroy",
+    destroy: {
       title: "Destroy",
-      sub: "回收实例",
-      detail: "任务结束或超时后销毁实例，释放计算。工作区文件能否留下，取决于持久化卷、快照和平台的状态保存策略，而不是销毁动作本身。"
+      tag: "回收计算",
+      body: "销毁实例，释放计算。工作区能否留下，取决于持久化策略。",
+      note: "销毁动作本身不保存文件。"
+    },
+    snap: {
+      title: "Snapshot / Object Storage",
+      tag: "存储平面",
+      body: "RootFS、内存快照和工作区文件可以离开当前计算节点继续存在。",
+      note: "这是 Pause / Resume 能成立的前提。"
     }
-  ];
+  };
 
   var PRODUCTS = [
     { name: "E2B", tech: "Firecracker、KVM", feat: "快照恢复、CoW、envd", role: "通用 Agent 执行环境", tags: ["microvm"] },
@@ -331,120 +266,408 @@
     { name: "CubeSandbox", tech: "MicroVM 内运行容器", feat: "cube-agent + envd，可复用 E2B 执行接口", role: "代码沙箱示例中的双组件执行面", tags: ["microvm"] }
   ];
 
+  var stackId = "sandbox";
+  var topoId = "call";
+  var runtimeId = "native";
+  var execId = "guest";
+  var guestId = "e2b";
+  var lifeId = "pause";
+  var filterId = "all";
+
   function $(id) { return document.getElementById(id); }
 
-  function setSelected(nodes, attr, value) {
-    for (var i = 0; i < nodes.length; i++) {
-      nodes[i].setAttribute("aria-selected", nodes[i].getAttribute(attr) === value ? "true" : "false");
-    }
+  function esc(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
-  function renderStack(activeId) {
-    var root = $("infra-stack");
+  function inspect(el, data) {
+    el.innerHTML =
+      (data.tag ? '<span class="tag">' + esc(data.tag) + "</span>" : "") +
+      "<h3>" + esc(data.title) + "</h3>" +
+      "<p>" + esc(data.body) + "</p>" +
+      "<p>" + esc(data.note) + "</p>";
+  }
+
+  function defs(id) {
+    return (
+      "<defs>" +
+      '<marker id="' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+      '<path d="M 0 0 L 10 5 L 0 10 z" fill="var(--arrow)"></path>' +
+      "</marker>" +
+      "</defs>"
+    );
+  }
+
+  function node(id, x, y, w, h, fill, title, sub, on, dim) {
+    var cls = "node" + (on ? " is-on" : "") + (dim ? " is-dim" : "");
+    var ty = sub ? y + h / 2 - 6 : y + h / 2 + 5;
+    var html = '<g class="' + cls + '" data-id="' + id + '" tabindex="0" role="button" aria-pressed="' + (on ? "true" : "false") + '">';
+    html += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="10" fill="' + fill + '"></rect>';
+    html += '<text x="' + (x + w / 2) + '" y="' + ty + '" text-anchor="middle" font-size="' + (title.length > 12 ? "11" : "13") + '" font-weight="650">' + esc(title) + "</text>";
+    if (sub) {
+      html += '<text class="muted" x="' + (x + w / 2) + '" y="' + (y + h / 2 + 14) + '" text-anchor="middle" font-size="11">' + esc(sub) + "</text>";
+    }
+    html += "</g>";
+    return html;
+  }
+
+  function label(x, y, text, anchor) {
+    return '<text class="muted" x="' + x + '" y="' + y + '" text-anchor="' + (anchor || "middle") + '" font-size="11">' + esc(text) + "</text>";
+  }
+
+  function edge(d, marker, on, dim) {
+    return '<path class="edge' + (on ? " is-on" : "") + (dim ? " is-dim" : "") + '" d="' + d + '" marker-end="url(#' + marker + ')"></path>';
+  }
+
+  function renderToc() {
     var html = "";
-    for (var i = 0; i < LAYERS.length; i++) {
-      var layer = LAYERS[i];
-      html += '<button class="stack-layer' + (layer.id === activeId ? " is-on" : "") + '" type="button" role="option" aria-selected="' + (layer.id === activeId ? "true" : "false") + '" data-layer="' + layer.id + '">';
-      html += '<span class="idx">' + layer.idx + "</span><strong>" + layer.title + "</strong>";
-      html += '<span class="sub">' + layer.sub + "</span></button>";
+    for (var i = 0; i < TOC.length; i++) {
+      var sec = TOC[i];
+      html += '<div class="toc-sec"><a href="#' + sec.id + '" data-toc="' + sec.id + '">' + esc(sec.title) + "</a><div class=\"toc-sub\">";
+      for (var j = 0; j < sec.items.length; j++) {
+        html += '<a href="#' + sec.items[j].id + '" data-toc="' + sec.items[j].id + '">' + esc(sec.items[j].title) + "</a>";
+      }
+      html += "</div></div>";
     }
-    root.innerHTML = html;
-    var layer = LAYERS.filter(function (item) { return item.id === activeId; })[0] || LAYERS[3];
-    $("stack-drill").innerHTML =
-      "<h4>" + layer.title + "</h4>" +
-      "<p>" + layer.duty + "</p>" +
-      '<dl class="kv-list">' +
-      "<div><dt>向上接口</dt><dd>" + layer.up + "</dd></div>" +
-      "<div><dt>向下接口</dt><dd>" + layer.down + "</dd></div>" +
-      "<div><dt>边界之外</dt><dd>" + layer.not + "</dd></div>" +
-      "</dl>";
+    $("toc-desktop").innerHTML = html;
+    $("toc-drawer").innerHTML = html;
   }
 
-  function renderTopo(mode) {
-    var data = TOPO[mode] || TOPO.call;
-    var html = '<div class="topo-flow ' + data.cols + '">';
-    for (var i = 0; i < data.nodes.length; i++) {
-      var node = data.nodes[i];
-      html += '<div class="topo-node' + (node.hot ? " is-hot" : "") + '"><strong>' + node.title + "</strong><span>" + node.sub + "</span></div>";
+  function setToc(id) {
+    var links = document.querySelectorAll("[data-toc]");
+    var title = "01 位置与拓扑";
+    for (var i = 0; i < links.length; i++) {
+      var on = links[i].getAttribute("data-toc") === id;
+      links[i].classList.toggle("is-on", on);
+      if (on) title = links[i].textContent;
     }
-    html += "</div><p class=\"topo-note\"><strong>" + data.title + "。</strong> " + data.note + "</p>";
-    $("topo-stage").innerHTML = html;
-    var metrics = "";
-    for (var j = 0; j < data.metrics.length; j++) {
-      metrics += '<div class="metric"><dt>' + data.metrics[j].k + "</dt><dd>" + data.metrics[j].v + "</dd></div>";
-    }
-    $("topo-metrics").innerHTML = metrics;
+    $("toc-now").textContent = title;
   }
 
-  function renderRuntime(id) {
-    var data = RUNTIMES[id] || RUNTIMES.native;
-    var html = "";
-    for (var i = 0; i < data.layers.length; i++) {
-      var layer = data.layers[i];
-      html += '<div class="iso-layer' + (layer.bound ? " is-bound" : "") + '"><strong>' + layer.title + "</strong><span>" + layer.sub + "</span>";
-      html += '<span class="tag">' + (layer.bound ? "信任边界" : "执行或资源层") + "</span></div>";
-      if (i < data.layers.length - 1) html += '<div class="iso-arrow" aria-hidden="true">↓</div>';
-    }
-    $("iso-diagram").innerHTML = html;
-    var facts = "<h4>" + data.title + "</h4><dl class=\"kv-list\">";
-    for (var j = 0; j < data.facts.length; j++) {
-      facts += "<div><dt>" + data.facts[j].k + "</dt><dd>" + data.facts[j].v + "</dd></div>";
-    }
-    facts += "</dl>";
-    $("iso-drill").innerHTML = facts;
+  function bindSpy() {
+    var nodes = document.querySelectorAll("[data-spy]");
+    if (!("IntersectionObserver" in window)) return;
+    var current = "place";
+    var observer = new IntersectionObserver(function (entries) {
+      var visible = entries.filter(function (entry) { return entry.isIntersecting; });
+      if (!visible.length) return;
+      visible.sort(function (a, b) { return b.intersectionRatio - a.intersectionRatio; });
+      current = visible[0].target.getAttribute("data-spy");
+      setToc(current);
+    }, { rootMargin: "-20% 0px -60% 0px", threshold: [0.15, 0.4, 0.7] });
+    for (var i = 0; i < nodes.length; i++) observer.observe(nodes[i]);
+    setToc(current);
   }
 
-  var execIndex = 0;
+  function bindTocUi() {
+    var toggle = $("toc-toggle");
+    var drawer = $("toc-drawer");
+    toggle.addEventListener("click", function () {
+      var open = toggle.getAttribute("aria-expanded") === "true";
+      toggle.setAttribute("aria-expanded", open ? "false" : "true");
+      drawer.hidden = open;
+    });
+    drawer.addEventListener("click", function (event) {
+      if (!event.target.closest("a")) return;
+      toggle.setAttribute("aria-expanded", "false");
+      drawer.hidden = true;
+    });
+  }
+
+  function renderStack() {
+    var on = function (id) { return stackId === id; };
+    var dim = function (id) { return stackId && stackId !== id; };
+    var live = function (ids) { return ids.indexOf(stackId) !== -1; };
+    var svg = '<svg viewBox="0 0 860 620" role="img" aria-label="Agent Infra 五层架构全景图">';
+    svg += defs("m-stack");
+    svg += node("access", 80, 18, 700, 62, "var(--z-access)", "1  应用接入", "SDK · Sandbox API · 业务入口", on("access"), dim("access"));
+    svg += edge("M430 80 L430 112", "m-stack", live(["access", "infer"]), !live(["access", "infer"]));
+    svg += label(448, 102, "Sandbox API", "start");
+    svg += node("infer", 80, 116, 700, 62, "var(--z-infer)", "2  模型推理", "Model Inference", on("infer"), dim("infer"));
+    svg += edge("M430 178 L430 210", "m-stack", live(["infer", "harness"]), !live(["infer", "harness"]));
+    svg += edge("M470 210 L470 178", "m-stack", live(["infer", "harness"]), !live(["infer", "harness"]));
+    svg += label(488, 200, "LLM API", "start");
+    svg += node("harness", 80, 214, 700, 62, "var(--z-harness)", "3  Agent Harness", "循环 · 上下文 · 工具调度", on("harness"), dim("harness"));
+    svg += edge("M250 276 L250 348", "m-stack", live(["harness", "sandbox"]), !live(["harness", "sandbox"]));
+    svg += label(258, 318, "Lifecycle API", "start");
+    svg += edge("M610 276 L610 348", "m-stack", live(["harness", "sandbox"]), !live(["harness", "sandbox"]));
+    svg += label(618, 318, "Execution / Stream API", "start");
+    svg += '<rect class="wall" x="36" y="332" width="788" height="156" rx="14"></rect>';
+    svg += label(56, 352, "Sandbox 信任边界", "start");
+    svg += node("sandbox", 56, 364, 230, 104, "var(--z-control)", "Control Plane", "调度 · 模板 · 预热池", on("sandbox"), dim("sandbox"));
+    svg += node("sandbox", 314, 364, 250, 104, "var(--z-sandbox)", "Instance & Guest Agent", "进程 · PTY · 文件", on("sandbox"), dim("sandbox"));
+    svg += node("sandbox", 592, 364, 210, 104, "var(--z-store)", "Workspace", "RootFS · 工作区文件", on("sandbox"), dim("sandbox"));
+    svg += edge("M430 488 L430 524", "m-stack", live(["sandbox", "runtime"]), !live(["sandbox", "runtime"]));
+    svg += label(448, 512, "OCI / KVM", "start");
+    svg += node("runtime", 80, 528, 700, 70, "var(--z-runtime)", "5  隔离运行时与宿主机", "Host Kernel · VMM · KVM · 存储 · 网络", on("runtime"), dim("runtime"));
+    svg += "</svg>";
+    $("svg-stack").innerHTML = svg;
+    inspect($("insp-stack"), LAYERS[stackId]);
+  }
+
+  function renderTopo() {
+    var callOn = topoId === "call";
+    var inOn = topoId === "inn";
+    var svg = '<svg viewBox="0 0 920 470" role="img" aria-label="Agent Call Sandbox 与 Agent In Sandbox 双拓扑对比">';
+    svg += defs("m-topo");
+    svg += '<g class="node' + (callOn ? " is-on" : "") + '" data-id="call" tabindex="0" role="button">';
+    svg += '<rect class="hit" x="16" y="16" width="432" height="438" rx="14" fill="var(--surface)"></rect>';
+    svg += '<text x="36" y="44" font-size="15" font-weight="700">Agent Call Sandbox</text>';
+    svg += label(36, 64, "Harness 在墙外，工具调用跨墙", "start");
+    svg += '<rect x="48" y="84" width="368" height="52" rx="10" fill="var(--z-infer)" stroke="var(--node-stroke)"></rect>';
+    svg += '<text x="232" y="115" text-anchor="middle" font-size="13" font-weight="650">模型推理</text>';
+    svg += edge("M232 136 L232 164", "m-topo", callOn, !callOn);
+    svg += label(244, 156, "LLM API", "start");
+    svg += '<rect x="48" y="168" width="368" height="56" rx="10" fill="var(--z-harness)" stroke="var(--node-stroke)"></rect>';
+    svg += '<text x="232" y="192" text-anchor="middle" font-size="13" font-weight="650">Agent Harness</text>';
+    svg += '<text class="muted" x="232" y="210" text-anchor="middle" font-size="11">循环与上下文留在墙外</text>';
+    svg += edge("M232 224 L232 268", "m-topo", callOn, !callOn);
+    svg += label(244, 250, "Execution API 跨墙", "start");
+    svg += '<rect class="wall" x="40" y="272" width="384" height="160" rx="12"></rect>';
+    svg += label(52, 292, "Sandbox 边界", "start");
+    svg += '<rect x="56" y="304" width="168" height="108" rx="10" fill="var(--z-sandbox)" stroke="var(--node-stroke)"></rect>';
+    svg += '<text x="140" y="350" text-anchor="middle" font-size="13" font-weight="650">Guest Agent</text>';
+    svg += '<text class="muted" x="140" y="370" text-anchor="middle" font-size="11">远程执行入口</text>';
+    svg += '<rect x="240" y="304" width="168" height="108" rx="10" fill="var(--z-store)" stroke="var(--node-stroke)"></rect>';
+    svg += '<text x="324" y="350" text-anchor="middle" font-size="13" font-weight="650">工具 + 工作区</text>';
+    svg += '<text class="muted" x="324" y="370" text-anchor="middle" font-size="11">不可信代码</text>';
+    svg += "</g>";
+
+    svg += '<g class="node' + (inOn ? " is-on" : "") + '" data-id="inn" tabindex="0" role="button">';
+    svg += '<rect class="hit" x="472" y="16" width="432" height="438" rx="14" fill="var(--surface)"></rect>';
+    svg += '<text x="492" y="44" font-size="15" font-weight="700">Agent In Sandbox</text>';
+    svg += label(492, 64, "Harness 进墙，本地执行，出口访问模型", "start");
+    svg += '<rect x="504" y="84" width="368" height="52" rx="10" fill="var(--z-infer)" stroke="var(--node-stroke)"></rect>';
+    svg += '<text x="688" y="115" text-anchor="middle" font-size="13" font-weight="650">模型推理</text>';
+    svg += edge("M668 136 L668 176", "m-topo", inOn, !inOn);
+    svg += edge("M708 176 L708 136", "m-topo", inOn, !inOn);
+    svg += label(720, 160, "Egress 网关", "start");
+    svg += '<rect class="wall" x="496" y="176" width="384" height="256" rx="12"></rect>';
+    svg += label(508, 196, "Sandbox 边界", "start");
+    svg += '<rect x="516" y="212" width="344" height="64" rx="10" fill="var(--z-harness)" stroke="var(--node-stroke)"></rect>';
+    svg += '<text x="688" y="240" text-anchor="middle" font-size="13" font-weight="650">Agent Harness</text>';
+    svg += '<text class="muted" x="688" y="258" text-anchor="middle" font-size="11">与执行环境同生共死</text>';
+    svg += edge("M688 276 L688 304", "m-topo", inOn, !inOn);
+    svg += label(700, 296, "本地系统调用", "start");
+    svg += '<rect x="516" y="308" width="160" height="100" rx="10" fill="var(--z-sandbox)" stroke="var(--node-stroke)"></rect>';
+    svg += '<text x="596" y="352" text-anchor="middle" font-size="13" font-weight="650">本地工具</text>';
+    svg += '<text class="muted" x="596" y="372" text-anchor="middle" font-size="11">少一跳远程往返</text>';
+    svg += '<rect x="692" y="308" width="168" height="100" rx="10" fill="var(--z-store)" stroke="var(--node-stroke)"></rect>';
+    svg += '<text x="776" y="352" text-anchor="middle" font-size="13" font-weight="650">工作区</text>';
+    svg += '<text class="muted" x="776" y="372" text-anchor="middle" font-size="11">状态更集中</text>';
+    svg += "</g></svg>";
+    $("svg-topo").innerHTML = svg;
+    inspect($("insp-topo"), TOPO[topoId]);
+  }
+
+  function isoColumn(id, x, title, layers, wallY, on) {
+    var html = '<g class="col node' + (on ? " is-on" : "") + '" data-id="' + id + '" tabindex="0" role="button">';
+    html += '<rect class="frame" x="' + x + '" y="16" width="220" height="500" rx="14" fill="var(--surface)"></rect>';
+    html += '<text x="' + (x + 110) + '" y="44" text-anchor="middle" font-size="14" font-weight="700">' + esc(title) + "</text>";
+    for (var i = 0; i < layers.length; i++) {
+      var layer = layers[i];
+      html += '<rect x="' + (x + 16) + '" y="' + layer.y + '" width="188" height="' + layer.h + '" rx="8" fill="' + layer.fill + '" stroke="var(--node-stroke)"></rect>';
+      html += '<text x="' + (x + 110) + '" y="' + (layer.y + layer.h / 2 + (layer.sub ? -2 : 5)) + '" text-anchor="middle" font-size="12" font-weight="650">' + esc(layer.title) + "</text>";
+      if (layer.sub) {
+        html += '<text class="muted" x="' + (x + 110) + '" y="' + (layer.y + layer.h / 2 + 14) + '" text-anchor="middle" font-size="10">' + esc(layer.sub) + "</text>";
+      }
+    }
+    html += '<line class="wall" x1="' + (x + 10) + '" y1="' + wallY + '" x2="' + (x + 210) + '" y2="' + wallY + '"></line>';
+    html += '<text x="' + (x + 110) + '" y="' + (wallY - 6) + '" text-anchor="middle" font-size="10" fill="var(--wall)">信任边界</text>';
+    html += "</g>";
+    return html;
+  }
+
+  function renderIso() {
+    var svg = '<svg viewBox="0 0 960 532" role="img" aria-label="四种隔离运行时边界对比">';
+    svg += isoColumn("native", 16, "OS 原生", [
+      { y: 64, h: 70, fill: "var(--z-user)", title: "Agent / 命令进程", sub: "bubblewrap · Landlock" },
+      { y: 168, h: 70, fill: "var(--z-harness)", title: "Namespace / seccomp", sub: "权限与调用过滤" },
+      { y: 280, h: 90, fill: "var(--z-host)", title: "宿主机内核", sub: "共享，直接处理 syscall" },
+      { y: 400, h: 90, fill: "var(--z-runtime)", title: "宿主机资源", sub: "本机目录 · 工具链 · 网络" }
+    ], 252, runtimeId === "native");
+    svg += isoColumn("runc", 252, "runc 容器", [
+      { y: 64, h: 70, fill: "var(--z-user)", title: "容器进程", sub: "镜像 RootFS + 应用" },
+      { y: 156, h: 70, fill: "var(--z-harness)", title: "NS / cgroups / seccomp", sub: "视图 · 额度 · 过滤" },
+      { y: 268, h: 90, fill: "var(--z-host)", title: "宿主机内核", sub: "所有容器共享" },
+      { y: 388, h: 102, fill: "var(--z-runtime)", title: "containerd / shim", sub: "生命周期交给运行时" }
+    ], 240, runtimeId === "runc");
+    svg += isoColumn("gvisor", 488, "gVisor", [
+      { y: 64, h: 62, fill: "var(--z-user)", title: "应用进程", sub: "看到 Sentry 的 Linux 接口" },
+      { y: 148, h: 78, fill: "var(--z-guest)", title: "Sentry", sub: "用户态内核" },
+      { y: 248, h: 70, fill: "var(--z-vmm)", title: "Gofer", sub: "文件访问代理" },
+      { y: 350, h: 70, fill: "var(--z-host)", title: "宿主机内核", sub: "Sentry 仍是宿主进程" },
+      { y: 440, h: 56, fill: "var(--z-runtime)", title: "宿主机资源", sub: "可再套 Namespace" }
+    ], 136, runtimeId === "gvisor");
+    svg += isoColumn("microvm", 724, "MicroVM", [
+      { y: 64, h: 56, fill: "var(--z-user)", title: "Guest App", sub: "客户机用户态" },
+      { y: 136, h: 62, fill: "var(--z-guest)", title: "Guest Kernel", sub: "独立内核 + VirtIO" },
+      { y: 214, h: 62, fill: "var(--z-vmm)", title: "KVM / Firecracker", sub: "vCPU · VM Exit" },
+      { y: 292, h: 62, fill: "var(--z-control)", title: "Jailer", sub: "chroot · seccomp · UID" },
+      { y: 380, h: 110, fill: "var(--z-host)", title: "宿主机内核", sub: "与 Guest 分离" }
+    ], 204, runtimeId === "microvm");
+    svg += "</svg>";
+    $("svg-iso").innerHTML = svg;
+    inspect($("insp-iso"), RUNTIMES[runtimeId]);
+    setSelected(document.querySelectorAll("[data-runtime]"), "data-runtime", runtimeId);
+  }
+
+  function renderSyscall() {
+    var svg = '<svg viewBox="0 0 900 280" role="img" aria-label="当前运行时的系统调用剖面">';
+    svg += defs("m-sys");
+    if (runtimeId === "native") {
+      svg += node("native", 24, 90, 180, 88, "var(--z-user)", "应用进程", "命令 / Agent", true, false);
+      svg += edge("M204 134 L268 134", "m-sys", true, false);
+      svg += node("native", 272, 90, 200, 88, "var(--z-harness)", "Namespace / cgroups", "seccomp 过滤入口", true, false);
+      svg += edge("M472 134 L536 134", "m-sys", true, false);
+      svg += node("native", 540, 90, 320, 88, "var(--z-host)", "宿主机内核", "同一内核处理系统调用", true, false);
+      svg += '<line class="wall" x1="520" y1="48" x2="520" y2="232"></line>';
+      svg += label(520, 40, "信任边界");
+    } else if (runtimeId === "runc") {
+      svg += node("runc", 24, 90, 180, 88, "var(--z-user)", "容器进程", "RootFS + 应用", true, false);
+      svg += edge("M204 134 L268 134", "m-sys", true, false);
+      svg += node("runc", 272, 90, 200, 88, "var(--z-harness)", "runc 隔离配置", "NS · cgroups · seccomp", true, false);
+      svg += edge("M472 134 L536 134", "m-sys", true, false);
+      svg += node("runc", 540, 90, 320, 88, "var(--z-host)", "共享宿主机内核", "syscall 不换内核", true, false);
+      svg += '<line class="wall" x1="520" y1="48" x2="520" y2="232"></line>';
+      svg += label(520, 40, "信任边界仍贴着宿主内核");
+    } else if (runtimeId === "gvisor") {
+      svg += node("gvisor", 16, 96, 150, 80, "var(--z-user)", "应用", "Guest 视角", true, false);
+      svg += edge("M166 136 L214 136", "m-sys", true, false);
+      svg += node("gvisor", 218, 80, 190, 112, "var(--z-guest)", "Sentry", "用户态内核", true, false);
+      svg += edge("M408 136 L456 136", "m-sys", true, false);
+      svg += node("gvisor", 460, 96, 170, 80, "var(--z-vmm)", "Gofer", "文件代理", true, false);
+      svg += edge("M630 136 L678 136", "m-sys", true, false);
+      svg += node("gvisor", 682, 96, 200, 80, "var(--z-host)", "宿主机内核", "受限接口", true, false);
+      svg += '<line class="wall" x1="206" y1="40" x2="206" y2="240"></line>';
+      svg += label(206, 32, "应用不再直达宿主内核");
+    } else {
+      svg += node("microvm", 12, 108, 110, 72, "var(--z-user)", "Guest App", "", true, false);
+      svg += edge("M122 144 L150 144", "m-sys", true, false);
+      svg += node("microvm", 154, 100, 130, 88, "var(--z-guest)", "Guest Kernel", "VirtIO", true, false);
+      svg += edge("M284 144 L318 144", "m-sys", true, false);
+      svg += node("microvm", 322, 92, 150, 104, "var(--z-store)", "VirtIO Ring", "ioeventfd", true, false);
+      svg += edge("M472 144 L506 144", "m-sys", true, false);
+      svg += node("microvm", 510, 92, 130, 104, "var(--z-runtime)", "KVM", "vCPU / VM Exit", true, false);
+      svg += '<rect class="wall-amber" x="652" y="48" width="232" height="188" rx="12"></rect>';
+      svg += label(768, 68, "Jailer · chroot / seccomp / cgroups");
+      svg += node("microvm", 668, 88, 200, 88, "var(--z-vmm)", "Firecracker VMM", "用户态设备模型", true, false);
+      svg += edge("M768 176 L768 204", "m-sys", true, false);
+      svg += node("microvm", 668, 208, 200, 56, "var(--z-host)", "宿主机内核", "", true, false);
+      svg += '<line class="wall" x1="498" y1="36" x2="498" y2="248"></line>';
+      svg += label(430, 28, "硬件虚拟化墙", "end");
+    }
+    svg += "</svg>";
+    $("svg-syscall").innerHTML = svg;
+    inspect($("insp-syscall"), SYSCALL[runtimeId]);
+  }
 
   function renderExec() {
-    var steps = $("exec-steps");
-    var html = "";
-    for (var i = 0; i < STEPS.length; i++) {
-      html += '<button class="chip" type="button" role="tab" data-step="' + i + '" aria-selected="' + (i === execIndex ? "true" : "false") + '">' + (i + 1) + " " + STEPS[i].title + "</button>";
-    }
-    steps.innerHTML = html;
-    var pipe = "";
-    for (var j = 0; j < STEPS.length; j++) {
-      pipe += '<button class="pipe-node' + (j === execIndex ? " is-on" : "") + '" type="button" data-step="' + j + '"><strong>' + STEPS[j].title + "</strong><span>" + STEPS[j].sub + "</span></button>";
-    }
-    $("exec-pipe").innerHTML = pipe;
-    var step = STEPS[execIndex];
-    $("exec-drill").innerHTML = "<h4>" + step.title + "</h4><p>" + step.detail + "</p>";
-    $("exec-prev").disabled = execIndex === 0;
-    $("exec-next").disabled = execIndex === STEPS.length - 1;
+    var on = function (id) { return execId === id; };
+    var dim = function (id) { return execId !== id; };
+    var dataLive = ["harness", "route", "guest", "proc", "job", "pty", "file"].indexOf(execId) !== -1;
+    var lifeLive = execId === "life";
+    var svg = '<svg viewBox="0 0 940 430" role="img" aria-label="一次工具执行的控制面与数据面">';
+    svg += defs("m-exec");
+    svg += '<text x="24" y="28" font-size="12" font-weight="700">控制面 · Lifecycle API</text>';
+    svg += node("life", 24, 44, 200, 70, "var(--z-control)", "Control Plane", "create / pause / resume / destroy", on("life"), dim("life"));
+    svg += edge("M224 79 L300 79", "m-exec", lifeLive, !lifeLive);
+    svg += label(262, 70, "Lifecycle API");
+    svg += node("life", 304, 44, 220, 70, "var(--z-runtime)", "节点编排 / VMM", "容器运行时或 Firecracker", on("life"), dim("life"));
+    svg += '<line class="lane" x1="24" y1="136" x2="916" y2="136"></line>';
+    svg += '<text x="24" y="160" font-size="12" font-weight="700">数据面 · Execution / Stream API</text>';
+    svg += node("harness", 24, 180, 150, 78, "var(--z-harness)", "Harness", "工具调用", on("harness"), dim("harness"));
+    svg += edge("M174 219 L214 219", "m-exec", dataLive, !dataLive);
+    svg += node("route", 218, 180, 160, 78, "var(--z-access)", "Execution API", "按实例路由", on("route"), dim("route"));
+    svg += edge("M378 219 L430 219", "m-exec", dataLive, !dataLive);
+    svg += label(298, 274, "HTTP / gRPC / vsock");
+    svg += '<rect class="wall" x="434" y="168" width="482" height="236" rx="14"></rect>';
+    svg += label(450, 188, "Sandbox", "start");
+    svg += node("guest", 450, 200, 450, 56, "var(--z-sandbox)", "Guest Agent", "常驻执行服务", on("guest"), dim("guest"));
+    svg += node("proc", 450, 276, 106, 104, "var(--z-user)", "Process & SSE", "流式输出", on("proc"), dim("proc"));
+    svg += node("job", 564, 276, 106, 104, "var(--z-user)", "Background Jobs", "后台句柄", on("job"), dim("job"));
+    svg += node("pty", 678, 276, 106, 104, "var(--z-user)", "PTY / Shell", "cwd / env", on("pty"), dim("pty"));
+    svg += node("file", 792, 276, 108, 104, "var(--z-store)", "File I/O", "同一工作区", on("file"), dim("file"));
+    svg += "</svg>";
+    $("svg-exec").innerHTML = svg;
+    inspect($("insp-exec"), EXEC[execId]);
   }
 
-  function renderGuest(id) {
-    var data = GUEST[id] || GUEST.proc;
-    var html = "<h4>" + data.title + "</h4>";
-    for (var i = 0; i < data.body.length; i++) html += "<p>" + data.body[i] + "</p>";
-    $("guest-drill").innerHTML = html;
+  function guestCol(id, x, title, rows, on) {
+    var html = '<g class="node' + (on ? " is-on" : "") + '" data-id="' + id + '" tabindex="0" role="button">';
+    html += '<rect class="hit" x="' + x + '" y="16" width="280" height="400" rx="14" fill="var(--surface)"></rect>';
+    html += '<text x="' + (x + 140) + '" y="46" text-anchor="middle" font-size="14" font-weight="700">' + esc(title) + "</text>";
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      html += '<rect x="' + (x + 20) + '" y="' + row.y + '" width="240" height="' + row.h + '" rx="10" fill="' + row.fill + '" stroke="var(--node-stroke)"></rect>';
+      html += '<text x="' + (x + 140) + '" y="' + (row.y + row.h / 2 + (row.sub ? -2 : 5)) + '" text-anchor="middle" font-size="12" font-weight="650">' + esc(row.title) + "</text>";
+      if (row.sub) html += '<text class="muted" x="' + (x + 140) + '" y="' + (row.y + row.h / 2 + 16) + '" text-anchor="middle" font-size="11">' + esc(row.sub) + "</text>";
+      if (i < rows.length - 1) {
+        html += '<path class="edge" d="M' + (x + 140) + " " + (row.y + row.h) + " L" + (x + 140) + " " + rows[i + 1].y + '" marker-end="url(#m-guest)"></path>';
+      }
+    }
+    html += "</g>";
+    return html;
   }
 
-  function renderImpl(id) {
-    var data = IMPLS[id] || IMPLS.e2b;
-    var html = '<div class="impl-flow ' + data.cols + '">';
-    for (var i = 0; i < data.nodes.length; i++) {
-      var node = data.nodes[i];
-      html += '<div class="impl-node' + (node.hot ? " is-hot" : "") + '"><strong>' + node.title + "</strong><span>" + node.sub + "</span></div>";
-    }
-    html += "</div><p class=\"topo-note\"><strong>" + data.title + "。</strong> " + data.note + "</p><ul>";
-    for (var j = 0; j < data.points.length; j++) html += "<li>" + data.points[j] + "</li>";
-    html += "</ul>";
-    $("impl-stage").innerHTML = html;
+  function renderGuest() {
+    var svg = '<svg viewBox="0 0 900 432" role="img" aria-label="三种 Guest Agent 架构对比">';
+    svg += defs("m-guest");
+    svg += guestCol("e2b", 16, "E2B envd", [
+      { y: 68, h: 70, fill: "var(--z-control)", title: "Control Plane", sub: "Orchestrator 管 MicroVM" },
+      { y: 168, h: 70, fill: "var(--z-access)", title: "client-proxy", sub: "节点代理按实例转发" },
+      { y: 268, h: 120, fill: "var(--z-sandbox)", title: "envd", sub: "Process / FS · :49983" }
+    ], guestId === "e2b");
+    svg += guestCol("opensandbox", 310, "OpenSandbox execd", [
+      { y: 68, h: 70, fill: "var(--z-control)", title: "生命周期服务", sub: "可扩展 Runtime" },
+      { y: 168, h: 70, fill: "var(--z-access)", title: "注入或预置", sub: "容器或虚拟机镜像" },
+      { y: 268, h: 120, fill: "var(--z-sandbox)", title: "execd", sub: "/command /session /pty" }
+    ], guestId === "opensandbox");
+    svg += guestCol("cube", 604, "CubeSandbox", [
+      { y: 68, h: 70, fill: "var(--z-runtime)", title: "CubeShim", sub: "vsock / ttRPC" },
+      { y: 168, h: 70, fill: "var(--z-vmm)", title: "cube-agent", sub: "PID 1 · Guest 管理" },
+      { y: 268, h: 120, fill: "var(--z-sandbox)", title: "任务容器 envd", sub: "兼容 E2B 执行接口" }
+    ], guestId === "cube");
+    svg += "</svg>";
+    $("svg-guest").innerHTML = svg;
+    inspect($("insp-guest"), GUEST[guestId]);
   }
 
-  function renderLife(id) {
-    var track = $("life-track");
-    var html = "";
-    var current = LIFE[0];
-    for (var i = 0; i < LIFE.length; i++) {
-      var item = LIFE[i];
-      if (item.id === id) current = item;
-      html += '<button class="life-node' + (item.id === id ? " is-on" : "") + '" type="button" role="option" aria-selected="' + (item.id === id ? "true" : "false") + '" data-life="' + item.id + '"><strong>' + item.title + "</strong><span>" + item.sub + "</span></button>";
-    }
-    track.innerHTML = html;
-    $("life-drill").innerHTML = "<h4>" + current.title + "</h4><p>" + current.detail + "</p>";
+  function renderLife() {
+    var on = function (id) { return lifeId === id; };
+    var dim = function (id) { return lifeId !== id && lifeId !== "snap"; };
+    var svg = '<svg viewBox="0 0 940 430" role="img" aria-label="生命周期状态机与计算存储解耦">';
+    svg += defs("m-life");
+    svg += '<rect x="16" y="16" width="908" height="200" rx="14" fill="var(--z-runtime)" opacity="0.45"></rect>';
+    svg += '<text x="32" y="42" font-size="12" font-weight="700">计算平面 · Compute Node / MicroVM</text>';
+    svg += node("template", 36, 70, 120, 72, "var(--z-user)", "Template", "预置环境", on("template"), dim("template"));
+    svg += edge("M156 106 L196 106", "m-life", lifeId === "template" || lifeId === "warm", false);
+    svg += node("warm", 200, 70, 120, 72, "var(--z-access)", "Warm Pool", "预热实例", on("warm"), dim("warm"));
+    svg += edge("M320 106 L360 106", "m-life", lifeId === "warm" || lifeId === "run", false);
+    svg += node("run", 364, 70, 120, 72, "var(--z-guest)", "Running", "占用计算", on("run"), dim("run"));
+    svg += edge("M484 106 L524 106", "m-life", lifeId === "run" || lifeId === "pause", false);
+    svg += node("pause", 528, 70, 140, 72, "var(--z-sandbox)", "Pause", "释放计算", on("pause"), dim("pause"));
+    svg += edge("M668 106 L708 106", "m-life", lifeId === "pause" || lifeId === "resume", false);
+    svg += node("resume", 700, 70, 100, 72, "var(--z-infer)", "Resume", "恢复", on("resume"), dim("resume"));
+    svg += edge("M800 106 L824 106", "m-life", lifeId === "resume" || lifeId === "destroy", false);
+    svg += node("destroy", 828, 70, 80, 72, "var(--z-harness)", "Destroy", "回收", on("destroy"), dim("destroy"));
+    svg += edge("M598 142 L598 248", "m-life", lifeId === "pause" || lifeId === "snap", false);
+    svg += label(610, 200, "写快照", "start");
+    svg += edge("M750 248 L750 142", "m-life", lifeId === "resume" || lifeId === "snap", false);
+    svg += label(762, 200, "读快照", "start");
+
+    svg += '<rect x="16" y="230" width="908" height="180" rx="14" fill="var(--z-store)" opacity="0.55"></rect>';
+    svg += '<text x="32" y="256" font-size="12" font-weight="700">持久化存储平面 · RootFS / Snapshot / Object Storage</text>';
+    svg += node("template", 36, 280, 180, 100, "var(--z-user)", "Template RootFS", "内核 · 依赖 · Agent", on("template"), false);
+    svg += node("snap", 280, 280, 280, 100, "var(--z-store)", "Snapshot", "内存 + 磁盘快照", on("snap") || on("pause") || on("resume"), false);
+    svg += node("snap", 620, 280, 270, 100, "var(--z-control)", "Object Storage", "工作区可离开计算节点", on("snap") || on("destroy"), false);
+    svg += "</svg>";
+    $("svg-life").innerHTML = svg;
+    inspect($("insp-life"), LIFE[lifeId] || LIFE.pause);
   }
 
   function renderProducts(filter) {
@@ -458,85 +681,82 @@
     body.innerHTML = html || '<tr><td colspan="4">这一类在参考材料里没有单独条目。</td></tr>';
   }
 
-  var stackId = "sandbox";
-  var topoMode = "call";
-  var runtimeId = "native";
-  var guestId = "proc";
-  var implId = "e2b";
-  var lifeId = "template";
-  var filterId = "all";
+  function setSelected(nodes, attr, value) {
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute("aria-selected", nodes[i].getAttribute(attr) === value ? "true" : "false");
+    }
+  }
 
-  renderStack(stackId);
-  renderTopo(topoMode);
-  renderRuntime(runtimeId);
+  function bindSvg(root, handler) {
+    root.addEventListener("click", function (event) {
+      var nodeEl = event.target.closest("[data-id]");
+      if (!nodeEl || !root.contains(nodeEl)) return;
+      handler(nodeEl.getAttribute("data-id"));
+    });
+    root.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      var nodeEl = event.target.closest("[data-id]");
+      if (!nodeEl) return;
+      event.preventDefault();
+      handler(nodeEl.getAttribute("data-id"));
+    });
+  }
+
+  function syncHead() {
+    var top = document.querySelector(".top");
+    if (!top) return;
+    document.documentElement.style.setProperty("--head-h", top.offsetHeight + "px");
+  }
+  syncHead();
+  window.addEventListener("resize", syncHead);
+
+  renderToc();
+  bindTocUi();
+  bindSpy();
+  renderStack();
+  renderTopo();
+  renderIso();
+  renderSyscall();
   renderExec();
-  renderGuest(guestId);
-  renderImpl(implId);
-  renderLife(lifeId);
+  renderGuest();
+  renderLife();
   renderProducts(filterId);
 
-  $("infra-stack").addEventListener("click", function (event) {
-    var btn = event.target.closest("[data-layer]");
-    if (!btn) return;
-    stackId = btn.getAttribute("data-layer");
-    renderStack(stackId);
+  bindSvg($("svg-stack"), function (id) {
+    stackId = id;
+    renderStack();
+  });
+  bindSvg($("svg-topo"), function (id) {
+    topoId = id;
+    renderTopo();
+  });
+  bindSvg($("svg-iso"), function (id) {
+    runtimeId = id;
+    renderIso();
+    renderSyscall();
+  });
+  bindSvg($("svg-exec"), function (id) {
+    execId = id;
+    renderExec();
+  });
+  bindSvg($("svg-guest"), function (id) {
+    guestId = id;
+    renderGuest();
+  });
+  bindSvg($("svg-life"), function (id) {
+    lifeId = id;
+    renderLife();
   });
 
-  document.querySelector(".topo-board").addEventListener("click", function (event) {
-    var btn = event.target.closest("[data-topo]");
-    if (!btn) return;
-    topoMode = btn.getAttribute("data-topo");
-    setSelected(document.querySelectorAll("[data-topo]"), "data-topo", topoMode);
-    renderTopo(topoMode);
-  });
-
-  document.getElementById("isolate").addEventListener("click", function (event) {
+  document.getElementById("fig-syscall").addEventListener("click", function (event) {
     var btn = event.target.closest("[data-runtime]");
     if (!btn) return;
     runtimeId = btn.getAttribute("data-runtime");
-    setSelected(document.querySelectorAll("[data-runtime]"), "data-runtime", runtimeId);
-    renderRuntime(runtimeId);
+    renderIso();
+    renderSyscall();
   });
 
-  $("exec-stepper").addEventListener("click", function (event) {
-    var btn = event.target.closest("[data-step]");
-    if (!btn) return;
-    execIndex = Number(btn.getAttribute("data-step"));
-    renderExec();
-  });
-  $("exec-prev").addEventListener("click", function () {
-    if (execIndex > 0) execIndex -= 1;
-    renderExec();
-  });
-  $("exec-next").addEventListener("click", function () {
-    if (execIndex < STEPS.length - 1) execIndex += 1;
-    renderExec();
-  });
-
-  document.querySelector(".guest-board").addEventListener("click", function (event) {
-    var btn = event.target.closest("[data-guest]");
-    if (!btn) return;
-    guestId = btn.getAttribute("data-guest");
-    setSelected(document.querySelectorAll("[data-guest]"), "data-guest", guestId);
-    renderGuest(guestId);
-  });
-
-  document.querySelector(".agent-compare").addEventListener("click", function (event) {
-    var btn = event.target.closest("[data-impl]");
-    if (!btn) return;
-    implId = btn.getAttribute("data-impl");
-    setSelected(document.querySelectorAll("[data-impl]"), "data-impl", implId);
-    renderImpl(implId);
-  });
-
-  $("life-track").addEventListener("click", function (event) {
-    var btn = event.target.closest("[data-life]");
-    if (!btn) return;
-    lifeId = btn.getAttribute("data-life");
-    renderLife(lifeId);
-  });
-
-  document.querySelector(".matrix-board").addEventListener("click", function (event) {
+  document.getElementById("fig-matrix").addEventListener("click", function (event) {
     var btn = event.target.closest("[data-filter]");
     if (!btn) return;
     filterId = btn.getAttribute("data-filter");
