@@ -94,6 +94,13 @@ jobs:
               raise SystemExit("about page missing personal intro")
           if 'href="about/"' not in index or ">关于我</a>" not in index:
               raise SystemExit("homepage nav missing 关于我")
+          if 'href="math/">Math</a>' not in index or 'href="se/">SE</a>' not in index:
+              raise SystemExit("homepage nav missing Math/SE labels")
+          if 'href="llm/">LLM</a>' not in index or 'href="infra/">AI Infra</a>' not in index or 'href="agent/">Agent</a>' not in index:
+              raise SystemExit("homepage nav missing LLM/AI Infra/Agent labels")
+          nav_js = Path("nav.js").read_text(encoding="utf-8")
+          if 'label: "Math"' not in nav_js or 'label: "SE"' not in nav_js:
+              raise SystemExit("nav.js missing Math/SE labels")
           if 'src="nav.js"' not in index:
               raise SystemExit("homepage missing shared nav.js")
           visual_at = index.find('id="visual"')

@@ -18,7 +18,7 @@
     },
     {
       id: "math",
-      label: "数学",
+      label: "Math",
       hub: "math/",
       groups: [
         {
@@ -143,7 +143,7 @@
     },
     {
       id: "se",
-      label: "软件工程",
+      label: "SE",
       hub: "se/",
       items: [
         { title: "最具影响力论文全景", href: "se/influential-papers.html" }
@@ -199,6 +199,21 @@
   function sectionByLabel(label) {
     for (var i = 0; i < NAV_SECTIONS.length; i++) {
       if (NAV_SECTIONS[i].label === label) return NAV_SECTIONS[i];
+    }
+    return null;
+  }
+
+  function sectionByLink(link) {
+    var section = sectionByLabel((link.textContent || "").trim());
+    if (section) return section;
+    var href = (link.getAttribute("href") || "").split("#")[0].split("?")[0];
+    href = href.replace(/^(\.\.\/)+/, "").replace(/^\.\//, "");
+    if (!href || href === "./") return null;
+    for (var i = 0; i < NAV_SECTIONS.length; i++) {
+      var hub = NAV_SECTIONS[i].hub;
+      if (hub && (href === hub || href === hub.replace(/\/$/, "") || href.indexOf(hub) === 0)) {
+        return NAV_SECTIONS[i];
+      }
     }
     return null;
   }
@@ -310,7 +325,7 @@
     var links = Array.prototype.slice.call(nav.querySelectorAll(":scope > a"));
     for (var i = 0; i < links.length; i++) {
       var link = links[i];
-      var section = sectionByLabel((link.textContent || "").trim());
+      var section = sectionByLink(link);
       if (!hasMenu(section)) continue;
 
       var item = document.createElement("div");
@@ -323,8 +338,8 @@
       caret.className = "nav-caret";
       caret.setAttribute("aria-expanded", "false");
       caret.setAttribute("aria-haspopup", "true");
-      caret.setAttribute("aria-label", "打开" + section.label + "目录");
-      caret.innerHTML = '<span aria-hidden="true">⌄</span>';
+      caret.setAttribute("aria-label", "打开 " + section.label + " 目录");
+      caret.innerHTML = '<svg aria-hidden="true" viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M2.4 4.35 6 7.9l3.6-3.55" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
       nav.insertBefore(item, link);
       item.appendChild(link);
