@@ -1069,7 +1069,7 @@ a.note-chip:hover {
 }
 .article li + li { margin-top: 6px; }
 .article strong { color: var(--text); font-weight: 620; }
-.article a { color: var(--accent-fg); text-decoration: none; }
+.article a { color: var(--accent-fg); text-decoration: none; overflow-wrap: anywhere; }
 .article a:hover { color: var(--accent); }
 
 .toc {
@@ -1169,6 +1169,8 @@ a.note-chip:hover {
 
 .math-table-wrap {
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
   margin: 0 0 16px;
   border: 1px solid var(--border);
   border-radius: var(--r-2);
@@ -1178,6 +1180,9 @@ a.note-chip:hover {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-2);
+}
+.math-table.wide {
+  min-width: 680px;
 }
 .math-table th,
 .math-table td {
