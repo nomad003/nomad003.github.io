@@ -490,6 +490,7 @@ a.sec-s:hover { color: var(--accent); }
   border-radius: var(--r-2);
   padding: 14px 16px 14px;
 }
+#learn-se { grid-column: 1 / -1; }
 
 .note-h {
   display: flex;
@@ -687,6 +688,7 @@ a.note-chip:hover {
 .llm-main,
 .infra-main,
 .agent-main,
+.se-main,
 .visual-main,
 .about-main {
   max-width: 740px;
@@ -695,6 +697,7 @@ a.note-chip:hover {
 .llm-main.wide,
 .infra-main.wide,
 .agent-main.wide,
+.se-main.wide,
 .visual-main.wide {
   max-width: var(--page);
 }
@@ -723,6 +726,7 @@ a.note-chip:hover {
 .llm-hero,
 .infra-hero,
 .agent-hero,
+.se-hero,
 .visual-hero {
   padding: 18px 0 8px;
 }
@@ -730,7 +734,8 @@ a.note-chip:hover {
 .visual-hero h1,
 .llm-hero h1,
 .infra-hero h1,
-.agent-hero h1 {
+.agent-hero h1,
+.se-hero h1 {
   margin: 0;
   font-size: clamp(28px, 5vw, 36px);
   font-weight: 650;
@@ -739,6 +744,7 @@ a.note-chip:hover {
 .llm-hero .lede,
 .infra-hero .lede,
 .agent-hero .lede,
+.se-hero .lede,
 .visual-hero .lede {
   max-width: 40rem;
 }
@@ -767,7 +773,8 @@ a.note-chip:hover {
 .viz-feature .note-chips { margin-top: 14px; }
 .viz-feature .note-chip { pointer-events: none; }
 .infra-count,
-.agent-count {
+.agent-count,
+.se-count {
   margin: 14px 0 0;
   color: var(--text-2);
   font-size: var(--fs-2);
@@ -1230,11 +1237,150 @@ a.note-chip:hover {
   .pillar-grid { grid-template-columns: 1fr; }
 }
 
+/* Software engineering notes: paper archive filters and year groups. */
+
+.se-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+}
+.se-filter { display: flex; flex-direction: column; gap: 6px; }
+.se-filter-k {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.se-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.se-pill {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: var(--fs-2);
+  line-height: 1.3;
+  cursor: pointer;
+}
+.se-pill:hover { border-color: var(--border-2); color: var(--text); }
+.se-pill.is-on {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+.se-search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.se-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-1);
+  background: var(--bg);
+  color: var(--text);
+}
+.se-search input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.se-count-line {
+  margin: 0 0 14px;
+  color: var(--text-3);
+  font-size: var(--fs-2);
+}
+.se-archive {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin: 0 0 20px;
+}
+.se-year { display: flex; flex-direction: column; gap: 12px; }
+.se-year-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 22px;
+}
+.se-year-n {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+.se-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--border);
+}
+.se-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.se-badge {
+  font-size: 12px;
+  line-height: 16px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.se-badge.strong {
+  border-color: var(--border-2);
+  color: var(--text);
+}
+.se-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 620;
+  color: var(--text);
+}
+.se-authors,
+.se-note {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.se-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.se-empty {
+  margin: 0;
+  color: var(--text-2);
+}
+
 @media (max-width: 720px) {
   .math-hero,
   .llm-hero,
   .infra-hero,
-  .agent-hero { padding-top: 8px; }
+  .agent-hero,
+  .se-hero { padding-top: 8px; }
+  .se-filters { padding: 12px; }
+  .se-year-h { font-size: 20px; }
   .article .deck { font-size: var(--fs-3); }
   .pager { grid-template-columns: 1fr; }
   .pager .next { text-align: left; }

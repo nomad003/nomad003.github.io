@@ -141,6 +141,15 @@
       ],
       more: { title: "全部 Agent", href: "agent/" }
     },
+    {
+      id: "se",
+      label: "软件工程",
+      hub: "se/",
+      items: [
+        { title: "最具影响力论文全景", href: "se/influential-papers.html" }
+      ],
+      more: { title: "全部软件工程", href: "se/" }
+    },
     { id: "about", label: "关于我" }
   ];
 
