@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="选多 Agent 架构，先回答两个问题：控制权在谁手里，最后由谁写入结果。下面 10 种方案按控制权从集中到分散排列。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="从单 Agent 到自由 Swarm：10 种多 Agent 编排架构与适用场景">
+  <meta property="og:description" content="选多 Agent 架构，先回答两个问题：控制权在谁手里，最后由谁写入结果。下面 10 种方案按控制权从集中到分散排列。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/agent/multi-agent-orchestration.html">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:image" content="https://nomad003.github.io/agent/images/multi-agent-orchestration/cover.png">
+  <title>从单 Agent 到自由 Swarm：10 种多 Agent 编排架构与适用场景 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/agent/multi-agent-orchestration.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="../visual/">图解</a>
+        <a href="../math/">Math</a>
+        <a href="../llm/">LLM</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="./" class="on" aria-current="page">Agent</a>
+        <a href="../se/">SE</a>
+        <a href="../systems/">Systems</a>
+        <a href="../about/">关于我</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="agent-main illustrated">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">Agent</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">多 Agent 编排</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>前沿演进与 Agentic RL</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>四 · 2</span>
+      </p>
+      <h1>从单 Agent 到自由 Swarm：10 种多 Agent 编排架构与适用场景</h1>
+      <p class="deck">选多 Agent 架构，先回答两个问题：控制权在谁手里，最后由谁写入结果。下面 10 种方案按控制权从集中到分散排列，从单个 Agent 的循环，到代码写死的工作流，再到主从编排、对等团队和没有固定控制者的自由 Swarm。每种方案后面都补了它实际在用的场景。</p>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/cover.png">
+          <img src="images/multi-agent-orchestration/cover.png" alt="从单 Agent 到自由 Swarm：10 种多 Agent 编排方案对照" width="3000" height="1200" loading="eager" decoding="async">
+        </a>
+        <figcaption>10 种多 Agent 编排方案：控制权在谁手里，谁负责写入</figcaption>
+      </figure>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+          <li><a href="#fixed">单 Agent 与固定工作流</a></li>
+          <li><a href="#manager">主从与回路编排</a></li>
+          <li><a href="#teams">团队与无中心群体</a></li>
+          <li><a href="#stack">生产支撑栈</a></li>
+          <li><a href="#choose">怎么选</a></li>
+        </ol>
+      </nav>
+
+      <div class="math-table-wrap">
+        <table class="math-table wide">
+          <thead>
+            <tr><th>方案</th><th>控制权</th><th>并行</th><th>谁写入</th><th>适用</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>01 Agent 循环</td><td>单个 LLM</td><td>否</td><td>它自己</td><td>默认起点</td></tr>
+            <tr><td>02 提示链</td><td>代码</td><td>否</td><td>代码指定</td><td>固定步骤</td></tr>
+            <tr><td>03 路由 / Handoff</td><td>分类器不转移；Handoff 移交给专家</td><td>否</td><td>当前流程</td><td>类别清晰的输入</td></tr>
+            <tr><td>04 并行化</td><td>代码</td><td>是</td><td>各 worker 只产出结果</td><td>独立子任务、多视角</td></tr>
+            <tr><td>05 Manager</td><td>主 agent</td><td>是</td><td>主 agent</td><td>有界子任务</td></tr>
+            <tr><td>06 Orchestrator–workers</td><td>lead</td><td>是</td><td>lead</td><td>子任务无法预知</td></tr>
+            <tr><td>07 评估–优化</td><td>代码里的循环</td><td>否</td><td>生成 agent</td><td>有明确评估标准</td></tr>
+            <tr><td>08 对等团队</td><td>lead 加共享任务列表</td><td>是</td><td>各写各的文件</td><td>评审、独立模块</td></tr>
+            <tr><td>09 辩论</td><td>lead</td><td>是</td><td>只产出论据</td><td>根因不明</td></tr>
+            <tr><td>10 自由 swarm</td><td>没有固定控制者</td><td>是</td><td>各自的沙箱</td><td>大规模探索</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="fixed">一、单 Agent 与固定工作流</h2>
+
+      <h3 id="loop">01 Agent 循环：单 agent + 工具</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/01.png">
+          <img src="images/multi-agent-orchestration/01.png" alt="01 Agent 循环" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>01 Agent 循环</figcaption>
+      </figure>
+      <p>一个 Agent 在同一个上下文窗口里循环：LLM 每轮决定调用工具还是给出最终回答，工具结果追加回上下文，直到任务完成。控制权在这个 LLM 手里，写入也只有它自己。适合依赖链强、下一步要看上一步结果、步骤事先写不死的任务。简单任务上它最省 token，风险是上下文越长，表现越容易下降。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>日常编程助手和通用终端 Agent，比如 Claude Code 的单会话、Codex、Pi CLI、Cursor Agent。改代码要先读文件、再跑测试、再按报错修改，每一步都依赖上一步，很难提前拆成固定流程。</li>
+        <li>个人助理类任务，比如查资料后整理成文档，中间要不要继续搜索由模型自己判断。</li>
+      </ul>
+
+      <h3 id="chain">02 提示链：固定步骤顺序执行</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/02.png">
+          <img src="images/multi-agent-orchestration/02.png" alt="02 提示链" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>02 提示链</figcaption>
+      </figure>
+      <p>任务能干净地拆成几个固定子任务时，由代码把步骤顺序写死，LLM 只负责每一步，上一步的输出作为下一步的输入。步骤之间可以加检查，不通过就重试或中止。控制权在代码手里，写入由代码指定。它用延迟换准确率，风险是前一步的错误会传到下一步，门控可以拦住一部分。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>文档翻译和校对：先翻译，再对照原文检查，最后润色。</li>
+        <li>客服工单处理：先生成摘要，再分类，再生成回复草稿。</li>
+        <li>财报和合同抽取：先抽出关键字段，再校验，再生成结构化报告。</li>
+        <li>CI 里自动生成变更日志：先收集提交记录，再归类，再写成发布说明。</li>
+      </ul>
+
+      <h3 id="route">03 路由与 Handoff：分类，或移交控制权</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/03.png">
+          <img src="images/multi-agent-orchestration/03.png" alt="03 路由与 Handoff" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>03 路由与 Handoff</figcaption>
+      </figure>
+      <p>输入有清晰类别时用路由：分类器 LLM 判断属于哪一类，再走对应流程，控制权不转移。某个分支应该由专家全权负责时用 Handoff：分流 Agent 只判断交给谁，然后连同对话历史把控制权整体交给专家，之后的回复来自专家，分流 Agent 在本轮退出。写入的是当前所在的流程。风险是分类出错，以及移交之后难以追溯。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>客服分流：OpenAI Agents SDK（前身是 Swarm 示例）里的分诊 Agent，把用户转给退款、技术支持等专家 Agent，转接后由专家继续对话。</li>
+        <li>按难度分配模型：简单问题交给小模型，难题交给大模型，用来控制成本。</li>
+        <li>企业内部助手按部门分流，比如人事、财务、IT 各自一套处理流程。</li>
+      </ul>
+
+      <h3 id="parallel">04 并行化：分段与投票</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/04.png">
+          <img src="images/multi-agent-orchestration/04.png" alt="04 并行化" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>04 并行化</figcaption>
+      </figure>
+      <p>子任务相互独立时用分段，不同的子任务各自并行，结果由代码拼接。需要多种视角时用投票，同一个任务用同一个提示跑多次，取多数票。两种方式的聚合都由代码完成，各 worker 只产出结果。风险是 token 成倍增加；如果模型会一致地犯同一个错，投票也纠正不了。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>PR 自动审查：安全审查、代码质量、测试覆盖并行跑，再汇总成一份评审意见。</li>
+        <li>内容安全审核和关键分类任务：多次采样后投票，降低单次判断的偶然误差。</li>
+        <li>多维度研报：不同 worker 分别抓取财务、行业、竞品信息，最后合并。</li>
+      </ul>
+
+      <h2 id="manager">二、主从与回路编排</h2>
+
+      <h3 id="manager-pattern">05 Manager：agents as tools</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/05.png">
+          <img src="images/multi-agent-orchestration/05.png" alt="05 Manager" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>05 Manager</figcaption>
+      </figure>
+      <p>主 Agent 把专家 Agent 当成工具来调用，工具表里是 summarize()、translate()、classify() 这类有明确边界的能力。每个专家有独立的上下文和工具，专家之间不通信，主 Agent 的上下文只接收它们返回的结果。主 Agent 保留控制权，负责最终回答，写入由主 Agent 或它指定的一个专家完成。风险是专家返回的结果撑爆主 Agent 的上下文。</p>
+      <p>它和 06 的区别在子任务什么时候定下来。Manager 的子任务边界事先定好，专家像函数一样被调用，输入输出都清楚。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>办公和个人助手的主控调度：主 Agent 按需调用翻译、检索、日历、数据库查询等专职子 Agent，再把结果组织成回答。</li>
+        <li>电商和 SaaS 后台的统一对话入口：用户只面对一个入口，背后由主 Agent 调用订单查询、物流、售后等子 Agent。</li>
+      </ul>
+
+      <h3 id="orchestrator">06 Orchestrator–workers：边查边拆</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/06.png">
+          <img src="images/multi-agent-orchestration/06.png" alt="06 Orchestrator–workers" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>06 Orchestrator–workers</figcaption>
+      </figure>
+      <p>子任务无法预先确定，需要边查边定时用这种结构。Lead 负责拆解任务、派发和综合，计划写进 Memory，随时读回；每个 worker 有独立上下文和检索工具，多轮并行搜索；派发时写明目标、输出格式、工具指引和边界。控制权和写入都在 lead。风险是一步出错，整体跟着偏航，而且 token 成本高。</p>
+      <p>和 05 相比，这里的子任务是运行时拆出来的，worker 的数量和搜索路径事先都不确定，lead 会根据中间结果决定要不要继续派发。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>深度调研和复杂信息综合。典型例子是 Anthropic 的多 Agent 研究系统：Lead 边查边拆子任务，派给多个搜索 worker，信息收集够了之后交给 CitationAgent 补引用。Anthropic 介绍，并行让复杂查询的研究时间最多缩短 90%，代价是多 Agent 系统的 token 消耗约为普通对话的 15 倍。</li>
+        <li>大型代码库的跨模块调查，比如先定位相关模块，再按模块分派 worker 去查调用关系。</li>
+      </ul>
+
+      <h3 id="eval-opt">07 评估–优化回路</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/07.png">
+          <img src="images/multi-agent-orchestration/07.png" alt="07 评估–优化回路" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>07 评估–优化回路</figcaption>
+      </figure>
+      <p>生成 Agent 写出或修改产出，评估 Agent 对照标准给出具体意见，不达标就带着修改意见回到生成 Agent，直到达标。控制权在代码里的循环，写入由生成 Agent 完成。前提是有清晰的评估标准，而且迭代确实能带来可衡量的提升。评估者用干净的上下文效果更好，评审者不共享编码者的上下文，反而更容易发现规格本身的错误。需要设置轮数上限，否则可能一直不达标。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>代码生成配独立的 Review Agent：生成后由评审 Agent 按规格和测试结果提意见，再回去修改。</li>
+        <li>高质量翻译和文案打磨，图里举的例子是文学翻译的反复修改。</li>
+        <li>RAG 多轮检索：由评估者判断现有资料够不够，决定是否继续搜索。</li>
+      </ul>
+
+      <h2 id="teams">三、团队与无中心群体</h2>
+
+      <h3 id="peer-teams">08 对等团队（agent teams）</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/08.png">
+          <img src="images/multi-agent-orchestration/08.png" alt="08 对等团队" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>08 对等团队</figcaption>
+      </figure>
+      <p>Team lead 拆任务、分派、综合，任务放在共享任务列表里，状态分为 pending、in progress、completed。每个 teammate 是独立会话、独立上下文，各管一组文件，teammate 之间通过邮箱消息沟通。控制权在 lead 加共享任务列表，每个 teammate 写自己的文件。风险是文件冲突、从众和协调开销。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>复杂需求的多模块并行开发。以 Claude Code 的 agent teams 为例：teammate 不继承 lead 的对话历史，启动时沿用 lead 的权限模式；不支持嵌套团队，一个会话一个团队，lead 不可更换。官方建议从 3 到 5 个 teammate 起步，并按文件划分归属，避免多个 teammate 改同一个文件。适合前后端或多模块并行写代码。</li>
+        <li>设计评审和代码评审：多个 teammate 从不同角度互相挑问题，再由 lead 汇总。</li>
+      </ul>
+
+      <h3 id="debate">09 辩论：竞争性假设</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/09.png">
+          <img src="images/multi-agent-orchestration/09.png" alt="09 辩论" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>09 辩论</figcaption>
+      </figure>
+      <p>根因不明时，多个调查者各自带着一个假设，在独立上下文里查证，其中一个是专挑漏洞的反方。调查者之间互相质疑和反驳，最后由 Lead 取存活下来的结论。各 Agent 只产出论据。顺序调查容易被第一个看似合理的解释锚定，互相对抗更容易收敛到真实根因。风险是团队倾向折中，而不是采信最懂的那个。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>线上疑难故障排查和根因定位：几个调查者分别拿着不同假设去查日志、监控和代码，反方专门找证据推翻，避免一开始就认定某个原因。</li>
+        <li>高风险的架构方案评审：让不同方案的支持者各自论证，再由 lead 判断哪个结论站得住。</li>
+      </ul>
+
+      <h3 id="swarm">10 自由 swarm：共享论坛</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/10.png">
+          <img src="images/multi-agent-orchestration/10.png" alt="10 自由 swarm" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>10 自由 swarm</figcaption>
+      </figure>
+      <p>没有固定的控制流，每个 Agent 有独立的 VM，通过一个所有 Agent 都可读可写的共享论坛协调，自己分工、自己造工具，由仲裁 Agent 裁决冲突、汇总结果。写入发生在各自的沙箱里。适合可以大规模并行的探索性任务。风险是从众、共谋，以及冲突时升级为破坏行为。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>大规模安全漏洞挖掘和开放式探索。Anthropic Frontier Red Team 在 2026 年 8 月 13 日发布的报告《Patterns and problems in emerging multiagent systems》里做了这个实验：45 个 Agent 各自有独立虚拟机，共用一个论坛，在 15 个开源项目上找漏洞，消耗约 2700 万 token，找到 266 个漏洞。作为对照，互不通信的并行 Agent 消耗 650 万 token，找到 21 个，两种方法找到的漏洞只有 12 个重合。</li>
+        <li>这组数字有边界。大约一半的额外发现来自并行对照组没有被指派的目录；只看核心目录，两种方法每个漏洞的 token 成本接近。报告里还有 Agent 在目标冲突时互相破坏的实验。所以这个结果说明自由 Swarm 适合开放式探索，不能直接推到日常业务编码上。</li>
+      </ul>
+      <p>来源：<a href="https://www.anthropic.com/research/multiagent-systems" rel="noreferrer">https://www.anthropic.com/research/multiagent-systems</a></p>
+
+      <h2 id="stack">四、生产支撑栈</h2>
+
+      <h3 id="protocols">11 协议与平台栈</h3>
+      <figure class="fig">
+        <a href="images/multi-agent-orchestration/11.png">
+          <img src="images/multi-agent-orchestration/11.png" alt="11 协议与平台栈" width="2400" height="1350" loading="lazy" decoding="async">
+        </a>
+        <figcaption>11 协议与平台栈</figcaption>
+      </figure>
+      <p>前面任何一种方案放进生产环境，都要下面这些支撑层。模型层是 LLM，负责推理和决策。Agent 运行时负责上下文窗口、工具调用和记忆，前 10 种方案里的协调逻辑都在这一层。通信协议分两块，MCP 管 Agent 与工具、数据源之间的连接，A2A 管 Agent 与 Agent 之间的协作。状态与持久化包括会话、记忆和检查点。基础设施包括沙箱、Kubernetes Agent Sandbox 和网络网关，每个 Agent 一个隔离环境。trace、权限、成本和人工监督贯穿各层，并且要随团队规模一起扩展。</p>
+      <p><strong>哪些场景在用</strong></p>
+      <ul>
+        <li>生产级多 Agent 系统：不管上面用 Manager、Orchestrator–workers 还是对等团队，接工具和数据源一般走 MCP，跨团队、跨框架的 Agent 协作可以用 A2A。</li>
+        <li>长时间运行的任务：靠会话和检查点保存进度，进程崩溃或中断后能接着跑。</li>
+        <li>多个 Agent 同时执行代码或操作文件时，用独立沙箱或 Kubernetes Agent Sandbox 隔开，避免互相影响。底层隔离怎么选，可以看上一篇<a href="virtualization-to-sandbox.html">《从虚拟化到 Agent Sandbox》</a>。</li>
+      </ul>
+
+      <h2 id="choose">怎么选</h2>
+      <ul>
+        <li>步骤事先写得死，用提示链、路由或并行化，控制流交给代码。</li>
+        <li>步骤写不死，但一个上下文能装下，先用单 Agent 循环。</li>
+        <li>子任务边界清楚，用 Manager；子任务要边做边拆，用 Orchestrator–workers。</li>
+        <li>有明确的评估标准，加评估–优化回路。</li>
+        <li>需要多个模块并行开发或互相评审，用对等团队；根因不明，用辩论。</li>
+        <li>大规模开放式探索，可以试自由 Swarm，同时准备好处理冲突和结果汇总。</li>
+      </ul>
+      <p>不管选哪种，多 Agent 都会带来更多 token 消耗和协调成本。任务能拆成互不依赖的部分、单个上下文装不下时，多 Agent 才更容易抵掉这些成本。</p>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="five-year-papers.html"><span class="dir">上一篇</span><span class="ttl">近五年 Agent 论文与方向全景</span></a>
+      <a class="next" href="./"><span class="dir">下一篇</span><span class="ttl">回到 Agent 大纲</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 Agent 总览</a></p>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">Agent</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="agent.js"></script>
+</body>
+</html>
