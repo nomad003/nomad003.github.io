@@ -477,7 +477,7 @@
       }
     }
     html += '<line class="wall" x1="' + (x + 10) + '" y1="' + wallY + '" x2="' + (x + 210) + '" y2="' + wallY + '"></line>';
-    html += '<text x="' + (x + 110) + '" y="' + (wallY - 6) + '" text-anchor="middle" font-size="10" fill="var(--wall)">信任边界</text>';
+    html += '<text x="' + (x + 110) + '" y="' + (wallY - 12) + '" text-anchor="middle" font-size="10" fill="var(--wall)">信任边界</text>';
     html += "</g>";
     return html;
   }
@@ -485,31 +485,31 @@
   function renderIso() {
     var svg = '<svg viewBox="0 0 960 532" role="img" aria-label="四种隔离运行时边界对比">';
     svg += isoColumn("native", 16, "OS 原生", [
-      { y: 64, h: 70, fill: "var(--z-user)", title: "Agent / 命令进程", sub: "bubblewrap · Landlock" },
-      { y: 168, h: 70, fill: "var(--z-harness)", title: "Namespace / seccomp", sub: "权限与调用过滤" },
-      { y: 280, h: 90, fill: "var(--z-host)", title: "宿主机内核", sub: "共享，直接处理 syscall" },
-      { y: 400, h: 90, fill: "var(--z-runtime)", title: "宿主机资源", sub: "本机目录 · 工具链 · 网络" }
-    ], 252, runtimeId === "native");
+      { y: 64, h: 66, fill: "var(--z-user)", title: "Agent / 命令进程", sub: "bubblewrap · Landlock" },
+      { y: 154, h: 66, fill: "var(--z-harness)", title: "Namespace / seccomp", sub: "权限与调用过滤" },
+      { y: 276, h: 90, fill: "var(--z-host)", title: "宿主机内核", sub: "共享，直接处理 syscall" },
+      { y: 396, h: 94, fill: "var(--z-runtime)", title: "宿主机资源", sub: "本机目录 · 工具链 · 网络" }
+    ], 248, runtimeId === "native");
     svg += isoColumn("runc", 252, "runc 容器", [
-      { y: 64, h: 70, fill: "var(--z-user)", title: "容器进程", sub: "镜像 RootFS + 应用" },
-      { y: 156, h: 70, fill: "var(--z-harness)", title: "NS / cgroups / seccomp", sub: "视图 · 额度 · 过滤" },
-      { y: 268, h: 90, fill: "var(--z-host)", title: "宿主机内核", sub: "所有容器共享" },
-      { y: 388, h: 102, fill: "var(--z-runtime)", title: "containerd / shim", sub: "生命周期交给运行时" }
-    ], 240, runtimeId === "runc");
+      { y: 64, h: 66, fill: "var(--z-user)", title: "容器进程", sub: "镜像 RootFS + 应用" },
+      { y: 154, h: 66, fill: "var(--z-harness)", title: "NS / cgroups / seccomp", sub: "视图 · 额度 · 过滤" },
+      { y: 276, h: 90, fill: "var(--z-host)", title: "宿主机内核", sub: "所有容器共享" },
+      { y: 396, h: 94, fill: "var(--z-runtime)", title: "containerd / shim", sub: "生命周期交给运行时" }
+    ], 248, runtimeId === "runc");
     svg += isoColumn("gvisor", 488, "gVisor", [
-      { y: 64, h: 62, fill: "var(--z-user)", title: "应用进程", sub: "看到 Sentry 的 Linux 接口" },
-      { y: 148, h: 78, fill: "var(--z-guest)", title: "Sentry", sub: "用户态内核" },
-      { y: 248, h: 70, fill: "var(--z-vmm)", title: "Gofer", sub: "文件访问代理" },
-      { y: 350, h: 70, fill: "var(--z-host)", title: "宿主机内核", sub: "Sentry 仍是宿主进程" },
-      { y: 440, h: 56, fill: "var(--z-runtime)", title: "宿主机资源", sub: "可再套 Namespace" }
-    ], 136, runtimeId === "gvisor");
+      { y: 64, h: 58, fill: "var(--z-user)", title: "应用进程", sub: "看到 Sentry 的 Linux 接口" },
+      { y: 160, h: 74, fill: "var(--z-guest)", title: "Sentry", sub: "用户态内核" },
+      { y: 256, h: 66, fill: "var(--z-vmm)", title: "Gofer", sub: "文件访问代理" },
+      { y: 344, h: 66, fill: "var(--z-host)", title: "宿主机内核", sub: "Sentry 仍是宿主进程" },
+      { y: 432, h: 58, fill: "var(--z-runtime)", title: "宿主机资源", sub: "可再套 Namespace" }
+    ], 142, runtimeId === "gvisor");
     svg += isoColumn("microvm", 724, "MicroVM", [
-      { y: 64, h: 56, fill: "var(--z-user)", title: "Guest App", sub: "客户机用户态" },
-      { y: 136, h: 62, fill: "var(--z-guest)", title: "Guest Kernel", sub: "独立内核 + VirtIO" },
-      { y: 214, h: 62, fill: "var(--z-vmm)", title: "KVM / Firecracker", sub: "vCPU · VM Exit" },
-      { y: 292, h: 62, fill: "var(--z-control)", title: "Jailer", sub: "chroot · seccomp · UID" },
-      { y: 380, h: 110, fill: "var(--z-host)", title: "宿主机内核", sub: "与 Guest 分离" }
-    ], 204, runtimeId === "microvm");
+      { y: 64, h: 52, fill: "var(--z-user)", title: "Guest App", sub: "客户机用户态" },
+      { y: 140, h: 58, fill: "var(--z-guest)", title: "Guest Kernel", sub: "独立内核 + VirtIO" },
+      { y: 226, h: 58, fill: "var(--z-vmm)", title: "KVM / Firecracker", sub: "vCPU · VM Exit" },
+      { y: 306, h: 58, fill: "var(--z-control)", title: "Jailer", sub: "chroot · seccomp · UID" },
+      { y: 386, h: 104, fill: "var(--z-host)", title: "宿主机内核", sub: "与 Guest 分离" }
+    ], 212, runtimeId === "microvm");
     svg += "</svg>";
     $("svg-iso").innerHTML = svg;
     inspect($("insp-iso"), RUNTIMES[runtimeId]);
@@ -655,10 +655,10 @@
     svg += node("resume", 700, 70, 100, 72, "var(--z-infer)", "Resume", "恢复", on("resume"), dim("resume"));
     svg += edge("M800 106 L824 106", "m-life", lifeId === "resume" || lifeId === "destroy", false);
     svg += node("destroy", 828, 70, 80, 72, "var(--z-harness)", "Destroy", "回收", on("destroy"), dim("destroy"));
-    svg += edge("M598 142 L598 248", "m-life", lifeId === "pause" || lifeId === "snap", false);
-    svg += label(610, 200, "写快照", "start");
-    svg += edge("M750 248 L750 142", "m-life", lifeId === "resume" || lifeId === "snap", false);
-    svg += label(762, 200, "读快照", "start");
+    svg += edge("M598 142 L598 276", "m-life", lifeId === "pause" || lifeId === "snap", false);
+    svg += label(610, 214, "写快照", "start");
+    svg += edge("M750 276 L750 142", "m-life", lifeId === "resume" || lifeId === "snap", false);
+    svg += label(762, 214, "读快照", "start");
 
     svg += '<rect x="16" y="230" width="908" height="180" rx="14" fill="var(--z-store)" opacity="0.55"></rect>';
     svg += '<text x="32" y="256" font-size="12" font-weight="700">持久化存储平面 · RootFS / Snapshot / Object Storage</text>';
