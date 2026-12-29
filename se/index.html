@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="软件工程大纲：从规格、测试与分析，到实证、修复与 AI4SE。历年最具影响力论文全景已整理。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="软件工程：从规格测试到 AI4SE">
+  <meta property="og:description" content="软件工程大纲：从规格、测试与分析，到实证、修复与 AI4SE。历年最具影响力论文全景已整理。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/se/">
+  <meta property="og:locale" content="zh_CN">
+  <title>软件工程：从规格测试到 AI4SE · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/se/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="../visual/">图解</a>
+        <a href="../math/">数学</a>
+        <a href="../llm/">LLM</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="../agent/">Agent</a>
+        <a href="./" class="on" aria-current="page">软件工程</a>
+        <a href="../about/">关于我</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="se-main wide">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">软件工程</span>
+    </p>
+    <section class="se-hero">
+      <p class="kicker">
+        <span>软件工程</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>学习笔记</span>
+      </p>
+      <h1>从规格测试到 AI4SE</h1>
+      <p class="lede">一条线串起来：先看规格、架构和过程怎样把软件做成可维护的系统，再看测试、分析与实证怎样判断改动是否可靠，随后进入自动修复、代码挖掘，以及今天和 Coding Agent 交叉的那一段。下面先放出已经核对过的历年最具影响力论文全景。</p>
+      <p class="se-count">1 篇已发布</p>
+    </section>
+
+    <section class="block" id="modules">
+      <div class="pillar-grid">
+        <article class="pillar live" id="papers">
+          <p class="pillar-k">Archive · 已发布 1 篇</p>
+          <h2>历年最具影响力论文</h2>
+          <p class="pillar-lead">ICSE、FSE、ASE、ISSTA 与 ACM SIGSOFT Impact Paper Award，从最早一届收到 2026 年，共 110 条。</p>
+          <ul class="chapters">
+            <li><a href="influential-papers.html"><span class="ch-k">笔记</span><span class="ch-t">软件工程最具影响力论文全景</span><p class="ch-n">近四十年重心、主干方向、全量 110 条档案，以及和 Agent 的交叉。</p></a></li>
+          </ul>
+        </article>
+
+        <article class="pillar" id="cross">
+          <p class="pillar-k">Cross-link</p>
+          <h2>和 Agent 的交叉</h2>
+          <p class="pillar-lead">编程 Agent 要在真实仓库上修问题，评测、补丁是否符合本意、以及运行时约束，都还落在软件工程的老问题上。</p>
+          <ul class="chapters">
+            <li><a href="../agent/five-year-papers.html"><span class="ch-k">Agent</span><span class="ch-t">近五年 Agent 论文与方向全景</span><p class="ch-n">编程 Agent、评测与 harness 的近况。</p></a></li>
+            <li><a href="../agent/security-sandbox.html"><span class="ch-k">Agent</span><span class="ch-t">Agent 安全与沙箱</span><p class="ch-n">把模型当不可信组件之后，约束放在系统层。</p></a></li>
+            <li><a href="../agent/virtualization-to-sandbox.html"><span class="ch-k">Agent</span><span class="ch-t">从虚拟化到 Agent Sandbox</span><p class="ch-n">隔离边界画在哪一层，以及启动和内存代价。</p></a></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">软件工程</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+</body>
+</html>

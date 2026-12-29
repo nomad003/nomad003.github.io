@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="软件工程最具影响力论文全景：ICSE、FSE、ASE、ISSTA 与 SIGSOFT Impact 从最早一届到 2026 年，共 110 条，含方向梳理与全量档案。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="软件工程最具影响力论文全景">
+  <meta property="og:description" content="软件工程最具影响力论文全景：ICSE、FSE、ASE、ISSTA 与 SIGSOFT Impact 从最早一届到 2026 年，共 110 条，含方向梳理与全量档案。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/se/influential-papers.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>软件工程最具影响力论文全景 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/se/influential-papers.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="../visual/">图解</a>
+        <a href="../math/">数学</a>
+        <a href="../llm/">LLM</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="../agent/">Agent</a>
+        <a href="./" class="on" aria-current="page">软件工程</a>
+        <a href="../about/">关于我</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="se-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">软件工程</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">论文全景</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>历年最具影响力论文</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>1989–2026</span>
+      </p>
+      <h1>软件工程最具影响力论文全景</h1>
+      <p class="deck">这些奖看的是大约十年前的论文后来有没有站住。重心从规格、架构和过程，移到模型检验、切片与静态分析，再移到实证、缺陷定位和自动测试，随后落到自动修复、混合执行和代码的统计模型，近十年的获奖名单里，深度学习和代码挖掘开始反复出现。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+          <li><a href="#awards">这些奖是什么</a></li>
+          <li><a href="#shift">近四十年重心怎么移</a></li>
+          <li><a href="#map">核心方向总览</a></li>
+          <li><a href="#dirs">各方向代表论文与现状</a></li>
+          <li><a href="#archive">全量历年获奖总表</a></li>
+          <li><a href="#converge">经受时间检验的主线</a></li>
+          <li><a href="#open">仍未解决的硬问题</a></li>
+          <li><a href="#path">推荐阅读路线</a></li>
+          <li><a href="#sources">官方来源</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="awards">这些奖是什么</h2>
+      <p>最具影响力论文奖是一种十年回顾：在颁奖当年，从大约十年前发表于该会议的论文中，选出对软件工程理论或实践影响最大的一篇。ICSE 与 ASE 称为 Most Influential Paper（MIP），FSE 称为 Test of Time，ISSTA 称为 Impact Paper Award。ACM SIGSOFT Impact Paper Award 是另一项独立奖项，每年从 SIGSOFT 主办或合办会议中至少 11 年前发表的论文里选出一篇，获奖论文来自 MSR、ICSE、FSE、ASE、ISSTA 等不同会议。</p>
+      <p>本页共收录 110 条记录，其中正式获奖 102 篇，另有 FSE 荣誉提名 5 篇和 ISSTA 回顾奖 3 篇（2018–2020 年颁发，面向 10 年以上的论文）。ICSE 在 2000 年和 2006 年官方记录为未颁奖。同一篇论文可以先后拿到会议 MIP 和 SIGSOFT Impact，档案按颁奖记录分列，不合并。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>奖项</th><th>颁奖年份</th><th>获奖</th><th>其他</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>ICSE MIP</td><td>1989–2026</td><td class="num">38</td><td>2000、2006 未颁奖；1997、2010 各有两篇</td></tr>
+            <tr><td>FSE Test of Time</td><td>2018–2026</td><td class="num">11</td><td>荣誉提名 5</td></tr>
+            <tr><td>ASE MIP</td><td>2010–2026</td><td class="num">24</td><td>部分年份多于一篇</td></tr>
+            <tr><td>ISSTA Impact</td><td>2017–2026</td><td class="num">10</td><td>回顾奖 3</td></tr>
+            <tr><td>SIGSOFT Impact</td><td>2008–2026</td><td class="num">19</td><td>2008–2012 另有回顾性奖项，未计入本页</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>主题标签由编者根据论文内容归类，每篇只归一个主题。正式获奖论文里数量最多的是「程序分析与验证」21 篇、「测试与模糊测试」17 篇和「其他」17 篇。「其他」主要是架构、需求、过程与开发环境。</p>
+
+      <h2 id="shift">近四十年重心怎么移</h2>
+      <p>ICSE MIP 从 1989 年开始颁发，回头看的是 1975 年前后的论文。早期名单几乎都是规格、模块化、过程和架构：Rochkind 的 SCCS、Parnas 关于扩展与裁剪的设计、Osterweil 的「软件过程也是软件」、Harel 等人的 STATEMATE。1990 年代到 2000 年代初，获奖论文转向怎样把程序做成可分析的对象：Weiser 的程序切片、Bandera 从 Java 抽有限状态模型、Java PathFinder 直接对程序做模型检验、Daikon 动态发现不变式。</p>
+      <p>2000 年代中后期，实证研究和自动测试站到前面。Kitchenham 等人推动循证软件工程，SZZ 从修缺陷的修改反推引入缺陷的修改，Tarantula 用测试信息做缺陷定位，CUTE、Randoop、Korat 把测试输入生成做成可运行的工具。2010 年代，自动程序修复、混合执行和代码的统计模型同时变热：SemFix、GenProg 十年回顾、覆盖率与变异测试的实证、Naturalness、Deep API Learning。到 2020 年代回头看 2010 年代中期的论文时，持续集成、代码评审、Android 测试和缺陷预测里的深度特征，已经是工程里天天碰到的题目。再往后，这些题目和 Coding Agent 在真实仓库上修问题叠在一起，见本站 <a href="../agent/five-year-papers.html">近五年 Agent 论文与方向全景</a>。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>原文大致时段</th><th>重心</th><th>代表线索</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1970 年代末 – 1980 年代</td><td>规格、架构与流程基础</td><td>SCCS、Parnas 模块化、Software Processes are Software Too、STATEMATE</td></tr>
+            <tr><td>1990 年代</td><td>模型检验、程序切片与早期分析</td><td>Program Slicing、Daikon、Delta Debugging、回归测试选择</td></tr>
+            <tr><td>2000 年代</td><td>实证软工、缺陷定位、SZZ 与早期自动测试</td><td>Evidence-Based Software Engineering、SZZ、Tarantula、CUTE、Randoop</td></tr>
+            <tr><td>2010 年代</td><td>自动修复、混合执行 / 移动测试、代码的统计与深度模型</td><td>SemFix、EvoSuite、Sapienz、Naturalness、Deep API learning</td></tr>
+            <tr><td>2020 年代回看</td><td>工程实践里的持续集成、评审、移动测试，以及和 AI4SE / Coding Agent 的交叉</td><td>CI 实证、现代代码评审、Deep API learning、编程 Agent</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>上表按原文发表时段归并，不是按颁奖年。MIP 通常晚大约十年才回头确认一篇论文站住了，所以 2026 年的获奖名单，原文多半发表于 2016 年前后。</p>
+
+      <h2 id="map">核心方向总览</h2>
+      <p>110 条记录可以收成下面七块。表里的「现状」是到 2026 年底的判断：有的已经是工具链默认能力，有的还停在基准和论文，有的被后来的主线吸收。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>方向</th><th>在解决什么</th><th>现状判断</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><a href="#test">测试与模糊测试</a></td><td>生成输入、判断对错、评估测试本身是否有效</td><td>单元测试生成和移动测试已有成熟工具；覆盖率是否等于有效性，仍被反复核对</td></tr>
+            <tr><td><a href="#repair">自动修复与调试</a></td><td>定位缺陷、生成补丁、判断补丁是否符合本意</td><td>定位和问答式调试站住了；过拟合补丁仍是硬缺口，并直接接到编程 Agent</td></tr>
+            <tr><td><a href="#analysis">程序分析与验证</a></td><td>切片、模型检验、约束求解、不变式与类型</td><td>工业界用在缺陷查找和部分安全分析；全面验证仍贵，多落在关键模块</td></tr>
+            <tr><td><a href="#empiric">实证与软件演进</a></td><td>用仓库、缺陷和开发过程的数据核对主张</td><td>已成主流方法；数据集偏差、统计方法和所有权问题仍要先检查</td></tr>
+            <tr><td><a href="#mining">代码挖掘与 AI4SE</a></td><td>从代码和历史里推荐、补全、预测缺陷、生成 API 用法</td><td>从统计语言模型走到深度模型；今天和代码补全、Coding Agent 叠在同一条线上</td></tr>
+            <tr><td><a href="#method">架构、需求与工程方法</a></td><td>模块化、过程、需求视图、架构连接与开发环境</td><td>早期 ICSE 名单的主体；原则还在，专门做成新语言或新环境的热度下降</td></tr>
+            <tr><td><a href="#sys">系统与安全</a></td><td>分布式与 Web 架构、移动代码、注入与隐私泄露、能耗</td><td>REST 这类架构原则已经沉淀；Android 隐私和注入仍是分析与测试的交叉题</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="dirs">各方向代表论文与现状</h2>
+
+      <h3 id="test">测试与模糊测试</h3>
+      <p>这一向要解决的是：输入从哪来，怎样判断一次执行算失败，以及测试套件本身能不能当真。代表工作包括 Rothermel 与 Harrold 的回归测试选择，Tracey 等人的结构化测试数据生成，Korat、TestEra，CUTE 的混合执行，Pacheco 等人后来做成 Randoop 的反馈导向随机测试，Fraser 与 Zeller 的变异导向单元测试，EvoSuite，以及 Android 上的 Dynodroid、Sapienz 和多工具比较。Inozemtseva 与 Holmes 指出，控制测试套件规模之后，覆盖率与发现缺陷的效果并没有强相关；Just 等人继续核对变异体能否替代真实缺陷；Defects4J 则把真实 Java 缺陷收成可控基准。到 2026 年，自动生成测试已经进了不少工具链，但「测过了」仍不等于「测对了」。模糊测试在系统和安全会议更常见，本档案里和它最近的，是反馈导向随机测试、混合执行和移动应用输入生成。</p>
+
+      <h3 id="repair">自动修复与调试</h3>
+      <p>先定位，再改，再判断改动是不是开发者要的。Zeller 的 Delta 调试回答「昨天还好好的，今天为什么不行」；Tarantula 用测试信息可视化辅助定位；Jones 与 Harrold 随后做了实证评估；Saha 等人用结构化信息检索改进缺陷定位；Ko 与 Myers 的 Whyline 让人直接问「为什么」和「为什么没有」。修复一侧，SemFix 用语义分析和程序合成生成补丁；Weimer 等人回顾十年修复研究，指出补丁满足测试并不等于符合本意；Smith 等人把过拟合写成「药比病更糟」；Qi 等人继续拆开看似合理的补丁和真正正确的补丁。Parnin 与 Orso 则问自动调试技术是否真的帮到了程序员。到 2026 年，缺陷定位和问答式调试已经站住；自动生成补丁仍受过拟合和规格不足限制。编程 Agent 在真实仓库上交补丁时，碰到的还是同一件事，见 <a href="../agent/five-year-papers.html#code">编程 Agent</a>。</p>
+
+      <h3 id="analysis">程序分析与验证</h3>
+      <p>把程序变成可以检查的对象。Weiser 的程序切片找出影响某个程序点取值的语句；Rosenblum 讨论带断言的编程；Bandera 从 Java 源码抽取有限状态模型；Java PathFinder 直接对程序做模型检验；Daikon 动态发现可能的不变式；Dwyer 等人总结有限状态验证里常用的性质规格模式。随后还有接口自动机、约束求解找缺陷、HAMPI 字符串约束、可插拔类型、动态污点分析 Dytan、差分符号执行、概率符号执行，以及 ESBMC 对嵌入式 C 的 SMT 限界模型检验。到 2026 年，静态分析和模型检验已经用在缺陷查找、驱动和部分安全关键模块上。全面、低成本、对真实构建系统仍然成立的验证，还没有变成默认步骤。</p>
+
+      <h3 id="empiric">实证与软件演进</h3>
+      <p>用真实项目的数据核对软件工程主张。早期有 Rochkind 的 SCCS、Tichy 基于模块互连的开发控制、Mockus 等人对 Apache 开发过程的案例研究。随后是 Kitchenham 等人的循证软件工程，Bird 等人关于开源项目潜在社会结构和代码所有权的研究，Zimmermann、Nagappan 与 Lo 调查从业者怎样看研究相关性，Falleri 等人的 GumTree 细粒度源代码差异，Hilton 等人对开源项目持续集成成本与收益的实证，以及 Bacchelli 与 Bird 对现代代码评审的研究。Bird 等人还指出缺陷修复数据集存在偏差。到 2026 年，挖仓库、做对照、报告统计检验，已经是软件工程论文的常规动作。Arcuri 与 Briand 那篇评估随机算法时如何选用统计检验的指南，就是冲着这件事去的。数据集怎么建、偏差怎么报，仍然决定结论能不能站住。</p>
+
+      <h3 id="mining">代码挖掘与 AI4SE</h3>
+      <p>从代码、历史和文档里推荐下一步。Čubranić 与 Murphy 的 Hipikat 按项目记忆推荐开发资料；Zimmermann 等人从版本历史挖掘频繁共同修改；Anvik、Hiew 与 Murphy 根据缺陷报告推荐修复人；DECKARD 做基于语法树的克隆检测；PARSEWeb 帮助复用网上的代码示例；Buse 与 Weimer、Sridhara 等人分别做修改说明和方法摘要。Hindle 等人提出软件的自然性假设，证明统计语言模型可以刻画真实代码。随后 Allamanis 等人推荐方法和类名，White 等人用深度学习做克隆检测，Wang、Liu 与 Tan 从抽象语法树学习缺陷预测特征，Gu 等人的 Deep API learning 从自然语言查询生成 API 使用序列。SIGSOFT 2024 年把 Bruch、Monperrus 与 Mezini 从示例学习改进代码补全的论文列入 Impact。到 2026 年，这条线已经接到代码补全和 Coding Agent：模型要读仓库、补 API、改代码。本站 Agent 栏的近五年梳理，写的是后一段。</p>
+
+      <h3 id="method">架构、需求与工程方法</h3>
+      <p>档案里标成「其他」的 17 篇，几乎都落在这一块。Parnas 讨论易于扩展和裁剪的设计，以及复杂系统的模块化结构；Osterweil 提出软件过程也是软件；Lehman 讨论过程模型与过程程序；Balzer 主张开发过程应容忍不一致；Nuseibeh、Kramer 与 Finkelstein 处理需求规格里多个视图的关系；Jackson 与 Zave 从需求推导规格；Allen 与 Garlan 形式化架构连接；Oreizy、Medvidovic 与 Taylor 讨论以架构为基础的运行时演化；Aldrich、Chambers 与 Notkin 的 ArchJava 把组件与连接写进实现语言；Tarr 等人提出多维关注点分离。ASE 早期名单里还有设计环境扩展到架构设计、设计模式的精确规格，以及按规格浏览组件库。Kersten 与 Murphy 的任务上下文，关心的是程序员在任务相关信息之间切换的成本。到 2026 年，模块化、接口和需求可追溯仍然是日常工程约束；把它们做成一门新语言或一套新环境，已经很少再成为会议十年回顾的中心。</p>
+
+      <h3 id="sys">系统与安全</h3>
+      <p>软件工程会议里的系统题，早期是分布式和互联网尺度：Rosenblum 与 Wolf 的事件观察与通知框架，Carzaniga、Picco 与 Vigna 的移动代码范式，Fielding 与 Taylor 对现代 Web 架构的原则阐述，也就是后来通称的 REST。安全一侧，Halfond 与 Orso 的 AMNESIA 结合静态分析与运行时监控防御 SQL 注入；Li 等人的 IccTA 检测 Android 组件之间的隐私泄露。另外还有 Elkhodary 等人的自适应系统框架 FUSION，Sidiroglou-Douskos 等人用循环穿孔换性能，以及 Li 等人计算 Android 应用源代码行级能耗。到 2026 年，REST 已经是默认架构词汇；注入、组件间隐私和移动端资源消耗，仍然要靠分析、测试和运行时监控一起看。Agent 把工具调用接到外部系统之后，权限和隔离被重新放到系统层，见 <a href="../agent/security-sandbox.html">Agent 安全与沙箱</a>。</p>
+
+      <h2 id="archive">全量历年获奖总表</h2>
+      <p>下面按颁奖年份从新到旧列出全部 110 条。可以按会议或奖项、颁奖年代、主题、类型筛选，也可以按标题、作者、年份或说明搜索。ICSE 2000 年和 2006 年没有颁奖记录，表中这两年不会出现 ICSE 条目。FSE 荣誉提名和 ISSTA 回顾奖单独标出，默认一并显示。</p>
+
+      <div class="se-filters" id="se-filters">
+        <div class="se-filter">
+          <p class="se-filter-k">会议 / 奖项</p>
+          <div class="se-pills" role="group" aria-label="按会议或奖项筛选">
+            <button type="button" class="se-pill is-on" data-filter="conf" data-value="全部" aria-pressed="true">全部</button>
+            <button type="button" class="se-pill" data-filter="conf" data-value="ICSE" aria-pressed="false">ICSE</button>
+            <button type="button" class="se-pill" data-filter="conf" data-value="FSE" aria-pressed="false">FSE</button>
+            <button type="button" class="se-pill" data-filter="conf" data-value="ASE" aria-pressed="false">ASE</button>
+            <button type="button" class="se-pill" data-filter="conf" data-value="ISSTA" aria-pressed="false">ISSTA</button>
+            <button type="button" class="se-pill" data-filter="conf" data-value="SIGSOFT" aria-pressed="false">SIGSOFT Impact</button>
+          </div>
+        </div>
+        <div class="se-filter">
+          <p class="se-filter-k">颁奖年代</p>
+          <div class="se-pills" role="group" aria-label="按颁奖年代筛选">
+            <button type="button" class="se-pill is-on" data-filter="decade" data-value="全部" aria-pressed="true">全部年代</button>
+            <button type="button" class="se-pill" data-filter="decade" data-value="2020" aria-pressed="false">2020–2026</button>
+            <button type="button" class="se-pill" data-filter="decade" data-value="2010" aria-pressed="false">2010–2019</button>
+            <button type="button" class="se-pill" data-filter="decade" data-value="2000" aria-pressed="false">2000–2009</button>
+            <button type="button" class="se-pill" data-filter="decade" data-value="1990" aria-pressed="false">1990–1999</button>
+            <button type="button" class="se-pill" data-filter="decade" data-value="1980" aria-pressed="false">1989</button>
+          </div>
+        </div>
+        <div class="se-filter">
+          <p class="se-filter-k">主题</p>
+          <div class="se-pills" role="group" aria-label="按主题筛选">
+            <button type="button" class="se-pill is-on" data-filter="topic" data-value="全部" aria-pressed="true">全部</button>
+            <button type="button" class="se-pill" data-filter="topic" data-value="测试与模糊测试" aria-pressed="false">测试与模糊测试</button>
+            <button type="button" class="se-pill" data-filter="topic" data-value="自动修复与调试" aria-pressed="false">自动修复与调试</button>
+            <button type="button" class="se-pill" data-filter="topic" data-value="程序分析与验证" aria-pressed="false">程序分析与验证</button>
+            <button type="button" class="se-pill" data-filter="topic" data-value="实证与软件演进" aria-pressed="false">实证与软件演进</button>
+            <button type="button" class="se-pill" data-filter="topic" data-value="代码挖掘与AI" aria-pressed="false">代码挖掘与AI</button>
+            <button type="button" class="se-pill" data-filter="topic" data-value="系统与安全" aria-pressed="false">系统与安全</button>
+            <button type="button" class="se-pill" data-filter="topic" data-value="其他" aria-pressed="false">其他</button>
+          </div>
+        </div>
+        <div class="se-filter">
+          <p class="se-filter-k">类型</p>
+          <div class="se-pills" role="group" aria-label="按类型筛选">
+            <button type="button" class="se-pill is-on" data-filter="kind" data-value="全部" aria-pressed="true">全部</button>
+            <button type="button" class="se-pill" data-filter="kind" data-value="仅获奖" aria-pressed="false">仅获奖</button>
+            <button type="button" class="se-pill" data-filter="kind" data-value="荣誉提名与回顾奖" aria-pressed="false">荣誉提名与回顾奖</button>
+          </div>
+        </div>
+        <label class="se-search">
+          <span class="se-filter-k">关键词</span>
+          <input id="se-search" type="search" placeholder="搜索标题、作者、年份或说明" autocomplete="off">
+        </label>
+      </div>
+      <p class="se-count-line" id="se-count">当前显示 110 条，按颁奖年份从新到旧排列。全库共 110 条。</p>
+      <div id="se-archive" class="se-archive" aria-live="polite"></div>
+      <noscript>
+        <p>未启用 JavaScript 时，下面仍列出全部 110 条，筛选和搜索不可用。</p>
+        <div class="se-archive">
+        <section class="se-year" data-year="2026">
+          <h3 class="se-year-h"><span>2026</span><span class="se-year-n">颁奖 · 5 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2026" data-oy="2016" data-topic="代码挖掘与AI" data-kind="获奖" data-q="automatically learning semantic features for defect prediction song wang, taiyue liu, lin tan 用深度信念网络从程序的抽象语法树自动学习语义特征，用于软件缺陷预测。 icse 2016 2026 2016 代码挖掘与ai icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Automatically Learning Semantic Features for Defect Prediction</p>
+            <p class="se-authors">Song Wang, Taiyue Liu, Lin Tan</p>
+            <p class="se-meta">原文发表：ICSE 2016 · 2016</p>
+            <p class="se-note">用深度信念网络从程序的抽象语法树自动学习语义特征，用于软件缺陷预测。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2026" data-oy="2016" data-topic="代码挖掘与AI" data-kind="获奖" data-q="deep api learning xiaodong gu, hongyu zhang, dongmei zhang, sunghun kim 用深度学习从自然语言查询生成 api 使用序列。 fse 2016 2026 2016 代码挖掘与ai fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Deep API learning</p>
+            <p class="se-authors">Xiaodong Gu, Hongyu Zhang, Dongmei Zhang, Sunghun Kim</p>
+            <p class="se-meta">原文发表：FSE 2016 · 2016</p>
+            <p class="se-note">用深度学习从自然语言查询生成 API 使用序列。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2026" data-oy="2016" data-topic="实证与软件演进" data-kind="获奖" data-q="usage, costs, and benefits of continuous integration in open-source projects michael hilton, timothy tunnell, kai huang, darko marinov, danny dig 实证研究开源项目中持续集成的使用情况、成本与收益。 ase 2016 2026 2016 实证与软件演进 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Usage, costs, and benefits of continuous integration in open-source projects</p>
+            <p class="se-authors">Michael Hilton, Timothy Tunnell, Kai Huang, Darko Marinov, Danny Dig</p>
+            <p class="se-meta">原文发表：ASE 2016 · 2016</p>
+            <p class="se-note">实证研究开源项目中持续集成的使用情况、成本与收益。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2026" data-oy="2016" data-topic="测试与模糊测试" data-kind="获奖" data-q="sapienz: multi-objective automated testing for android applications ke mao, mark harman, yue jia 提出 sapienz，用多目标搜索自动测试 android 应用。 issta 2016 2026 2016 测试与模糊测试 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Sapienz: Multi-objective Automated Testing for Android Applications</p>
+            <p class="se-authors">Ke Mao, Mark Harman, Yue Jia</p>
+            <p class="se-meta">原文发表：ISSTA 2016 · 2016</p>
+            <p class="se-note">提出 Sapienz，用多目标搜索自动测试 Android 应用。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2026" data-oy="2005" data-topic="代码挖掘与AI" data-kind="获奖" data-q="when do changes induce fixes? jacek śliwerski, thomas zimmermann, andreas zeller 提出 szz 算法，从修复缺陷的修改反推引入缺陷的修改。 msr 2005 2026 2005 代码挖掘与ai sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">When do changes induce fixes?</p>
+            <p class="se-authors">Jacek Śliwerski, Thomas Zimmermann, Andreas Zeller</p>
+            <p class="se-meta">原文发表：MSR 2005 · 2005</p>
+            <p class="se-note">提出 SZZ 算法，从修复缺陷的修改反推引入缺陷的修改。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2025">
+          <h3 class="se-year-h"><span>2025</span><span class="se-year-n">颁奖 · 8 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2025" data-oy="2015" data-topic="系统与安全" data-kind="获奖" data-q="iccta: detecting inter-component privacy leaks in android apps li li, alexandre bartel, tegawendé f. bissyandé, jacques klein, yves le traon, steven arzt, siegfried rasthofer, eric bodden, damien octeau, patrick mcdaniel 提出检测 android 应用组件之间隐私泄露的静态分析方法 iccta。 icse 2015 2025 2015 系统与安全 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">系统与安全</span>
+            </div>
+            <p class="se-title">IccTA: Detecting Inter-Component Privacy Leaks in Android Apps</p>
+            <p class="se-authors">Li Li, Alexandre Bartel, Tegawendé F. Bissyandé, Jacques Klein, Yves Le Traon, Steven Arzt, Siegfried Rasthofer, Eric Bodden, Damien Octeau, Patrick McDaniel</p>
+            <p class="se-meta">原文发表：ICSE 2015 · 2015</p>
+            <p class="se-note">提出检测 Android 应用组件之间隐私泄露的静态分析方法 IccTA。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2025" data-oy="2015" data-topic="实证与软件演进" data-kind="获奖" data-q="how practitioners perceive the relevance of software engineering research david lo, nachiappan nagappan, thomas zimmermann 调查工业界从业者如何看待软件工程研究的相关性。 fse 2015 2025 2015 实证与软件演进 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">How Practitioners Perceive the Relevance of Software Engineering Research</p>
+            <p class="se-authors">David Lo, Nachiappan Nagappan, Thomas Zimmermann</p>
+            <p class="se-meta">原文发表：FSE 2015 · 2015</p>
+            <p class="se-note">调查工业界从业者如何看待软件工程研究的相关性。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2025" data-oy="2015" data-topic="自动修复与调试" data-kind="荣誉提名" data-q="is the cure worse than the disease? overfitting in automated program repair edward k. smith, earl t. barr, claire le goues, yuriy brun 研究自动程序修复中补丁通过测试却不正确的过拟合问题。 fse 2015 2025 2015 自动修复与调试 fse fse test of time 荣誉提名">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">荣誉提名</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">Is the Cure Worse Than the Disease? Overfitting in Automated Program Repair</p>
+            <p class="se-authors">Edward K. Smith, Earl T. Barr, Claire Le Goues, Yuriy Brun</p>
+            <p class="se-meta">原文发表：FSE 2015 · 2015</p>
+            <p class="se-note">研究自动程序修复中补丁通过测试却不正确的过拟合问题。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2025" data-oy="2015" data-topic="代码挖掘与AI" data-kind="荣誉提名" data-q="suggesting accurate method and class names miltiadis allamanis, earl t. barr, christian bird, charles sutton 用神经概率语言模型为方法和类推荐准确的名字。 fse 2015 2025 2015 代码挖掘与ai fse fse test of time 荣誉提名">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">荣誉提名</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Suggesting Accurate Method and Class Names</p>
+            <p class="se-authors">Miltiadis Allamanis, Earl T. Barr, Christian Bird, Charles Sutton</p>
+            <p class="se-meta">原文发表：FSE 2015 · 2015</p>
+            <p class="se-note">用神经概率语言模型为方法和类推荐准确的名字。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2025" data-oy="2015" data-topic="测试与模糊测试" data-kind="获奖" data-q="automated test input generation for android: are we there yet? shauvik roy choudhary, alessandra gorla, alessandro orso 比较多种 android 自动化测试输入生成工具的效果。 ase 2015 2025 2015 测试与模糊测试 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Automated Test Input Generation for Android: Are We There Yet?</p>
+            <p class="se-authors">Shauvik Roy Choudhary, Alessandra Gorla, Alessandro Orso</p>
+            <p class="se-meta">原文发表：ASE 2015 · 2015</p>
+            <p class="se-note">比较多种 Android 自动化测试输入生成工具的效果。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2025" data-oy="2016" data-topic="代码挖掘与AI" data-kind="获奖" data-q="deep learning code fragments for code clone detection martin white, michele tufano, christopher vendome, denys poshyvanyk 用深度学习学习代码片段表示，用于代码克隆检测。 ase 2016 2025 2016 代码挖掘与ai ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Deep learning code fragments for code clone detection</p>
+            <p class="se-authors">Martin White, Michele Tufano, Christopher Vendome, Denys Poshyvanyk</p>
+            <p class="se-meta">原文发表：ASE 2016 · 2016</p>
+            <p class="se-note">用深度学习学习代码片段表示，用于代码克隆检测。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2025" data-oy="2015" data-topic="自动修复与调试" data-kind="获奖" data-q="an analysis of patch plausibility and correctness for generate-and-validate patch generation systems zichao qi, fan long, sara achour, martin rinard 分析生成-验证式补丁生成系统中，看似合理的补丁与真正正确的补丁之间的差距。 issta 2015 2025 2015 自动修复与调试 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">An analysis of patch plausibility and correctness for generate-and-validate patch generation systems</p>
+            <p class="se-authors">Zichao Qi, Fan Long, Sara Achour, Martin Rinard</p>
+            <p class="se-meta">原文发表：ISSTA 2015 · 2015</p>
+            <p class="se-note">分析生成-验证式补丁生成系统中，看似合理的补丁与真正正确的补丁之间的差距。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2025" data-oy="2013" data-topic="实证与软件演进" data-kind="获奖" data-q="expectations, outcomes, and challenges of modern code review alberto bacchelli, christian bird 实证研究现代代码评审的期望、实际效果与挑战。 icse 2013 2025 2013 实证与软件演进 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Expectations, outcomes, and challenges of modern code review</p>
+            <p class="se-authors">Alberto Bacchelli, Christian Bird</p>
+            <p class="se-meta">原文发表：ICSE 2013 · 2013</p>
+            <p class="se-note">实证研究现代代码评审的期望、实际效果与挑战。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2024">
+          <h3 class="se-year-h"><span>2024</span><span class="se-year-n">颁奖 · 7 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2024" data-oy="2014" data-topic="测试与模糊测试" data-kind="获奖" data-q="coverage is not strongly correlated with test suite effectiveness laura inozemtseva, reid holmes 实证表明在控制测试套件规模后，覆盖率与测试套件发现缺陷的效果并没有强相关。 icse 2014 2024 2014 测试与模糊测试 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Coverage is not strongly correlated with test suite effectiveness</p>
+            <p class="se-authors">Laura Inozemtseva, Reid Holmes</p>
+            <p class="se-meta">原文发表：ICSE 2014 · 2014</p>
+            <p class="se-note">实证表明在控制测试套件规模后，覆盖率与测试套件发现缺陷的效果并没有强相关。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2024" data-oy="2014" data-topic="测试与模糊测试" data-kind="获奖" data-q="are mutants a valid substitute for real faults in software testing? rené just, darioush jalali, laura inozemtseva, michael d. ernst, reid holmes, gordon fraser 实证研究变异体是否能有效替代真实缺陷来评估测试。 fse 2014 2024 2014 测试与模糊测试 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Are mutants a valid substitute for real faults in software testing?</p>
+            <p class="se-authors">René Just, Darioush Jalali, Laura Inozemtseva, Michael D. Ernst, Reid Holmes, Gordon Fraser</p>
+            <p class="se-meta">原文发表：FSE 2014 · 2014</p>
+            <p class="se-note">实证研究变异体是否能有效替代真实缺陷来评估测试。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2024" data-oy="2014" data-topic="测试与模糊测试" data-kind="荣誉提名" data-q="an empirical analysis of flaky tests qingzhou luo, farah hariri, lamyaa eloussi, darko marinov 实证分析不稳定测试（flaky tests）的成因与特征。 fse 2014 2024 2014 测试与模糊测试 fse fse test of time 荣誉提名">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">荣誉提名</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">An empirical analysis of flaky tests</p>
+            <p class="se-authors">Qingzhou Luo, Farah Hariri, Lamyaa Eloussi, Darko Marinov</p>
+            <p class="se-meta">原文发表：FSE 2014 · 2014</p>
+            <p class="se-note">实证分析不稳定测试（flaky tests）的成因与特征。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2024" data-oy="2014" data-topic="实证与软件演进" data-kind="获奖" data-q="fine-grained and accurate source code differencing jean-rémy falleri, floréal morandat, xavier blanc, matias martinez, martin monperrus 提出细粒度且准确的源代码差异比较方法 gumtree。 ase 2014 2024 2014 实证与软件演进 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Fine-grained and Accurate Source Code Differencing</p>
+            <p class="se-authors">Jean-Rémy Falleri, Floréal Morandat, Xavier Blanc, Matias Martinez, Martin Monperrus</p>
+            <p class="se-meta">原文发表：ASE 2014 · 2014</p>
+            <p class="se-note">提出细粒度且准确的源代码差异比较方法 GumTree。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2024" data-oy="2013" data-topic="自动修复与调试" data-kind="获奖" data-q="improving bug localization using structured information retrieval ripon k. saha, matthew lease, sarfraz khurshid, dewayne e. perry 利用源代码的结构化信息改进基于信息检索的缺陷定位。 ase 2013 2024 2013 自动修复与调试 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">Improving Bug Localization using Structured Information Retrieval</p>
+            <p class="se-authors">Ripon K. Saha, Matthew Lease, Sarfraz Khurshid, Dewayne E. Perry</p>
+            <p class="se-meta">原文发表：ASE 2013 · 2013</p>
+            <p class="se-note">利用源代码的结构化信息改进基于信息检索的缺陷定位。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2024" data-oy="2014" data-topic="测试与模糊测试" data-kind="获奖" data-q="defects4j: a database of existing faults to enable controlled testing studies for java programs rené just, darioush jalali, michael d. ernst 构建 defects4j 真实缺陷数据库，支持可控的 java 测试研究。 issta 2014 2024 2014 测试与模糊测试 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Defects4J: a database of existing faults to enable controlled testing studies for Java programs</p>
+            <p class="se-authors">René Just, Darioush Jalali, Michael D. Ernst</p>
+            <p class="se-meta">原文发表：ISSTA 2014 · 2014</p>
+            <p class="se-note">构建 Defects4J 真实缺陷数据库，支持可控的 Java 测试研究。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2024" data-oy="2009" data-topic="代码挖掘与AI" data-kind="获奖" data-q="learning from examples to improve code completion systems marcel bruch, martin monperrus, mira mezini 从代码示例中学习，改进代码补全系统。 esec/fse 2009 2024 2009 代码挖掘与ai sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Learning from Examples to Improve Code Completion Systems</p>
+            <p class="se-authors">Marcel Bruch, Martin Monperrus, Mira Mezini</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2009 · 2009</p>
+            <p class="se-note">从代码示例中学习，改进代码补全系统。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2023">
+          <h3 class="se-year-h"><span>2023</span><span class="se-year-n">颁奖 · 7 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2023" data-oy="2013" data-topic="自动修复与调试" data-kind="获奖" data-q="semfix: program repair via semantic analysis hoang duong thien nguyen, dawei qi, abhik roychoudhury, satish chandra 结合符号执行、约束求解与程序合成，按语义生成程序补丁。 icse 2013 2023 2013 自动修复与调试 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">SemFix: Program Repair via Semantic Analysis</p>
+            <p class="se-authors">Hoang Duong Thien Nguyen, Dawei Qi, Abhik Roychoudhury, Satish Chandra</p>
+            <p class="se-meta">原文发表：ICSE 2013 · 2013</p>
+            <p class="se-note">结合符号执行、约束求解与程序合成，按语义生成程序补丁。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2023" data-oy="2013" data-topic="测试与模糊测试" data-kind="获奖" data-q="dynodroid: an input generation system for android apps arvind machiry, rohan tahiliani, mayur naik 提出为 android 应用自动生成输入的测试系统 dynodroid。 esec/fse 2013 2023 2013 测试与模糊测试 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Dynodroid: an input generation system for Android apps</p>
+            <p class="se-authors">Arvind Machiry, Rohan Tahiliani, Mayur Naik</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2013 · 2013</p>
+            <p class="se-note">提出为 Android 应用自动生成输入的测试系统 Dynodroid。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2023" data-oy="2010" data-topic="代码挖掘与AI" data-kind="获奖" data-q="automatically documenting program changes raymond p. l. buse, westley weimer 自动为程序修改生成说明文档。 ase 2010 2023 2010 代码挖掘与ai ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Automatically Documenting Program Changes</p>
+            <p class="se-authors">Raymond P. L. Buse, Westley Weimer</p>
+            <p class="se-meta">原文发表：ASE 2010 · 2010</p>
+            <p class="se-note">自动为程序修改生成说明文档。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2023" data-oy="2009" data-topic="程序分析与验证" data-kind="获奖" data-q="smt-based bounded model checking for embedded ansi-c software lucas c. cordeiro, bernd fischer, joão marques-silva 提出基于 smt 的嵌入式 ansi-c 软件限界模型检验，即 esbmc。 ase 2009 2023 2009 程序分析与验证 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">SMT-Based Bounded Model Checking for Embedded ANSI-C Software</p>
+            <p class="se-authors">Lucas C. Cordeiro, Bernd Fischer, João Marques-Silva</p>
+            <p class="se-meta">原文发表：ASE 2009 · 2009</p>
+            <p class="se-note">提出基于 SMT 的嵌入式 ANSI-C 软件限界模型检验，即 ESBMC。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2023" data-oy="2009" data-topic="自动修复与调试" data-kind="获奖" data-q="spectrum-based multiple fault localization rui abreu, peter zoeteweij, arjan j. c. van gemund 研究基于程序谱的多缺陷定位。 ase 2009 2023 2009 自动修复与调试 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">Spectrum-Based Multiple Fault Localization</p>
+            <p class="se-authors">Rui Abreu, Peter Zoeteweij, Arjan J. C. van Gemund</p>
+            <p class="se-meta">原文发表：ASE 2009 · 2009</p>
+            <p class="se-note">研究基于程序谱的多缺陷定位。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2023" data-oy="2013" data-topic="系统与安全" data-kind="获奖" data-q="calculating source line level energy information for android applications ding li, shuai hao, william g. j. halfond, ramesh govindan 计算 android 应用在源代码行级别的能耗信息。 issta 2013 2023 2013 系统与安全 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">系统与安全</span>
+            </div>
+            <p class="se-title">Calculating source line level energy information for Android applications</p>
+            <p class="se-authors">Ding Li, Shuai Hao, William G. J. Halfond, Ramesh Govindan</p>
+            <p class="se-meta">原文发表：ISSTA 2013 · 2013</p>
+            <p class="se-note">计算 Android 应用在源代码行级别的能耗信息。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2023" data-oy="2011" data-topic="测试与模糊测试" data-kind="获奖" data-q="evosuite: automatic test suite generation for object-oriented software gordon fraser, andrea arcuri 提出 evosuite，为面向对象软件自动生成测试套件。 esec/fse 2011 2023 2011 测试与模糊测试 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">EvoSuite: Automatic Test Suite Generation for Object-Oriented Software</p>
+            <p class="se-authors">Gordon Fraser, Andrea Arcuri</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2011 · 2011</p>
+            <p class="se-note">提出 EvoSuite，为面向对象软件自动生成测试套件。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2022">
+          <h3 class="se-year-h"><span>2022</span><span class="se-year-n">颁奖 · 6 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2022" data-oy="2012" data-topic="代码挖掘与AI" data-kind="获奖" data-q="on the naturalness of software abram hindle, earl t. barr, zhendong su, mark gabel, premkumar devanbu 提出软件具有“自然性”的假设，并证明统计语言模型可以刻画真实代码。 icse 2012 2022 2012 代码挖掘与ai icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">On the Naturalness of Software</p>
+            <p class="se-authors">Abram Hindle, Earl T. Barr, Zhendong Su, Mark Gabel, Premkumar Devanbu</p>
+            <p class="se-meta">原文发表：ICSE 2012 · 2012</p>
+            <p class="se-note">提出软件具有“自然性”的假设，并证明统计语言模型可以刻画真实代码。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2022" data-oy="2012" data-topic="测试与模糊测试" data-kind="获奖" data-q="automated concolic testing of smartphone apps saswat anand, mayur naik, mary jean harrold, hongseok yang 提出面向智能手机应用的自动化混合执行测试。 esec/fse 2012 2022 2012 测试与模糊测试 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Automated concolic testing of smartphone apps</p>
+            <p class="se-authors">Saswat Anand, Mayur Naik, Mary Jean Harrold, Hongseok Yang</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2012 · 2012</p>
+            <p class="se-note">提出面向智能手机应用的自动化混合执行测试。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2022" data-oy="2007" data-topic="实证与软件演进" data-kind="获奖" data-q="modeling bug report quality pieter hooimeijer, westley weimer 对缺陷报告的质量进行建模分析。 ase 2007 2022 2007 实证与软件演进 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Modeling bug report quality</p>
+            <p class="se-authors">Pieter Hooimeijer, Westley Weimer</p>
+            <p class="se-meta">原文发表：ASE 2007 · 2007</p>
+            <p class="se-note">对缺陷报告的质量进行建模分析。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2022" data-oy="2010" data-topic="代码挖掘与AI" data-kind="获奖" data-q="towards automatically generating summary comments for java methods giriprasad sridhara, emily hill, divya muppaneni, lori pollock, k. vijay-shanker 研究自动为 java 方法生成摘要注释。 ase 2010 2022 2010 代码挖掘与ai ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Towards automatically generating summary comments for Java methods</p>
+            <p class="se-authors">Giriprasad Sridhara, Emily Hill, Divya Muppaneni, Lori Pollock, K. Vijay-Shanker</p>
+            <p class="se-meta">原文发表：ASE 2010 · 2010</p>
+            <p class="se-note">研究自动为 Java 方法生成摘要注释。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2022" data-oy="2012" data-topic="程序分析与验证" data-kind="获奖" data-q="probabilistic symbolic execution jaco geldenhuys, matthew b. dwyer, willem visser 提出概率符号执行，为程序路径赋予执行概率。 issta 2012 2022 2012 程序分析与验证 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Probabilistic symbolic execution</p>
+            <p class="se-authors">Jaco Geldenhuys, Matthew B. Dwyer, Willem Visser</p>
+            <p class="se-meta">原文发表：ISSTA 2012 · 2012</p>
+            <p class="se-note">提出概率符号执行，为程序路径赋予执行概率。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2022" data-oy="2006" data-topic="其他" data-kind="获奖" data-q="using task context to improve programmer productivity mik kersten, gail murphy 提出任务上下文，减少程序员在任务相关信息之间切换的成本。 fse 2006 2022 2006 其他 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Using Task Context to Improve Programmer Productivity</p>
+            <p class="se-authors">Mik Kersten, Gail Murphy</p>
+            <p class="se-meta">原文发表：FSE 2006 · 2006</p>
+            <p class="se-note">提出任务上下文，减少程序员在任务相关信息之间切换的成本。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2021">
+          <h3 class="se-year-h"><span>2021</span><span class="se-year-n">颁奖 · 7 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2021" data-oy="2011" data-topic="实证与软件演进" data-kind="获奖" data-q="a practical guide for using statistical tests to assess randomized algorithms in software engineering andrea arcuri, lionel briand 给出评估随机算法时应如何选择和使用统计检验的实用指南。 icse 2011 2021 2011 实证与软件演进 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">A Practical Guide for Using Statistical Tests to Assess Randomized Algorithms in Software Engineering</p>
+            <p class="se-authors">Andrea Arcuri, Lionel Briand</p>
+            <p class="se-meta">原文发表：ICSE 2011 · 2011</p>
+            <p class="se-note">给出评估随机算法时应如何选择和使用统计检验的实用指南。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2021" data-oy="2011" data-topic="实证与软件演进" data-kind="获奖" data-q="don&#x27;t touch my code!: examining the effects of ownership on software quality christian bird, nachiappan nagappan, brendan murphy, harald gall, premkumar devanbu 实证研究代码所有权对软件质量的影响。 esec/fse 2011 2021 2011 实证与软件演进 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Don&#x27;t touch my code!: examining the effects of ownership on software quality</p>
+            <p class="se-authors">Christian Bird, Nachiappan Nagappan, Brendan Murphy, Harald Gall, Premkumar Devanbu</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2011 · 2011</p>
+            <p class="se-note">实证研究代码所有权对软件质量的影响。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2021" data-oy="2011" data-topic="系统与安全" data-kind="荣誉提名" data-q="managing performance vs. accuracy trade-offs with loop perforation stelios sidiroglou-douskos, sasa misailovic, henry hoffmann, martin rinard 提出循环穿孔，用跳过部分循环迭代换取性能，并管理精度损失。 esec/fse 2011 2021 2011 系统与安全 fse fse test of time 荣誉提名">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">荣誉提名</span>
+              <span class="se-badge">系统与安全</span>
+            </div>
+            <p class="se-title">Managing performance vs. accuracy trade-offs with loop perforation</p>
+            <p class="se-authors">Stelios Sidiroglou-Douskos, Sasa Misailovic, Henry Hoffmann, Martin Rinard</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2011 · 2011</p>
+            <p class="se-note">提出循环穿孔，用跳过部分循环迭代换取性能，并管理精度损失。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2021" data-oy="2007" data-topic="代码挖掘与AI" data-kind="获奖" data-q="parseweb: a programmer assistant for reusing open source code on the web suresh thummalapenta, tao xie 提出 parseweb，帮助程序员复用网上的开源代码示例。 ase 2007 2021 2007 代码挖掘与ai ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">PARSEWeb: A Programmer Assistant for Reusing Open Source Code on the Web</p>
+            <p class="se-authors">Suresh Thummalapenta, Tao Xie</p>
+            <p class="se-meta">原文发表：ASE 2007 · 2007</p>
+            <p class="se-note">提出 PARSEWeb，帮助程序员复用网上的开源代码示例。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2021" data-oy="2005" data-topic="实证与软件演进" data-kind="获奖" data-q="umldiff: an algorithm for object-oriented design differencing zhenchang xing, eleni stroulia 提出 umldiff 算法，比较面向对象设计的差异。 ase 2005 2021 2005 实证与软件演进 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">UMLDiff: An Algorithm for Object-Oriented Design Differencing</p>
+            <p class="se-authors">Zhenchang Xing, Eleni Stroulia</p>
+            <p class="se-meta">原文发表：ASE 2005 · 2005</p>
+            <p class="se-note">提出 UMLDiff 算法，比较面向对象设计的差异。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2021" data-oy="2011" data-topic="自动修复与调试" data-kind="获奖" data-q="are automated debugging techniques actually helping programmers? chris parnin, alessandro orso 通过用户研究检验自动调试技术是否真的帮助了程序员。 issta 2011 2021 2011 自动修复与调试 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">Are automated debugging techniques actually helping programmers?</p>
+            <p class="se-authors">Chris Parnin, Alessandro Orso</p>
+            <p class="se-meta">原文发表：ISSTA 2011 · 2011</p>
+            <p class="se-note">通过用户研究检验自动调试技术是否真的帮助了程序员。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2021" data-oy="1999" data-topic="程序分析与验证" data-kind="获奖" data-q="patterns of property specifications for finite-state verification matthew b. dwyer, george s. avrunin, james c. corbett 总结有限状态验证中常用的性质规格模式。 icse 1999 2021 1999 程序分析与验证 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Patterns of Property Specifications for Finite-State Verification</p>
+            <p class="se-authors">Matthew B. Dwyer, George S. Avrunin, James C. Corbett</p>
+            <p class="se-meta">原文发表：ICSE 1999 · 1999</p>
+            <p class="se-note">总结有限状态验证中常用的性质规格模式。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2020">
+          <h3 class="se-year-h"><span>2020</span><span class="se-year-n">颁奖 · 7 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2020" data-oy="2010" data-topic="程序分析与验证" data-kind="获奖" data-q="oracle-guided component-based program synthesis susmit jha, sumit gulwani, sanjit a. seshia, ashish tiwari 提出由输入输出示例引导的组件式程序合成方法。 icse 2010 2020 2010 程序分析与验证 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Oracle-Guided Component-Based Program Synthesis</p>
+            <p class="se-authors">Susmit Jha, Sumit Gulwani, Sanjit A. Seshia, Ashish Tiwari</p>
+            <p class="se-meta">原文发表：ICSE 2010 · 2010</p>
+            <p class="se-note">提出由输入输出示例引导的组件式程序合成方法。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2020" data-oy="2010" data-topic="系统与安全" data-kind="获奖" data-q="fusion: a framework for engineering self-tuning self-adaptive software systems ahmed m. elkhodary, naeem esfahani, sam malek 提出 fusion 框架，用于构建可自调节的自适应软件系统。 fse 2010 2020 2010 系统与安全 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">系统与安全</span>
+            </div>
+            <p class="se-title">FUSION: A Framework for Engineering Self-Tuning Self-Adaptive Software Systems</p>
+            <p class="se-authors">Ahmed M. Elkhodary, Naeem Esfahani, Sam Malek</p>
+            <p class="se-meta">原文发表：FSE 2010 · 2010</p>
+            <p class="se-note">提出 FUSION 框架，用于构建可自调节的自适应软件系统。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2020" data-oy="2010" data-topic="程序分析与验证" data-kind="荣誉提名" data-q="scalable smt-based verification of gpu kernel functions guodong li, ganesh gopalakrishnan 提出基于 smt 的可扩展 gpu 核函数验证方法。 fse 2010 2020 2010 程序分析与验证 fse fse test of time 荣誉提名">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">荣誉提名</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Scalable SMT-based Verification of GPU Kernel Functions</p>
+            <p class="se-authors">Guodong Li, Ganesh Gopalakrishnan</p>
+            <p class="se-meta">原文发表：FSE 2010 · 2010</p>
+            <p class="se-note">提出基于 SMT 的可扩展 GPU 核函数验证方法。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2020" data-oy="2005" data-topic="系统与安全" data-kind="获奖" data-q="amnesia: analysis and monitoring for neutralizing sql-injection attacks william g. j. halfond, alessandro orso 提出 amnesia，结合静态分析与运行时监控防御 sql 注入攻击。 ase 2005 2020 2005 系统与安全 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">系统与安全</span>
+            </div>
+            <p class="se-title">AMNESIA: analysis and monitoring for NEutralizing SQL-injection attacks</p>
+            <p class="se-authors">William G. J. Halfond, Alessandro Orso</p>
+            <p class="se-meta">原文发表：ASE 2005 · 2005</p>
+            <p class="se-note">提出 AMNESIA，结合静态分析与运行时监控防御 SQL 注入攻击。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2020" data-oy="2010" data-topic="测试与模糊测试" data-kind="获奖" data-q="mutation-driven generation of unit tests and oracles gordon fraser, andreas zeller 提出以变异为导向生成单元测试与测试预言，即 evosuite 的核心思路。 issta 2010 2020 2010 测试与模糊测试 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Mutation-driven generation of unit tests and oracles</p>
+            <p class="se-authors">Gordon Fraser, Andreas Zeller</p>
+            <p class="se-meta">原文发表：ISSTA 2010 · 2010</p>
+            <p class="se-note">提出以变异为导向生成单元测试与测试预言，即 EvoSuite 的核心思路。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2020" data-oy="1994" data-topic="测试与模糊测试" data-kind="回顾奖" data-q="selecting tests and identifying test coverage requirements for modified software gregg rothermel, mary jean harrold 研究针对修改后软件的回归测试选择与覆盖要求识别。 issta 1994 2020 1994 测试与模糊测试 issta issta impact 回顾奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">回顾奖</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Selecting tests and identifying test coverage requirements for modified software</p>
+            <p class="se-authors">Gregg Rothermel, Mary Jean Harrold</p>
+            <p class="se-meta">原文发表：ISSTA 1994 · 1994</p>
+            <p class="se-note">研究针对修改后软件的回归测试选择与覆盖要求识别。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2020" data-oy="2000" data-topic="程序分析与验证" data-kind="获奖" data-q="model checking programs willem visser, klaus havelund, guillaume brat, seungjoon park 提出直接对程序进行模型检验，即 java pathfinder 的思路。 ase 2000 2020 2000 程序分析与验证 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Model Checking Programs</p>
+            <p class="se-authors">Willem Visser, Klaus Havelund, Guillaume Brat, SeungJoon Park</p>
+            <p class="se-meta">原文发表：ASE 2000 · 2000</p>
+            <p class="se-note">提出直接对程序进行模型检验，即 Java PathFinder 的思路。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2019">
+          <h3 class="se-year-h"><span>2019</span><span class="se-year-n">颁奖 · 7 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2019" data-oy="2009" data-topic="自动修复与调试" data-kind="获奖" data-q="it does what you say, not what you mean: lessons from a decade of program repair westley weimer, thanhvu nguyen, claire le goues, stephanie forrest 回顾十年自动程序修复研究，指出补丁满足测试并不等于符合开发者本意。 icse 2009 2019 2009 自动修复与调试 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">It Does What You Say, Not What You Mean: Lessons From A Decade of Program Repair</p>
+            <p class="se-authors">Westley Weimer, ThanhVu Nguyen, Claire Le Goues, Stephanie Forrest</p>
+            <p class="se-meta">原文发表：ICSE 2009 · 2009</p>
+            <p class="se-note">回顾十年自动程序修复研究，指出补丁满足测试并不等于符合开发者本意。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2019" data-oy="2009" data-topic="代码挖掘与AI" data-kind="获奖" data-q="cross-project defect prediction: a large scale experiment on data vs. domain vs. process thomas zimmermann, nachiappan nagappan, harald gall, emanuel giger, brendan murphy 大规模实验研究跨项目缺陷预测中数据、领域与过程因素的作用。 esec/fse 2009 2019 2009 代码挖掘与ai fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Cross-project Defect Prediction: A Large Scale Experiment on Data vs. Domain vs. Process</p>
+            <p class="se-authors">Thomas Zimmermann, Nachiappan Nagappan, Harald Gall, Emanuel Giger, Brendan Murphy</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2009 · 2009</p>
+            <p class="se-note">大规模实验研究跨项目缺陷预测中数据、领域与过程因素的作用。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2019" data-oy="2009" data-topic="实证与软件演进" data-kind="获奖" data-q="fair and balanced?: bias in bug-fix datasets christian bird, adrian bachmann, eirik aune, john duffy, abraham bernstein, vladimir filkov, premkumar devanbu 指出缺陷修复数据集存在偏差，会影响基于这些数据的研究结论。 esec/fse 2009 2019 2009 实证与软件演进 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Fair and balanced?: Bias in Bug-fix Datasets</p>
+            <p class="se-authors">Christian Bird, Adrian Bachmann, Eirik Aune, John Duffy, Abraham Bernstein, Vladimir Filkov, Premkumar Devanbu</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2009 · 2009</p>
+            <p class="se-note">指出缺陷修复数据集存在偏差，会影响基于这些数据的研究结论。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2019" data-oy="2005" data-topic="自动修复与调试" data-kind="获奖" data-q="empirical evaluation of the tarantula automatic fault-localization technique james a. jones, mary jean harrold 实证评估 tarantula 自动缺陷定位技术。 ase 2005 2019 2005 自动修复与调试 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">Empirical evaluation of the tarantula automatic fault-localization technique</p>
+            <p class="se-authors">James A. Jones, Mary Jean Harrold</p>
+            <p class="se-meta">原文发表：ASE 2005 · 2005</p>
+            <p class="se-note">实证评估 Tarantula 自动缺陷定位技术。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2019" data-oy="2009" data-topic="程序分析与验证" data-kind="获奖" data-q="hampi: a solver for string constraints adam kiezun, vijay ganesh, philip j. guo, pieter hooimeijer, michael d. ernst 提出字符串约束求解器 hampi。 issta 2009 2019 2009 程序分析与验证 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">HAMPI: a solver for string constraints</p>
+            <p class="se-authors">Adam Kiezun, Vijay Ganesh, Philip J. Guo, Pieter Hooimeijer, Michael D. Ernst</p>
+            <p class="se-meta">原文发表：ISSTA 2009 · 2009</p>
+            <p class="se-note">提出字符串约束求解器 HAMPI。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2019" data-oy="2006" data-topic="程序分析与验证" data-kind="回顾奖" data-q="effective typestate verification in the presence of aliasing stephen fink, eran yahav, nurit dor, g. ramalingam, emmanuel geay 研究在存在别名的情况下有效地进行类型状态验证。 issta 2006 2019 2006 程序分析与验证 issta issta impact 回顾奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">回顾奖</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Effective typestate verification in the presence of aliasing</p>
+            <p class="se-authors">Stephen Fink, Eran Yahav, Nurit Dor, G. Ramalingam, Emmanuel Geay</p>
+            <p class="se-meta">原文发表：ISSTA 2006 · 2006</p>
+            <p class="se-note">研究在存在别名的情况下有效地进行类型状态验证。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2019" data-oy="2005" data-topic="测试与模糊测试" data-kind="获奖" data-q="cute: a concolic unit testing engine for c koushik sen, darko marinov, gul agha 提出面向 c 程序的混合执行单元测试引擎 cute。 esec/fse 2005 2019 2005 测试与模糊测试 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">CUTE: A Concolic Unit Testing Engine for C</p>
+            <p class="se-authors">Koushik Sen, Darko Marinov, Gul Agha</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2005 · 2005</p>
+            <p class="se-note">提出面向 C 程序的混合执行单元测试引擎 CUTE。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2018">
+          <h3 class="se-year-h"><span>2018</span><span class="se-year-n">颁奖 · 7 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2018" data-oy="2008" data-topic="自动修复与调试" data-kind="获奖" data-q="debugging reinvented: asking and answering why and why not questions about program behavior amy j. ko, brad a. myers 提出 whyline，让开发者通过询问“为什么”和“为什么没有”来调试程序行为。 icse 2008 2018 2008 自动修复与调试 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">Debugging Reinvented: Asking and Answering Why and Why Not Questions About Program Behavior</p>
+            <p class="se-authors">Amy J. Ko, Brad A. Myers</p>
+            <p class="se-meta">原文发表：ICSE 2008 · 2008</p>
+            <p class="se-note">提出 Whyline，让开发者通过询问“为什么”和“为什么没有”来调试程序行为。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2018" data-oy="2008" data-topic="程序分析与验证" data-kind="获奖" data-q="differential symbolic execution suzette person, matthew b. dwyer, sebastian g. elbaum, corina s. pasareanu 提出差分符号执行，用于分析程序版本之间的行为差异。 fse 2008 2018 2008 程序分析与验证 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Differential Symbolic Execution</p>
+            <p class="se-authors">Suzette Person, Matthew B. Dwyer, Sebastian G. Elbaum, Corina S. Pasareanu</p>
+            <p class="se-meta">原文发表：FSE 2008 · 2008</p>
+            <p class="se-note">提出差分符号执行，用于分析程序版本之间的行为差异。</p>
+          </article>
+          <article class="se-entry" data-conf="FSE" data-year="2018" data-oy="2008" data-topic="实证与软件演进" data-kind="获奖" data-q="latent social structure in open source projects christian bird, david s. pattison, raissa m. d&#x27;souza, vladimir filkov, premkumar devanbu 从开源项目的邮件列表中挖掘潜在的社会结构。 fse 2008 2018 2008 实证与软件演进 fse fse test of time 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">FSE Test of Time</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Latent Social Structure in Open Source Projects</p>
+            <p class="se-authors">Christian Bird, David S. Pattison, Raissa M. D&#x27;Souza, Vladimir Filkov, Premkumar Devanbu</p>
+            <p class="se-meta">原文发表：FSE 2008 · 2008</p>
+            <p class="se-note">从开源项目的邮件列表中挖掘潜在的社会结构。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2018" data-oy="2002" data-topic="程序分析与验证" data-kind="获奖" data-q="assumption generation for software component verification dimitra giannakoupoulou, corina pasareanu, howard baringer 为软件组件验证自动生成环境假设。 ase 2002 2018 2002 程序分析与验证 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Assumption Generation for Software Component Verification</p>
+            <p class="se-authors">Dimitra Giannakoupoulou, Corina Pasareanu, Howard Baringer</p>
+            <p class="se-meta">原文发表：ASE 2002 · 2002</p>
+            <p class="se-note">为软件组件验证自动生成环境假设。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2018" data-oy="2008" data-topic="程序分析与验证" data-kind="获奖" data-q="practical pluggable types for java matthew m. papi, mahmood ali, telmo luis correa jr., jeff h. perkins, michael d. ernst 提出 java 的可插拔类型系统，用于扩展类型检查。 issta 2008 2018 2008 程序分析与验证 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Practical Pluggable Types for Java</p>
+            <p class="se-authors">Matthew M. Papi, Mahmood Ali, Telmo Luis Correa Jr., Jeff H. Perkins, Michael D. Ernst</p>
+            <p class="se-meta">原文发表：ISSTA 2008 · 2008</p>
+            <p class="se-note">提出 Java 的可插拔类型系统，用于扩展类型检查。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2018" data-oy="2004" data-topic="测试与模糊测试" data-kind="回顾奖" data-q="test input generation with java pathfinder willem visser, corina s. păsăreanu, sarfraz khurshid 用 java pathfinder 的符号执行自动生成测试输入。 issta 2004 2018 2004 测试与模糊测试 issta issta impact 回顾奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">回顾奖</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Test Input Generation with Java PathFinder</p>
+            <p class="se-authors">Willem Visser, Corina S. Păsăreanu, Sarfraz Khurshid</p>
+            <p class="se-meta">原文发表：ISSTA 2004 · 2004</p>
+            <p class="se-note">用 Java PathFinder 的符号执行自动生成测试输入。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2018" data-oy="2007" data-topic="代码挖掘与AI" data-kind="获奖" data-q="deckard: scalable and accurate tree-based detection of code clones lingxiao jiang, ghassan misherghi, zhendong su, stephane glondu 提出基于语法树的可扩展、准确的代码克隆检测工具 deckard。 icse 2007 2018 2007 代码挖掘与ai sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">DECKARD: Scalable and Accurate Tree-Based Detection of Code Clones</p>
+            <p class="se-authors">Lingxiao Jiang, Ghassan Misherghi, Zhendong Su, Stephane Glondu</p>
+            <p class="se-meta">原文发表：ICSE 2007 · 2007</p>
+            <p class="se-note">提出基于语法树的可扩展、准确的代码克隆检测工具 DECKARD。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2017">
+          <h3 class="se-year-h"><span>2017</span><span class="se-year-n">颁奖 · 4 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2017" data-oy="2007" data-topic="测试与模糊测试" data-kind="获奖" data-q="feedback-directed random test generation carlos pacheco, shuvendu k. lahiri, michael d. ernst, thomas ball 提出反馈导向的随机测试生成，即后来的 randoop 方法。 icse 2007 2017 2007 测试与模糊测试 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Feedback-Directed Random Test Generation</p>
+            <p class="se-authors">Carlos Pacheco, Shuvendu K. Lahiri, Michael D. Ernst, Thomas Ball</p>
+            <p class="se-meta">原文发表：ICSE 2007 · 2007</p>
+            <p class="se-note">提出反馈导向的随机测试生成，即后来的 Randoop 方法。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2017" data-oy="2003" data-topic="测试与模糊测试" data-kind="获奖" data-q="what test oracle should i use for effective gui testing? atif m. memon, ishan banerjee, adithya nagarajan 研究 gui 测试中应使用哪种测试预言来有效发现错误。 ase 2003 2017 2003 测试与模糊测试 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">What Test Oracle Should I Use for Effective GUI Testing?</p>
+            <p class="se-authors">Atif M. Memon, Ishan Banerjee, Adithya Nagarajan</p>
+            <p class="se-meta">原文发表：ASE 2003 · 2003</p>
+            <p class="se-note">研究 GUI 测试中应使用哪种测试预言来有效发现错误。</p>
+          </article>
+          <article class="se-entry" data-conf="ISSTA" data-year="2017" data-oy="2007" data-topic="程序分析与验证" data-kind="获奖" data-q="dytan: a generic dynamic taint analysis framework james clause, wanchun li, alessandro orso 提出通用的动态污点分析框架 dytan。 issta 2007 2017 2007 程序分析与验证 issta issta impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ISSTA Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Dytan: a generic dynamic taint analysis framework</p>
+            <p class="se-authors">James Clause, Wanchun Li, Alessandro Orso</p>
+            <p class="se-meta">原文发表：ISSTA 2007 · 2007</p>
+            <p class="se-note">提出通用的动态污点分析框架 Dytan。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2017" data-oy="2000" data-topic="系统与安全" data-kind="获奖" data-q="principled design of the modern web architecture roy t. fielding, richard n. taylor 阐述现代 web 架构的设计原则，即 rest 架构风格。 icse 2000 2017 2000 系统与安全 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">系统与安全</span>
+            </div>
+            <p class="se-title">Principled Design of the Modern Web Architecture</p>
+            <p class="se-authors">Roy T. Fielding, Richard N. Taylor</p>
+            <p class="se-meta">原文发表：ICSE 2000 · 2000</p>
+            <p class="se-note">阐述现代 Web 架构的设计原则，即 REST 架构风格。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2016">
+          <h3 class="se-year-h"><span>2016</span><span class="se-year-n">颁奖 · 3 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2016" data-oy="2006" data-topic="代码挖掘与AI" data-kind="获奖" data-q="who should fix this bug? john anvik, lyndon hiew, gail c. murphy 用机器学习根据缺陷报告内容推荐合适的修复人。 icse 2006 2016 2006 代码挖掘与ai icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Who Should Fix This Bug?</p>
+            <p class="se-authors">John Anvik, Lyndon Hiew, Gail C. Murphy</p>
+            <p class="se-meta">原文发表：ICSE 2006 · 2006</p>
+            <p class="se-note">用机器学习根据缺陷报告内容推荐合适的修复人。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2016" data-oy="2001" data-topic="程序分析与验证" data-kind="获奖" data-q="monitoring programs using rewriting klaus havelund, grigore roșu 提出用重写逻辑在运行时监控程序。 ase 2001 2016 2001 程序分析与验证 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Monitoring programs using rewriting</p>
+            <p class="se-authors">Klaus Havelund, Grigore Roșu</p>
+            <p class="se-meta">原文发表：ASE 2001 · 2001</p>
+            <p class="se-note">提出用重写逻辑在运行时监控程序。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2016" data-oy="2000" data-topic="程序分析与验证" data-kind="获奖" data-q="finding bugs with a constraint solver daniel jackson, mandana vaziri 提出用约束求解器查找程序缺陷。 issta 2000 2016 2000 程序分析与验证 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Finding bugs with a constraint solver</p>
+            <p class="se-authors">Daniel Jackson, Mandana Vaziri</p>
+            <p class="se-meta">原文发表：ISSTA 2000 · 2000</p>
+            <p class="se-note">提出用约束求解器查找程序缺陷。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2015">
+          <h3 class="se-year-h"><span>2015</span><span class="se-year-n">颁奖 · 3 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2015" data-oy="2005" data-topic="测试与模糊测试" data-kind="获奖" data-q="is mutation an appropriate tool for testing experiments? james h. andrews, lionel c. briand, yvan labiche 实证研究变异体能否替代真实缺陷来评估测试技术。 icse 2005 2015 2005 测试与模糊测试 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Is Mutation an Appropriate Tool for Testing Experiments?</p>
+            <p class="se-authors">James H. Andrews, Lionel C. Briand, Yvan Labiche</p>
+            <p class="se-meta">原文发表：ICSE 2005 · 2005</p>
+            <p class="se-note">实证研究变异体能否替代真实缺陷来评估测试技术。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2015" data-oy="2001" data-topic="测试与模糊测试" data-kind="获奖" data-q="testera: a novel framework for automated testing of java programs darko marinov, sarfraz khurshid 提出 testera 框架，基于规格说明自动测试 java 程序。 ase 2001 2015 2001 测试与模糊测试 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">TestEra: a novel framework for automated testing of Java programs</p>
+            <p class="se-authors">Darko Marinov, Sarfraz Khurshid</p>
+            <p class="se-meta">原文发表：ASE 2001 · 2001</p>
+            <p class="se-note">提出 TestEra 框架，基于规格说明自动测试 Java 程序。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2015" data-oy="2002" data-topic="自动修复与调试" data-kind="获奖" data-q="visualization of test information to assist fault localization james a. jones, mary jean harrold, john stasko 通过可视化测试信息辅助缺陷定位，即 tarantula。 icse 2002 2015 2002 自动修复与调试 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">Visualization of Test Information to Assist Fault Localization</p>
+            <p class="se-authors">James A. Jones, Mary Jean Harrold, John Stasko</p>
+            <p class="se-meta">原文发表：ICSE 2002 · 2002</p>
+            <p class="se-note">通过可视化测试信息辅助缺陷定位，即 Tarantula。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2014">
+          <h3 class="se-year-h"><span>2014</span><span class="se-year-n">颁奖 · 3 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2014" data-oy="2004" data-topic="代码挖掘与AI" data-kind="获奖" data-q="mining version histories to guide software changes thomas zimmerman, peter weisgerber, stephan diehl, andreas zeller 从版本历史中挖掘频繁共同修改的代码，用来指导后续修改。 icse 2004 2014 2004 代码挖掘与ai icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Mining Version Histories to Guide Software Changes</p>
+            <p class="se-authors">Thomas Zimmerman, Peter Weisgerber, Stephan Diehl, Andreas Zeller</p>
+            <p class="se-meta">原文发表：ICSE 2004 · 2004</p>
+            <p class="se-note">从版本历史中挖掘频繁共同修改的代码，用来指导后续修改。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2014" data-oy="2000" data-topic="程序分析与验证" data-kind="获奖" data-q="model checking programs willem visser, klaus havelund, guillaume brat, seungjoon park 提出直接对程序进行模型检验，即 java pathfinder 的思路。 ase 2000 2014 2000 程序分析与验证 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Model Checking Programs</p>
+            <p class="se-authors">Willem Visser, Klaus Havelund, Guillaume Brat, SeungJoon Park</p>
+            <p class="se-meta">原文发表：ASE 2000 · 2000</p>
+            <p class="se-note">提出直接对程序进行模型检验，即 Java PathFinder 的思路。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2014" data-oy="2004" data-topic="实证与软件演进" data-kind="获奖" data-q="evidence-based software engineering barbara kitchenham, tore dybå, magne jørgensen 倡导借鉴循证医学，建立基于证据的软件工程。 icse 2004 2014 2004 实证与软件演进 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Evidence-Based Software Engineering</p>
+            <p class="se-authors">Barbara Kitchenham, Tore Dybå, Magne Jørgensen</p>
+            <p class="se-meta">原文发表：ICSE 2004 · 2004</p>
+            <p class="se-note">倡导借鉴循证医学，建立基于证据的软件工程。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2013">
+          <h3 class="se-year-h"><span>2013</span><span class="se-year-n">颁奖 · 4 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2013" data-oy="2003" data-topic="代码挖掘与AI" data-kind="获奖" data-q="hipikat: recommending pertinent software development artifacts davor čubranić, gail c. murphy 提出 hipikat，根据项目记忆向开发者推荐相关的开发资料。 icse 2003 2013 2003 代码挖掘与ai icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">代码挖掘与AI</span>
+            </div>
+            <p class="se-title">Hipikat: Recommending Pertinent Software Development Artifacts</p>
+            <p class="se-authors">Davor Čubranić, Gail C. Murphy</p>
+            <p class="se-meta">原文发表：ICSE 2003 · 2003</p>
+            <p class="se-note">提出 Hipikat，根据项目记忆向开发者推荐相关的开发资料。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2013" data-oy="1998" data-topic="测试与模糊测试" data-kind="获奖" data-q="an automated framework for structural test-data generation nigel tracey, john clark, keith mander, john mcdermid 提出自动化的结构化测试数据生成框架。 ase 1998 2013 1998 测试与模糊测试 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">An Automated Framework for Structural Test-Data Generation</p>
+            <p class="se-authors">Nigel Tracey, John Clark, Keith Mander, John McDermid</p>
+            <p class="se-meta">原文发表：ASE 1998 · 1998</p>
+            <p class="se-note">提出自动化的结构化测试数据生成框架。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2013" data-oy="1999" data-topic="实证与软件演进" data-kind="获奖" data-q="evolving object-oriented architectures with refactorings lance tokuda, don batory 研究通过重构演化面向对象架构。 ase 1999 2013 1999 实证与软件演进 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Evolving object-oriented architectures with refactorings</p>
+            <p class="se-authors">Lance Tokuda, Don Batory</p>
+            <p class="se-meta">原文发表：ASE 1999 · 1999</p>
+            <p class="se-note">研究通过重构演化面向对象架构。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2013" data-oy="1999" data-topic="程序分析与验证" data-kind="获奖" data-q="dynamically discovering likely program invariants to support program evolution michael ernst, jake cockrell, bill griswold, david notkin 提出动态发现可能的程序不变式，即 daikon。 icse 1999 2013 1999 程序分析与验证 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Dynamically Discovering Likely Program Invariants to Support Program Evolution</p>
+            <p class="se-authors">Michael Ernst, Jake Cockrell, Bill Griswold, David Notkin</p>
+            <p class="se-meta">原文发表：ICSE 1999 · 1999</p>
+            <p class="se-note">提出动态发现可能的程序不变式，即 Daikon。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2012">
+          <h3 class="se-year-h"><span>2012</span><span class="se-year-n">颁奖 · 3 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2012" data-oy="2002" data-topic="其他" data-kind="获奖" data-q="archjava: connecting software architecture to implementation jonathan aldrich, craig chambers, david notkin 提出 archjava，把软件架构的组件与连接直接写进实现语言。 icse 2002 2012 2002 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">ArchJava: Connecting Software Architecture to Implementation</p>
+            <p class="se-authors">Jonathan Aldrich, Craig Chambers, David Notkin</p>
+            <p class="se-meta">原文发表：ICSE 2002 · 2002</p>
+            <p class="se-note">提出 ArchJava，把软件架构的组件与连接直接写进实现语言。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2012" data-oy="1998" data-topic="其他" data-kind="获奖" data-q="specification-based browsing of software component libraries bernd fischer 提出基于规格说明浏览软件组件库。 ase 1998 2012 1998 其他 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Specification-based Browsing of Software Component Libraries</p>
+            <p class="se-authors">Bernd Fischer</p>
+            <p class="se-meta">原文发表：ASE 1998 · 1998</p>
+            <p class="se-note">提出基于规格说明浏览软件组件库。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2012" data-oy="2002" data-topic="测试与模糊测试" data-kind="获奖" data-q="korat: automated testing based on java predicates chandrasekhar boyapati, sarfraz khurshid, darko marinov 提出基于 java 谓词自动生成结构化测试输入的 korat。 issta 2002 2012 2002 测试与模糊测试 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Korat: Automated Testing Based on Java Predicates</p>
+            <p class="se-authors">Chandrasekhar Boyapati, Sarfraz Khurshid, Darko Marinov</p>
+            <p class="se-meta">原文发表：ISSTA 2002 · 2002</p>
+            <p class="se-note">提出基于 Java 谓词自动生成结构化测试输入的 Korat。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2011">
+          <h3 class="se-year-h"><span>2011</span><span class="se-year-n">颁奖 · 3 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2011" data-oy="2001" data-topic="测试与模糊测试" data-kind="获奖" data-q="analysis and testing of web applications filippo ricca, paolo tonella 研究 web 应用的分析与测试方法。 icse 2001 2011 2001 测试与模糊测试 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">测试与模糊测试</span>
+            </div>
+            <p class="se-title">Analysis and Testing of Web Applications</p>
+            <p class="se-authors">Filippo Ricca, Paolo Tonella</p>
+            <p class="se-meta">原文发表：ICSE 2001 · 2001</p>
+            <p class="se-note">研究 Web 应用的分析与测试方法。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2011" data-oy="1997" data-topic="其他" data-kind="获奖" data-q="precise specification and automatic application of design patterns a. h. eden, a. yehudai, j. gil 研究设计模式的精确规格说明与自动应用。 ase 1997 2011 1997 其他 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Precise specification and automatic application of design patterns</p>
+            <p class="se-authors">A. H. Eden, A. Yehudai, J. Gil</p>
+            <p class="se-meta">原文发表：ASE 1997 · 1997</p>
+            <p class="se-note">研究设计模式的精确规格说明与自动应用。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2011" data-oy="2001" data-topic="程序分析与验证" data-kind="获奖" data-q="interface automata luca de alfaro, thomas a. henzinger 提出接口自动机，用于描述组件接口的时序行为。 esec/fse 2001 2011 2001 程序分析与验证 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Interface automata</p>
+            <p class="se-authors">Luca de Alfaro, Thomas A. Henzinger</p>
+            <p class="se-meta">原文发表：ESEC/FSE 2001 · 2001</p>
+            <p class="se-note">提出接口自动机，用于描述组件接口的时序行为。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2010">
+          <h3 class="se-year-h"><span>2010</span><span class="se-year-n">颁奖 · 4 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2010" data-oy="2000" data-topic="实证与软件演进" data-kind="获奖" data-q="a case study of open source software development: the apache server audris mockus, roy t. fielding, james herbsleb 以 apache 服务器为案例，实证研究开源软件的开发过程。 icse 2000 2010 2000 实证与软件演进 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">A case study of open source software development: the Apache server</p>
+            <p class="se-authors">Audris Mockus, Roy T. Fielding, James Herbsleb</p>
+            <p class="se-meta">原文发表：ICSE 2000 · 2000</p>
+            <p class="se-note">以 Apache 服务器为案例，实证研究开源软件的开发过程。</p>
+          </article>
+          <article class="se-entry" data-conf="ICSE" data-year="2010" data-oy="2000" data-topic="程序分析与验证" data-kind="获奖" data-q="bandera: extracting finite-state models from java source code james c. corbett, matthew b. dwyer, john hatcliff, shawn laubach, corina s. păsăreanu, robby, hongjun zheng 提出 bandera，从 java 源码中抽取有限状态模型以供模型检验。 icse 2000 2010 2000 程序分析与验证 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Bandera: extracting finite-state models from Java source code</p>
+            <p class="se-authors">James C. Corbett, Matthew B. Dwyer, John Hatcliff, Shawn Laubach, Corina S. Păsăreanu, Robby, Hongjun Zheng</p>
+            <p class="se-meta">原文发表：ICSE 2000 · 2000</p>
+            <p class="se-note">提出 Bandera，从 Java 源码中抽取有限状态模型以供模型检验。</p>
+          </article>
+          <article class="se-entry" data-conf="ASE" data-year="2010" data-oy="1996" data-topic="其他" data-kind="获奖" data-q="extending design environments to software architecture design j. robbins, d. hilbert, d. redmiles 研究把设计环境扩展到软件架构设计。 kbse 1996 2010 1996 其他 ase ase mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ASE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Extending Design Environments to Software Architecture Design</p>
+            <p class="se-authors">J. Robbins, D. Hilbert, D. Redmiles</p>
+            <p class="se-meta">原文发表：KBSE 1996 · 1996</p>
+            <p class="se-note">研究把设计环境扩展到软件架构设计。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2010" data-oy="2000" data-topic="程序分析与验证" data-kind="获奖" data-q="bandera: extracting finite-state models from java source code james c. corbett, matthew b. dwyer, john hatcliff, shawn laubach, corina s. pasareanu, robby, hongjun zheng 提出 bandera，从 java 源码中抽取有限状态模型以供模型检验。 icse 2000 2010 2000 程序分析与验证 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Bandera: extracting finite-state models from Java source code</p>
+            <p class="se-authors">James C. Corbett, Matthew B. Dwyer, John Hatcliff, Shawn Laubach, Corina S. Pasareanu, Robby, Hongjun Zheng</p>
+            <p class="se-meta">原文发表：ICSE 2000 · 2000</p>
+            <p class="se-note">提出 Bandera，从 Java 源码中抽取有限状态模型以供模型检验。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2009">
+          <h3 class="se-year-h"><span>2009</span><span class="se-year-n">颁奖 · 2 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2009" data-oy="1999" data-topic="其他" data-kind="获奖" data-q="n degrees of separation: multi-dimensional separation of concerns peri tarr, harold ossher, william harrison, stanley m. sutton jr. 提出多维关注点分离，允许按多个维度同时分解软件。 icse 1999 2009 1999 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">N Degrees of Separation: Multi-Dimensional Separation of Concerns</p>
+            <p class="se-authors">Peri Tarr, Harold Ossher, William Harrison, Stanley M. Sutton Jr.</p>
+            <p class="se-meta">原文发表：ICSE 1999 · 1999</p>
+            <p class="se-note">提出多维关注点分离，允许按多个维度同时分解软件。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2009" data-oy="1999" data-topic="自动修复与调试" data-kind="获奖" data-q="yesterday, my program worked. today, it does not. why? andreas zeller 提出 delta 调试，通过逐步缩小变更范围定位导致失败的修改。 esec/fse 1999 2009 1999 自动修复与调试 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">自动修复与调试</span>
+            </div>
+            <p class="se-title">Yesterday, my program worked. Today, it does not. Why?</p>
+            <p class="se-authors">Andreas Zeller</p>
+            <p class="se-meta">原文发表：ESEC/FSE 1999 · 1999</p>
+            <p class="se-note">提出 Delta 调试，通过逐步缩小变更范围定位导致失败的修改。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2008">
+          <h3 class="se-year-h"><span>2008</span><span class="se-year-n">颁奖 · 2 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2008" data-oy="1998" data-topic="其他" data-kind="获奖" data-q="architecture-based runtime software evolution peyman oreizy, nenad medvidovic, richard n. taylor 研究以软件架构为基础、在运行时进行软件演化。 icse 1998 2008 1998 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Architecture-Based Runtime Software Evolution</p>
+            <p class="se-authors">Peyman Oreizy, Nenad Medvidovic, Richard N. Taylor</p>
+            <p class="se-meta">原文发表：ICSE 1998 · 1998</p>
+            <p class="se-note">研究以软件架构为基础、在运行时进行软件演化。</p>
+          </article>
+          <article class="se-entry" data-conf="SIGSOFT" data-year="2008" data-oy="1997" data-topic="系统与安全" data-kind="获奖" data-q="a design framework for internet-scale event observation and notification david s. rosenblum, alexander l. wolf 提出面向互联网规模的事件观察与通知设计框架。 esec/fse 1997 2008 1997 系统与安全 sigsoft sigsoft impact 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">SIGSOFT Impact</span>
+              <span class="se-badge">系统与安全</span>
+            </div>
+            <p class="se-title">A design framework for Internet-scale event observation and notification</p>
+            <p class="se-authors">David S. Rosenblum, Alexander L. Wolf</p>
+            <p class="se-meta">原文发表：ESEC/FSE 1997 · 1997</p>
+            <p class="se-note">提出面向互联网规模的事件观察与通知设计框架。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2007">
+          <h3 class="se-year-h"><span>2007</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2007" data-oy="1997" data-topic="系统与安全" data-kind="获奖" data-q="designing distributed applications with mobile code paradigms antonio carzaniga, gian pietro picco, giovanni vigna 讨论用移动代码范式设计分布式应用。 icse 1997 2007 1997 系统与安全 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">系统与安全</span>
+            </div>
+            <p class="se-title">Designing Distributed Applications with Mobile Code Paradigms</p>
+            <p class="se-authors">Antonio Carzaniga, Gian Pietro Picco, Giovanni Vigna</p>
+            <p class="se-meta">原文发表：ICSE 1997 · 1997</p>
+            <p class="se-note">讨论用移动代码范式设计分布式应用。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2005">
+          <h3 class="se-year-h"><span>2005</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2005" data-oy="1995" data-topic="其他" data-kind="获奖" data-q="deriving specifications from requirements: an example michael jackson, pamela zave 通过一个实例说明如何从需求推导出规格说明。 icse 1995 2005 1995 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Deriving Specifications from Requirements: An Example</p>
+            <p class="se-authors">Michael Jackson, Pamela Zave</p>
+            <p class="se-meta">原文发表：ICSE 1995 · 1995</p>
+            <p class="se-note">通过一个实例说明如何从需求推导出规格说明。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2004">
+          <h3 class="se-year-h"><span>2004</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2004" data-oy="1994" data-topic="其他" data-kind="获奖" data-q="formalizing architectural connection robert allen, david garlan 对软件架构中的连接件进行形式化描述。 icse 1994 2004 1994 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Formalizing Architectural Connection</p>
+            <p class="se-authors">Robert Allen, David Garlan</p>
+            <p class="se-meta">原文发表：ICSE 1994 · 1994</p>
+            <p class="se-note">对软件架构中的连接件进行形式化描述。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2003">
+          <h3 class="se-year-h"><span>2003</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2003" data-oy="1993" data-topic="其他" data-kind="获奖" data-q="expressing the relationships between multiple views in requirements specification bashar nuseibeh, jeff kramer, anthony finkelstein 研究需求规格中多个视图之间关系的表达方式。 icse 1993 2003 1993 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Expressing the Relationships between Multiple Views in Requirements Specification</p>
+            <p class="se-authors">Bashar Nuseibeh, Jeff Kramer, Anthony Finkelstein</p>
+            <p class="se-meta">原文发表：ICSE 1993 · 1993</p>
+            <p class="se-note">研究需求规格中多个视图之间关系的表达方式。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2002">
+          <h3 class="se-year-h"><span>2002</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2002" data-oy="1992" data-topic="程序分析与验证" data-kind="获奖" data-q="towards a method of programming with assertions david s. rosenblum 探讨在编程中使用断言的方法。 icse 1992 2002 1992 程序分析与验证 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Towards a Method of Programming with Assertions</p>
+            <p class="se-authors">David S. Rosenblum</p>
+            <p class="se-meta">原文发表：ICSE 1992 · 1992</p>
+            <p class="se-note">探讨在编程中使用断言的方法。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2001">
+          <h3 class="se-year-h"><span>2001</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="2001" data-oy="1991" data-topic="其他" data-kind="获奖" data-q="tolerating inconsistency robert balzer 主张软件开发过程应容忍不一致，而不是强求始终一致。 icse 1991 2001 1991 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Tolerating Inconsistency</p>
+            <p class="se-authors">Robert Balzer</p>
+            <p class="se-meta">原文发表：ICSE 1991 · 1991</p>
+            <p class="se-note">主张软件开发过程应容忍不一致，而不是强求始终一致。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1999">
+          <h3 class="se-year-h"><span>1999</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1999" data-oy="1989" data-topic="其他" data-kind="获奖" data-q="the inscape environment dewayne perry 介绍 inscape 软件开发环境。 icse 1989 1999 1989 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">The Inscape Environment</p>
+            <p class="se-authors">Dewayne Perry</p>
+            <p class="se-meta">原文发表：ICSE 1989 · 1989</p>
+            <p class="se-note">介绍 Inscape 软件开发环境。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1998">
+          <h3 class="se-year-h"><span>1998</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1998" data-oy="1988" data-topic="程序分析与验证" data-kind="获奖" data-q="statemate: a working environment for the development of complex reactive systems david harel, hagi lachover, amnon naamad, amir pnueli, michal politi, rivi sherman, aharon shtul-trauring 介绍用于开发复杂反应式系统的 statemate 工作环境。 icse 1988 1998 1988 程序分析与验证 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Statemate: A Working Environment for the Development of Complex Reactive Systems</p>
+            <p class="se-authors">David Harel, Hagi Lachover, Amnon Naamad, Amir Pnueli, Michal Politi, Rivi Sherman, Aharon Shtul-Trauring</p>
+            <p class="se-meta">原文发表：ICSE 1988 · 1988</p>
+            <p class="se-note">介绍用于开发复杂反应式系统的 STATEMATE 工作环境。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1997">
+          <h3 class="se-year-h"><span>1997</span><span class="se-year-n">颁奖 · 2 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1997" data-oy="1987" data-topic="其他" data-kind="获奖" data-q="process models, process programs, programming support manny lehman 讨论软件过程模型、过程程序及其编程支持。 icse 1987 1997 1987 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Process Models, Process Programs, Programming Support</p>
+            <p class="se-authors">Manny Lehman</p>
+            <p class="se-meta">原文发表：ICSE 1987 · 1987</p>
+            <p class="se-note">讨论软件过程模型、过程程序及其编程支持。</p>
+          </article>
+          <article class="se-entry" data-conf="ICSE" data-year="1997" data-oy="1987" data-topic="其他" data-kind="获奖" data-q="software processes are software too lee osterweil 提出“软件过程也是软件”，主张像描述程序一样描述软件过程。 icse 1987 1997 1987 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Software Processes are Software Too</p>
+            <p class="se-authors">Lee Osterweil</p>
+            <p class="se-meta">原文发表：ICSE 1987 · 1987</p>
+            <p class="se-note">提出“软件过程也是软件”，主张像描述程序一样描述软件过程。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1996">
+          <h3 class="se-year-h"><span>1996</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1996" data-oy="1985" data-topic="实证与软件演进" data-kind="获奖" data-q="software technology maturation sam redwine jr., william riddle 研究软件技术从提出到成熟普及所经历的过程。 icse 1985 1996 1985 实证与软件演进 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Software Technology Maturation</p>
+            <p class="se-authors">Sam Redwine Jr., William Riddle</p>
+            <p class="se-meta">原文发表：ICSE 1985 · 1985</p>
+            <p class="se-note">研究软件技术从提出到成熟普及所经历的过程。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1995">
+          <h3 class="se-year-h"><span>1995</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1995" data-oy="1984" data-topic="其他" data-kind="获奖" data-q="the modular structure of complex systems david l. parnas, paul c. clements, david m. weiss 讨论复杂系统的模块化结构。 icse 1984 1995 1984 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">The Modular Structure of Complex Systems</p>
+            <p class="se-authors">David L. Parnas, Paul C. Clements, David M. Weiss</p>
+            <p class="se-meta">原文发表：ICSE 1984 · 1984</p>
+            <p class="se-note">讨论复杂系统的模块化结构。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1994">
+          <h3 class="se-year-h"><span>1994</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1994" data-oy="1982" data-topic="其他" data-kind="获奖" data-q="capturing more world knowledge in the requirements specification sol greenspan, john mylopoulos, alex borgida 研究如何在需求规格中纳入更多领域世界知识。 icse 1982 1994 1982 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Capturing More World Knowledge in the Requirements Specification</p>
+            <p class="se-authors">Sol Greenspan, John Mylopoulos, Alex Borgida</p>
+            <p class="se-meta">原文发表：ICSE 1982 · 1982</p>
+            <p class="se-note">研究如何在需求规格中纳入更多领域世界知识。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1993">
+          <h3 class="se-year-h"><span>1993</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1993" data-oy="1981" data-topic="程序分析与验证" data-kind="获奖" data-q="program slicing mark weiser 提出程序切片，找出影响某个程序点取值的语句集合。 icse 1981 1993 1981 程序分析与验证 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">Program Slicing</p>
+            <p class="se-authors">Mark Weiser</p>
+            <p class="se-meta">原文发表：ICSE 1981 · 1981</p>
+            <p class="se-note">提出程序切片，找出影响某个程序点取值的语句集合。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1992">
+          <h3 class="se-year-h"><span>1992</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1992" data-oy="1979" data-topic="实证与软件演进" data-kind="获奖" data-q="software development control based on module interconnection walter tichy 提出基于模块互连的软件开发控制方法。 icse 1979 1992 1979 实证与软件演进 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">Software Development Control Based on Module Interconnection</p>
+            <p class="se-authors">Walter Tichy</p>
+            <p class="se-meta">原文发表：ICSE 1979 · 1979</p>
+            <p class="se-note">提出基于模块互连的软件开发控制方法。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1991">
+          <h3 class="se-year-h"><span>1991</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1991" data-oy="1978" data-topic="其他" data-kind="获奖" data-q="designing software for ease of extension and contraction david parnas 讨论如何设计易于扩展和裁剪的软件。 icse 1978 1991 1978 其他 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">其他</span>
+            </div>
+            <p class="se-title">Designing Software for Ease of Extension and Contraction</p>
+            <p class="se-authors">David Parnas</p>
+            <p class="se-meta">原文发表：ICSE 1978 · 1978</p>
+            <p class="se-note">讨论如何设计易于扩展和裁剪的软件。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1990">
+          <h3 class="se-year-h"><span>1990</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1990" data-oy="1976" data-topic="程序分析与验证" data-kind="获奖" data-q="an introduction to the construction and verification of alphard programs william a. wulf, ralph l. london, mary shaw 介绍 alphard 程序的构造与验证方法。 icse 1976 1990 1976 程序分析与验证 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">程序分析与验证</span>
+            </div>
+            <p class="se-title">An Introduction to the Construction and Verification of Alphard Programs</p>
+            <p class="se-authors">William A. Wulf, Ralph L. London, Mary Shaw</p>
+            <p class="se-meta">原文发表：ICSE 1976 · 1976</p>
+            <p class="se-note">介绍 Alphard 程序的构造与验证方法。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1989">
+          <h3 class="se-year-h"><span>1989</span><span class="se-year-n">颁奖 · 1 条</span></h3>
+          <article class="se-entry" data-conf="ICSE" data-year="1989" data-oy="1975" data-topic="实证与软件演进" data-kind="获奖" data-q="the source code control system marc j. rochkind 介绍源代码控制系统 sccs。 ncse 1975 1989 1975 实证与软件演进 icse icse mip 获奖">
+            <div class="se-badges">
+              <span class="se-badge strong">ICSE MIP</span>
+              <span class="se-badge">实证与软件演进</span>
+            </div>
+            <p class="se-title">The Source Code Control System</p>
+            <p class="se-authors">Marc J. Rochkind</p>
+            <p class="se-meta">原文发表：NCSE 1975 · 1975</p>
+            <p class="se-note">介绍源代码控制系统 SCCS。</p>
+          </article>
+        </section>
+        </div>
+      </noscript>
+
+      <h2 id="converge">经受时间检验的主线</h2>
+      <p>回头看站住的，多半是能反复用在真实程序上的方法：切片和模型检验把程序变成可分析对象，自动测试生成把输入做出来，缺陷定位和 Delta 调试把失败收窄，SZZ 和版本历史挖掘把仓库变成数据，自然性和后来的深度模型把代码当成可统计的对象。降温的，是把架构或过程单独做成一门新语言、一套新环境，以及只报告覆盖率、不核对测试是否真能发现缺陷的评估方式。自动修复没有降温，但十年回顾已经把问题从「能不能生成补丁」推进到「补丁是不是本意」。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>站住的主线</th><th>降温或被吸收</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>程序分析、切片与模型检验</td><td>把架构或过程单独做成新语言或新环境</td></tr>
+            <tr><td>自动测试生成与真实缺陷基准</td><td>只拿覆盖率当作测试有效性的充分证据</td></tr>
+            <tr><td>缺陷定位、Delta 调试与问答式调试</td><td>补丁通过测试即视为修复完成</td></tr>
+            <tr><td>仓库挖掘、SZZ 与实证方法</td><td>忽略缺陷数据集偏差的结论</td></tr>
+            <tr><td>代码自然性、补全与 API 用法学习</td><td>和今天的代码补全、Coding Agent 叠在同一条线上</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="open">仍未解决的硬问题</h2>
+      <p>到 2026 年底，这些获奖论文把问题往前推了，下面几件事仍没有收束：</p>
+      <ol>
+        <li><strong>测试预言和补丁正确性。</strong>输入可以自动生成，失败可以自动看见，但「这次行为算不算错」「这个补丁是不是开发者要的」，仍然缺少稳定、便宜的判断。</li>
+        <li><strong>真实构建和真实缺陷上的可重复评估。</strong>Defects4J 把 Java 缺陷收成基准之后，覆盖率、变异体和真实缺陷之间的关系仍要按实验设计重核；数据集偏差会改写结论。</li>
+        <li><strong>分析精度和工程成本。</strong>模型检验、符号执行和字符串约束在论文设定里有效，接到大型仓库、第三方库和不完整构建时，成本和误报仍高。</li>
+        <li><strong>从推荐、补全到在仓库里改对。</strong>API 用法学习和代码补全已经能给出候选；要在真实仓库里定位、修改、验证并留下可审查的说明，还要接上测试、修复和运行时约束。这一段见 <a href="../agent/five-year-papers.html">近五年 Agent 论文与方向全景</a>。</li>
+      </ol>
+
+      <h2 id="path">推荐阅读路线</h2>
+      <p>如果按软件工程自己的主线来读，不必从 110 条从头扫到尾。先建立地图，再按方向抽代表论文，最后用总表核对年份和出处。</p>
+      <div class="callout">
+        <h3>建议顺序</h3>
+        <ol>
+          <li>先读本篇的时段表和方向总览，分清原文年和颁奖年。</li>
+          <li>基础：Program Slicing、Software Processes are Software Too、Parnas 的模块化与扩展性设计。</li>
+          <li>分析与测试：Bandera 或 Model Checking Programs、Delta Debugging、CUTE 或 Randoop、EvoSuite、Defects4J。</li>
+          <li>实证与修复：Evidence-Based Software Engineering、SZZ、Tarantula、SemFix、It Does What You Say, Not What You Mean。</li>
+          <li>代码与 AI4SE：On the Naturalness of Software、Deep API learning，再交叉阅读 <a href="../agent/five-year-papers.html">近五年 Agent 论文与方向全景</a>。</li>
+          <li>需要核对某一年或某一会议时，用下面的总表筛选。</li>
+        </ol>
+      </div>
+
+      <h2 id="sources">官方来源</h2>
+      <p>数据截至 2026 年 12 月 26 日，按下列官方页面整理。ICSE 官方 MIP 列表最后更新于 2026 年 1 月，止于 2025 年，2026 年获奖论文取自 ICSE 2026 官方获奖页面。SIGSOFT Impact Paper Award 在 2008–2012 年另颁发过一批回顾性奖项，未计入本页。</p>
+      <ul>
+        <li><a href="https://www.icse-conferences.org/mostinfluential.html" rel="noreferrer">ICSE Most Influential Paper Award</a></li>
+        <li><a href="https://conf.researchr.org/info/icse-2026/awards" rel="noreferrer">ICSE 2026 Awards（含 2026 年 MIP）</a></li>
+        <li><a href="https://www.esec-fse.org/test_of_time_awards" rel="noreferrer">FSE Test of Time Awards</a></li>
+        <li><a href="https://ase-conferences.org/most-influential-papers.html" rel="noreferrer">ASE Most Influential Papers</a></li>
+        <li><a href="https://www.issta.org/#impact" rel="noreferrer">ISSTA Impact Paper Award 与 Retrospective Paper Award</a></li>
+        <li><a href="https://www.sigsoft.org/awards/impactPaperAward.html" rel="noreferrer">ACM SIGSOFT Impact Paper Award</a></li>
+      </ul>
+
+      <section class="ai-link" id="links">
+        <h2>本站联动</h2>
+        <p>编程 Agent 怎样在真实仓库上修问题，见 <a href="../agent/five-year-papers.html">近五年 Agent 论文与方向全景</a>。工具调用之后的权限和隔离，见 <a href="../agent/security-sandbox.html">Agent 安全与沙箱：把安全放回系统层</a>。回到模块列表，见 <a href="./">软件工程总览</a>。</p>
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="./"><span class="dir">上一篇</span><span class="ttl">软件工程总览</span></a>
+      <a class="next" href="./"><span class="dir">下一篇</span><span class="ttl">回到软件工程总览</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回软件工程总览</a></p>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">软件工程</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+  <script src="papers-data.js"></script>
+  <script src="se.js"></script>
+</body>
+</html>

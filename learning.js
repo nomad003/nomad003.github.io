@@ -1,7 +1,7 @@
 /* 学习栏目数据。页面从这里渲染，改这个文件即可。
  *
  * 栏目字段：
- *   id     锚点（math / llm / infra / agent）
+ *   id     锚点（math / llm / infra / agent / se）
  *   title  栏目标题，链到对应专栏
  *   href   专栏入口
  *   count  标题右侧的数量，如「8 篇」「33 课」
@@ -65,6 +65,16 @@ window.LEARNING = [
       { title: "安全与沙箱", href: "agent/security-sandbox.html" },
       { title: "从虚拟化到 Agent Sandbox", href: "agent/virtualization-to-sandbox.html" },
       { title: "近五年论文全景", href: "agent/five-year-papers.html" }
+    ]
+  },
+  {
+    id: "se",
+    title: "软件工程",
+    href: "se/",
+    count: "1 篇",
+    blurb: "规格、测试、分析与实证，以及历年最具影响力论文。",
+    items: [
+      { title: "最具影响力论文全景", href: "se/influential-papers.html" }
     ]
   }
 ];
