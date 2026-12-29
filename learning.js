@@ -18,7 +18,7 @@
 window.LEARNING = [
   {
     id: "math",
-    title: "数学",
+    title: "Math",
     href: "math/",
     count: "8 篇",
     blurb: "AI 的四大数学基石：骨架、训练引擎、世界观与尺子。",
@@ -69,7 +69,7 @@ window.LEARNING = [
   },
   {
     id: "se",
-    title: "软件工程",
+    title: "SE",
     href: "se/",
     count: "1 篇",
     blurb: "规格、测试、分析与实证，以及历年最具影响力论文。",
