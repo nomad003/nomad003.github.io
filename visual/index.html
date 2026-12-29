@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="图解：用可切换的架构图看清 GPT-2、GPT-3、LLaMA 与千问 Qwen 的矩阵数据流。">
+  <meta name="description" content="图解：LLM 架构矩阵数据流，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
   <meta name="theme-color" content="#F7F6F3">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="图解">
-  <meta property="og:description" content="图解：用可切换的架构图看清 GPT-2、GPT-3、LLaMA 与千问 Qwen 的矩阵数据流。">
+  <meta property="og:description" content="图解：LLM 架构矩阵数据流，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://nomad003.github.io/visual/">
   <meta property="og:locale" content="zh_CN">
@@ -75,7 +75,7 @@
         <span>交互可视化</span>
       </p>
       <h1>图解</h1>
-      <p class="lede">把结构画出来，再点进去看矩阵怎么流。这里收本站已经能打开的图解页；长文仍按数学、LLM、AI Infra、Agent 分栏。</p>
+      <p class="lede">把结构画出来，再点进去看内部怎么走。这里收本站已经能打开的图解页；长文仍按数学、LLM、AI Infra、Agent 分栏。</p>
     </section>
 
     <section class="block" id="featured">
@@ -106,6 +106,14 @@
           <p class="pillar-lead">同一套两级浏览器，覆盖 GPT-2、GPT-3、LLaMA 与千问。</p>
           <ul class="chapters">
             <li><a href="../llm/arch-flow.html"><span class="ch-k">图解</span><span class="ch-t">GPT-2 / GPT-3 / LLaMA / Qwen 架构与矩阵数据流</span><p class="ch-n">Level 1 看整体模块，Level 2 展开嵌入、注意力、前馈、残差与输出。</p></a></li>
+          </ul>
+        </article>
+        <article class="pillar live" id="agent-sandbox">
+          <p class="pillar-k">Agent Infra · 已发布</p>
+          <h2>图解 Agent Sandbox</h2>
+          <p class="pillar-lead">先看它在 Agent Infra 里的位置，再点开隔离、执行和生命周期。</p>
+          <ul class="chapters">
+            <li><a href="agent-sandbox.html"><span class="ch-k">图解</span><span class="ch-t">图解 Agent Sandbox</span><p class="ch-n">五层栈与两种部署拓扑，四种隔离运行时，Guest Agent 执行链路，以及状态解耦和产品矩阵。</p></a></li>
           </ul>
         </article>
         <article class="pillar live" id="agent-pi">

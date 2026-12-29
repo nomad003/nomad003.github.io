@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="图解 Agent Sandbox：先看清它在 Agent Infra 中的位置，再点开隔离边界、Guest Agent 执行链路与生命周期。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="图解 Agent Sandbox">
+  <meta property="og:description" content="先看清整体架构，再点选层、运行时、执行步骤与生命周期，展开内部边界和工程取舍。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/visual/agent-sandbox.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>图解 Agent Sandbox · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/visual/agent-sandbox.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="agent-sandbox.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="sandbox-page">
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="./" class="on" aria-current="page">图解</a>
+        <a href="../math/">数学</a>
+        <a href="../llm/">LLM</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="../agent/">Agent</a>
+        <a href="../about/">关于我</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="content" class="sandbox-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">图解</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">图解 Agent Sandbox</span>
+    </p>
+
+    <section class="sandbox-hero">
+      <p class="kicker">
+        <span>Agent Infra</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>两级图解</span>
+      </p>
+      <h1>先看清整体架构，再点开内部边界</h1>
+      <p class="lede">Agent Sandbox 把计算、隔离、文件系统、网络和执行接口收成一个可编程实例。下面四张图都按同一读法：先看宏观结构，再点选层、运行时、步骤或状态，展开数据流和工程取舍。</p>
+    </section>
+
+    <nav class="mod-jump" aria-label="本页目录">
+      <a href="#place">位置与拓扑</a>
+      <a href="#isolate">隔离与运行时</a>
+      <a href="#exec">执行全链路</a>
+      <a href="#life">生命周期与产品</a>
+    </nav>
+
+    <section class="block" id="place">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">01 · Placement</p>
+          <h2>它在 Agent Infra 里的位置</h2>
+        </div>
+        <p class="sec-s">模型负责生成决策，Harness 负责组织循环，Sandbox 负责把需要计算机环境的动作真正跑起来。</p>
+      </div>
+
+      <div class="explorer" id="stack-explorer">
+        <section class="macro-pane" aria-labelledby="stack-title">
+          <div class="pane-h">
+            <p class="pane-k">Level 1 · 五层栈</p>
+            <h3 id="stack-title">点选一层，看职责和接口</h3>
+          </div>
+          <div class="stack" id="infra-stack" role="listbox" aria-label="Agent Infra 五层"></div>
+        </section>
+        <section class="drill-pane" aria-labelledby="stack-drill-title">
+          <div class="pane-h">
+            <p class="pane-k">Level 2 · 层内边界</p>
+            <h3 id="stack-drill-title">职责、上下接口、不负责什么</h3>
+          </div>
+          <div class="drill-panel" id="stack-drill" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <div class="topo-board">
+        <div class="pane-h">
+          <p class="pane-k">部署拓扑</p>
+          <h3>Harness 在沙箱外，还是进沙箱</h3>
+        </div>
+        <div class="chip-row" role="tablist" aria-label="部署拓扑">
+          <button class="chip" type="button" role="tab" id="topo-call" aria-selected="true" data-topo="call">Agent Call Sandbox</button>
+          <button class="chip" type="button" role="tab" id="topo-in" aria-selected="false" data-topo="in">Agent In Sandbox</button>
+        </div>
+        <div class="topo-stage" id="topo-stage"></div>
+        <div class="metric-grid" id="topo-metrics"></div>
+      </div>
+    </section>
+
+    <section class="block" id="isolate">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">02 · Isolation</p>
+          <h2>四种隔离边界</h2>
+        </div>
+        <p class="sec-s">命令接口可以长得很像。真正分开这些路线的，是系统调用最终由谁处理，以及不可信代码离宿主机内核有多远。</p>
+      </div>
+
+      <div class="chip-row" role="tablist" aria-label="隔离运行时">
+        <button class="chip" type="button" role="tab" data-runtime="native" aria-selected="true">OS 原生</button>
+        <button class="chip" type="button" role="tab" data-runtime="runc" aria-selected="false">runc 容器</button>
+        <button class="chip" type="button" role="tab" data-runtime="gvisor" aria-selected="false">gVisor</button>
+        <button class="chip" type="button" role="tab" data-runtime="microvm" aria-selected="false">MicroVM</button>
+      </div>
+
+      <div class="explorer">
+        <section class="macro-pane" aria-labelledby="iso-title">
+          <div class="pane-h">
+            <p class="pane-k">Level 1 · 分层边界</p>
+            <h3 id="iso-title">当前运行时的信任边界</h3>
+          </div>
+          <div class="iso-diagram" id="iso-diagram"></div>
+        </section>
+        <section class="drill-pane" aria-labelledby="iso-drill-title">
+          <div class="pane-h">
+            <p class="pane-k">Level 2 · 检查器</p>
+            <h3 id="iso-drill-title">攻击面、内核、系统调用路径</h3>
+          </div>
+          <div class="drill-panel" id="iso-drill" aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="block" id="exec">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">03 · Execution</p>
+          <h2>一次工具执行怎么走完</h2>
+        </div>
+        <p class="sec-s">生命周期接口管实例存亡；执行接口管沙箱里的进程、终端和文件。两条路不要混成一张图。</p>
+      </div>
+
+      <div class="api-split">
+        <article class="api-card">
+          <p class="pane-k">Lifecycle Control Plane</p>
+          <h3>创建、暂停、恢复、销毁</h3>
+          <p>由控制面和节点编排服务处理。Firecracker 场景下，编排服务走 VMM 管理接口配置 CPU、内存和磁盘；容器场景下，对应操作交给 Container Runtime。</p>
+        </article>
+        <article class="api-card">
+          <p class="pane-k">In-Sandbox Execution</p>
+          <h3>命令、文件、PTY、进程句柄</h3>
+          <p>这些操作落在具体实例内部。平台先按实例标识定位执行环境，再由 Guest Agent 把远程请求翻译成操作系统行为。</p>
+        </article>
+      </div>
+
+      <div class="stepper" id="exec-stepper">
+        <div class="step-bar" id="exec-steps" role="tablist" aria-label="执行步骤"></div>
+        <div class="step-actions">
+          <button class="btn" type="button" id="exec-prev">上一步</button>
+          <button class="btn primary" type="button" id="exec-next">下一步</button>
+        </div>
+        <div class="explorer">
+          <section class="macro-pane">
+            <div class="pane-h">
+              <p class="pane-k">Level 1 · 全链路</p>
+              <h3>Harness → Control Plane → Guest Agent → 进程 / PTY / 文件</h3>
+            </div>
+            <div class="pipe" id="exec-pipe"></div>
+          </section>
+          <section class="drill-pane">
+            <div class="pane-h">
+              <p class="pane-k">Level 2 · 当前步骤</p>
+              <h3>这一跳交换什么</h3>
+            </div>
+            <div class="drill-panel" id="exec-drill" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+
+      <div class="guest-board">
+        <div class="pane-h">
+          <p class="pane-k">Guest Agent 内部</p>
+          <h3>点选一种执行对象</h3>
+        </div>
+        <div class="chip-row" role="tablist" aria-label="Guest Agent 能力">
+          <button class="chip" type="button" data-guest="proc" aria-selected="true">进程与流式输出</button>
+          <button class="chip" type="button" data-guest="fgbg" aria-selected="false">前台 / 后台</button>
+          <button class="chip" type="button" data-guest="pty" aria-selected="false">PTY 与 Pipe</button>
+          <button class="chip" type="button" data-guest="shell" aria-selected="false">有状态 Shell</button>
+          <button class="chip" type="button" data-guest="file" aria-selected="false">文件读写与监听</button>
+        </div>
+        <div class="drill-panel guest-drill" id="guest-drill" aria-live="polite"></div>
+      </div>
+
+      <div class="agent-compare">
+        <div class="pane-h">
+          <p class="pane-k">三种 Guest 实现</p>
+          <h3>envd、execd、cube-agent + envd</h3>
+        </div>
+        <div class="chip-row" role="tablist" aria-label="Guest Agent 实现">
+          <button class="chip" type="button" data-impl="e2b" aria-selected="true">E2B envd</button>
+          <button class="chip" type="button" data-impl="opensandbox" aria-selected="false">OpenSandbox execd</button>
+          <button class="chip" type="button" data-impl="cube" aria-selected="false">CubeSandbox</button>
+        </div>
+        <div class="impl-stage" id="impl-stage"></div>
+      </div>
+    </section>
+
+    <section class="block" id="life">
+      <div class="sec-h">
+        <div>
+          <p class="sec-k">04 · Lifecycle</p>
+          <h2>状态解耦，才能又快又能续上</h2>
+        </div>
+        <p class="sec-s">如果每个会话始终独占计算，利用率会被会话时长拖住。Template、Warm Pool、Pause 和 Snapshot 把环境状态从计算占用周期里拆出来。</p>
+      </div>
+
+      <div class="life-board">
+        <div class="life-track" id="life-track" role="listbox" aria-label="生命周期状态"></div>
+        <div class="drill-panel" id="life-drill" aria-live="polite"></div>
+      </div>
+
+      <div class="matrix-board">
+        <div class="pane-h">
+          <p class="pane-k">2026 产品矩阵</p>
+          <h3>只收录参考材料写明的路线与定位</h3>
+        </div>
+        <div class="chip-row" role="tablist" aria-label="产品筛选">
+          <button class="chip" type="button" data-filter="all" aria-selected="true">全部</button>
+          <button class="chip" type="button" data-filter="microvm" aria-selected="false">MicroVM</button>
+          <button class="chip" type="button" data-filter="gvisor" aria-selected="false">含 gVisor</button>
+          <button class="chip" type="button" data-filter="container" aria-selected="false">容器 / 可扩展后端</button>
+          <button class="chip" type="button" data-filter="orch" aria-selected="false">编排层</button>
+        </div>
+        <div class="math-table-wrap">
+          <table class="math-table" id="product-table">
+            <thead>
+              <tr>
+                <th>产品</th>
+                <th>底层技术</th>
+                <th>材料中写明的特性</th>
+                <th>定位</th>
+              </tr>
+            </thead>
+            <tbody id="product-body"></tbody>
+          </table>
+        </div>
+        <p class="formula-note">这些产品不在同一层。Kubernetes Agent Sandbox 管资源抽象和生命周期编排，Firecracker 管虚拟机，E2B 则在虚拟化之上做成完整 Sandbox 服务。同一底层技术也可以组合出不同产品形态。表中未给出冷启动毫秒数或内存数字，因为参考材料没有提供可对照的实测规格。</p>
+      </div>
+    </section>
+
+    <aside class="credit">
+      <p>参考与致谢</p>
+      <p>本页图解和表述是重新组织的工程说明，技术边界、术语和产品对照以 glmapper「磊叔的技术博客」Agent 系列十一至十四为参考：</p>
+      <ul>
+        <li>Agent 系列（十一）：Agent Sandbox 是什么？</li>
+        <li>Agent 系列（十二）：Agent Sandbox 的隔离机制与安全运行时</li>
+        <li>Agent 系列（十三）：Agent Sandbox 轻量级实现的底层原理</li>
+        <li>Agent 系列（十四）：Agent Sandbox 的 Guest Agent 与执行机制</li>
+      </ul>
+      <p>作者公开入口：<a rel="noreferrer" href="https://www.glmapper.com/">glmapper.com</a>，以及<a rel="noreferrer" href="https://developer.cloud.tencent.com/user/8159227/articles">腾讯云开发者社区作者页</a>。参考材料未附这四篇的原文链接，这里不补造地址。</p>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">图解</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+  <script src="agent-sandbox.js"></script>
+</body>
+</html>
