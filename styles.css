@@ -523,7 +523,6 @@ a.sec-s:hover { color: var(--accent); }
   border-radius: var(--r-2);
   padding: 14px 16px 14px;
 }
-#learn-se { grid-column: 1 / -1; }
 
 .note-h {
   display: flex;
@@ -745,6 +744,7 @@ a.note-chip:hover {
 .infra-main,
 .agent-main,
 .se-main,
+.systems-main,
 .visual-main,
 .about-main {
   max-width: 740px;
@@ -754,6 +754,7 @@ a.note-chip:hover {
 .infra-main.wide,
 .agent-main.wide,
 .se-main.wide,
+.systems-main.wide,
 .visual-main.wide {
   max-width: var(--page);
 }
@@ -783,6 +784,7 @@ a.note-chip:hover {
 .infra-hero,
 .agent-hero,
 .se-hero,
+.systems-hero,
 .visual-hero {
   padding: 18px 0 8px;
 }
@@ -791,7 +793,8 @@ a.note-chip:hover {
 .llm-hero h1,
 .infra-hero h1,
 .agent-hero h1,
-.se-hero h1 {
+.se-hero h1,
+.systems-hero h1 {
   margin: 0;
   font-size: clamp(28px, 5vw, 36px);
   font-weight: 650;
@@ -801,6 +804,7 @@ a.note-chip:hover {
 .infra-hero .lede,
 .agent-hero .lede,
 .se-hero .lede,
+.systems-hero .lede,
 .visual-hero .lede {
   max-width: 40rem;
 }
@@ -830,7 +834,8 @@ a.note-chip:hover {
 .viz-feature .note-chip { pointer-events: none; }
 .infra-count,
 .agent-count,
-.se-count {
+.se-count,
+.systems-count {
   margin: 14px 0 0;
   color: var(--text-2);
   font-size: var(--fs-2);
@@ -1411,6 +1416,13 @@ a.note-chip:hover {
   font-weight: 620;
   color: var(--text);
 }
+.se-title a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-2);
+  text-underline-offset: 2px;
+}
+.se-title a:hover { color: var(--accent); }
 .se-authors,
 .se-note {
   margin: 0;
@@ -1434,7 +1446,8 @@ a.note-chip:hover {
   .llm-hero,
   .infra-hero,
   .agent-hero,
-  .se-hero { padding-top: 8px; }
+  .se-hero,
+  .systems-hero { padding-top: 8px; }
   .se-filters { padding: 12px; }
   .se-year-h { font-size: 20px; }
   .article .deck { font-size: var(--fs-3); }

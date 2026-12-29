@@ -150,6 +150,15 @@
       ],
       more: { title: "全部软件工程", href: "se/" }
     },
+    {
+      id: "systems",
+      label: "Systems",
+      hub: "systems/",
+      items: [
+        { title: "最具影响力论文全景", href: "systems/influential-papers.html" }
+      ],
+      more: { title: "全部 Systems", href: "systems/" }
+    },
     { id: "about", label: "关于我" }
   ];
 

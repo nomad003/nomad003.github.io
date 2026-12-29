@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Systems 大纲：操作系统与分布式系统。历年最具影响力论文全景已整理，覆盖 SIGOPS Hall of Fame、FAST、NSDI 与 EuroSys。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="Systems：操作系统与分布式系统">
+  <meta property="og:description" content="Systems 大纲：操作系统与分布式系统。历年最具影响力论文全景已整理，覆盖 SIGOPS Hall of Fame、FAST、NSDI 与 EuroSys。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/systems/">
+  <meta property="og:locale" content="zh_CN">
+  <title>Systems：操作系统与分布式系统 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/systems/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="../visual/">图解</a>
+        <a href="../math/">Math</a>
+        <a href="../llm/">LLM</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="../agent/">Agent</a>
+        <a href="../se/">SE</a>
+        <a href="./" class="on" aria-current="page">Systems</a>
+        <a href="../about/">关于我</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="systems-main wide">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">Systems</span>
+    </p>
+    <section class="systems-hero">
+      <p class="kicker">
+        <span>Systems</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>学习笔记</span>
+      </p>
+      <h1>操作系统与分布式系统</h1>
+      <p class="lede">一条线串起来：先看内核、虚拟内存和文件系统怎样把一台机器做成可共享的系统，再看复制、共识和故障恢复怎样把多台机器收成一个服务，随后进入存储、数据中心网络、虚拟化与集群编排，以及并发、隔离和形式化验证。下面先放出已经核对过的历年最具影响力论文全景。</p>
+      <p class="systems-count">1 篇已发布</p>
+    </section>
+
+    <section class="block" id="modules">
+      <div class="pillar-grid">
+        <article class="pillar live" id="papers">
+          <p class="pillar-k">Archive · 已发布 1 篇</p>
+          <h2>历年最具影响力论文</h2>
+          <p class="pillar-lead">ACM SIGOPS Hall of Fame，以及 USENIX FAST、NSDI 与 ACM EuroSys 的 Test of Time，从各奖最早一届收到 2026 年，共 107 条。</p>
+          <ul class="chapters">
+            <li><a href="influential-papers.html"><span class="ch-k">笔记</span><span class="ch-t">操作系统与分布式系统最具影响力论文全景</span><p class="ch-n">半个多世纪重心、六大方向、全量 107 条档案，以及和 AI Infra、Agent、SE 的交叉。</p></a></li>
+          </ul>
+        </article>
+
+        <article class="pillar" id="cross">
+          <p class="pillar-k">Cross-link</p>
+          <h2>和相邻专栏的交叉</h2>
+          <p class="pillar-lead">推理引擎、集群调度、Agent 沙箱和软件验证，都还落在操作系统与分布式系统已经站住的机制上。</p>
+          <ul class="chapters">
+            <li><a href="../infra/"><span class="ch-k">AI Infra</span><span class="ch-t">AI Infra 总览</span><p class="ch-n">推理引擎、多卡并行、训练通信与集群调度。</p></a></li>
+            <li><a href="../agent/virtualization-to-sandbox.html"><span class="ch-k">Agent</span><span class="ch-t">从虚拟化到 Agent Sandbox</span><p class="ch-n">隔离边界画在哪一层，以及启动和内存代价。</p></a></li>
+            <li><a href="../agent/security-sandbox.html"><span class="ch-k">Agent</span><span class="ch-t">Agent 安全与沙箱</span><p class="ch-n">把模型当不可信组件之后，约束放在系统层。</p></a></li>
+            <li><a href="../se/influential-papers.html"><span class="ch-k">SE</span><span class="ch-t">软件工程最具影响力论文全景</span><p class="ch-n">测试、分析与验证的十年回顾，和系统正确性交叉。</p></a></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">Systems</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+</body>
+</html>

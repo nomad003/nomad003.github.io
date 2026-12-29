@@ -1,7 +1,7 @@
 /* 学习栏目数据。页面从这里渲染，改这个文件即可。
  *
  * 栏目字段：
- *   id     锚点（math / llm / infra / agent / se）
+ *   id     锚点（math / llm / infra / agent / se / systems）
  *   title  栏目标题，链到对应专栏
  *   href   专栏入口
  *   count  标题右侧的数量，如「8 篇」「33 课」
@@ -75,6 +75,16 @@ window.LEARNING = [
     blurb: "规格、测试、分析与实证，以及历年最具影响力论文。",
     items: [
       { title: "最具影响力论文全景", href: "se/influential-papers.html" }
+    ]
+  },
+  {
+    id: "systems",
+    title: "Systems",
+    href: "systems/",
+    count: "1 篇",
+    blurb: "操作系统与分布式系统，以及历年最具影响力论文。",
+    items: [
+      { title: "最具影响力论文全景", href: "systems/influential-papers.html" }
     ]
   }
 ];
