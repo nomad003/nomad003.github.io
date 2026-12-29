@@ -382,7 +382,7 @@
     for (var i = 0; i < data.layers.length; i++) {
       var layer = data.layers[i];
       html += '<div class="iso-layer' + (layer.bound ? " is-bound" : "") + '"><strong>' + layer.title + "</strong><span>" + layer.sub + "</span>";
-      html += '<span class="tag">' + (layer.bound ? "信任边界" : "边界内侧或外侧") + "</span></div>";
+      html += '<span class="tag">' + (layer.bound ? "信任边界" : "执行或资源层") + "</span></div>";
       if (i < data.layers.length - 1) html += '<div class="iso-arrow" aria-hidden="true">↓</div>';
     }
     $("iso-diagram").innerHTML = html;
