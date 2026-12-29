@@ -12,6 +12,7 @@
       items: [
         { title: "全部图解", href: "visual/" },
         { title: "LLM 架构与矩阵数据流", href: "llm/arch-flow.html" },
+        { title: "图解 Agent Sandbox", href: "visual/agent-sandbox.html" },
         { title: "图解 Pi Agent ↗", href: "https://pi-analysis-apv.pages.dev", external: true }
       ]
     },
