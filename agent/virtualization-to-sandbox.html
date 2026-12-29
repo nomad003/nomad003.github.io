@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="从最早的物理机进程，到虚拟机、容器、gVisor/MicroVM，再到现在的 Agent Sandbox。隔离边界画在哪一层，以及守住这道边界要付多少启动和内存代价。">
+  <meta name="theme-color" content="#F7F6F3">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="从虚拟化到 Agent Sandbox">
+  <meta property="og:description" content="从最早的物理机进程，到虚拟机、容器、gVisor/MicroVM，再到现在的 Agent Sandbox。隔离边界画在哪一层，以及守住这道边界要付多少启动和内存代价。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/agent/virtualization-to-sandbox.html">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:image" content="https://nomad003.github.io/agent/assets/virtualization-to-sandbox/00-evolution-overview.png">
+  <title>从虚拟化到 Agent Sandbox · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/agent/virtualization-to-sandbox.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#101012" : "#F7F6F3");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="../">
+        <span class="av" aria-hidden="true">n</span>
+        <span class="brand-t">
+          <span class="nm">Nomad</span>
+          <span class="ns">上海 · 公开主页</span>
+        </span>
+      </a>
+      <nav class="top-nav" aria-label="栏目">
+        <a href="../">首页</a>
+        <a href="../visual/">图解</a>
+        <a href="../math/">数学</a>
+        <a href="../llm/">LLM</a>
+        <a href="../infra/">AI Infra</a>
+        <a href="./" class="on" aria-current="page">Agent</a>
+        <a href="../about/">关于我</a>
+      </nav>
+      <div class="top-act">
+        <button class="btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <span class="when-light">深色</span>
+          <span class="when-dark">浅色</span>
+        </button>
+        <a class="btn primary" rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="agent-main illustrated">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">Agent</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">虚拟化到 Agent Sandbox</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>安全、沙箱与评测</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>三 · 2</span>
+      </p>
+      <h1>从虚拟化到 Agent Sandbox</h1>
+      <p class="deck">最近看 Agent Sandbox 相关资料，回头把底层脉络理了一遍。从最早的物理机进程，到虚拟机、容器、gVisor/MicroVM，再到现在的 Agent Sandbox，中间其实一直在处理同一件事：隔离边界画在哪一层，以及守住这道边界要付多少启动和内存代价。</p>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+          <li><a href="#os-process">OS 进程：Ring 3 / Ring 0 与虚拟内存</a></li>
+          <li><a href="#traditional-vm">传统虚拟机（VM）：硬件级隔离，但太重</a></li>
+          <li><a href="#container-runc">容器（runc）：轻了，但内核又共享了</a></li>
+          <li><a href="#gvisor-microvm">gVisor 与 MicroVM：把强隔离找回来，同时保持轻快</a></li>
+          <li><a href="#agent-sandbox">Agent Sandbox：运行时之外补齐的三层工程能力</a></li>
+        </ol>
+      </nav>
+
+      <figure class="fig">
+        <a href="assets/virtualization-to-sandbox/00-evolution-overview.png">
+          <img src="assets/virtualization-to-sandbox/00-evolution-overview.png" alt="演化边界总图" width="3200" height="1800" loading="eager" decoding="async">
+        </a>
+        <figcaption>演化边界总图</figcaption>
+      </figure>
+
+      <h2 id="os-process">1. OS 进程：Ring 3 / Ring 0 与虚拟内存</h2>
+      <p>一台物理机上跑多个程序，最基础的隔离靠操作系统。CPU 分用户态（Ring 3）和内核态（Ring 0），MMU 给每个进程分配独立的虚拟地址空间。进程不能直接操作硬件，只能发 <code>syscall</code> 请内核代劳。</p>
+      <p>这套机制只隔开了内存地址空间。进程之间仍然共享同一套文件系统视图、PID 树、网络栈和宿主机内核。只要权限配松一点，一个进程就能读到别的服务的文件，或者把整台机器的 CPU 和内存吃满。</p>
+      <figure class="fig">
+        <a href="assets/virtualization-to-sandbox/01-os-process.png">
+          <img src="assets/virtualization-to-sandbox/01-os-process.png" alt="OS 进程隔离边界" width="3200" height="1800" loading="lazy" decoding="async">
+        </a>
+        <figcaption>OS 进程隔离边界</figcaption>
+      </figure>
+
+      <h2 id="traditional-vm">2. 传统虚拟机（VM）：硬件级隔离，但太重</h2>
+      <p>既然共享操作系统挡不住，最直接的办法就是给每份业务一套独立的虚拟硬件和独立内核。</p>
+      <p>在物理硬件和 Guest OS 之间加上 Hypervisor（比如 KVM 配合 QEMU），利用 CPU 的硬件虚拟化指令（VT-x / AMD-V）和两级页表（EPT / NPT），每台虚拟机跑自己的 Guest Kernel。敏感指令和设备访问会触发 <code>VM Exit</code>，由 Hypervisor 截获模拟。</p>
+      <p>信任边界落在了硬件虚拟化层，就算 Guest 里拿到 root 甚至把 Guest Kernel 打穿，也碰不到宿主机内核。代价是为了兼容通用操作系统和各种外设，QEMU 模拟了整套主板、BIOS、PCI、显卡等设备，启动要走完整引导流程，镜像和内存开销都偏重。</p>
+      <figure class="fig">
+        <a href="assets/virtualization-to-sandbox/02-traditional-vm.png">
+          <img src="assets/virtualization-to-sandbox/02-traditional-vm.png" alt="传统虚拟机 VM 隔离与代价" width="3200" height="1800" loading="lazy" decoding="async">
+        </a>
+        <figcaption>传统虚拟机 VM 隔离与代价</figcaption>
+      </figure>
+
+      <h2 id="container-runc">3. 容器（runc）：轻了，但内核又共享了</h2>
+      <p>云原生微服务起来之后，同一集群里跑的大多是自己写的、可信的 Linux 服务。为每个服务背一套独立内核和虚拟主板太浪费，于是容器把硬件模拟和 Guest Kernel 全拿掉了，直接复用宿主机内核。</p>
+      <p>容器本质只是宿主机上的普通进程，靠三个内核机制框起来：</p>
+      <ul>
+        <li><code>Namespace</code>（PID / Mount / Net / User 等）做视图隔离，让进程以为自己独占一台机器；</li>
+        <li><code>cgroups</code> 限制 CPU、内存、IO 配额；</li>
+        <li><code>seccomp</code> 和 <code>Capabilities</code> 裁剪允许调用的 <code>syscall</code> 和权限。</li>
+      </ul>
+      <p>启动降到了毫秒级，额外内存开销几乎为零，部署密度很高。问题也很明显：所有容器共享同一个宿主机 Linux 内核。几百个 syscall 接口和几千万行内核代码都是共享攻击面，一旦里面跑的是不可信代码，一个内核提权或逃逸漏洞就能打穿整台宿主机。</p>
+      <figure class="fig">
+        <a href="assets/virtualization-to-sandbox/03-container-runc.png">
+          <img src="assets/virtualization-to-sandbox/03-container-runc.png" alt="容器 runc 视图隔离与共享内核攻击面" width="3200" height="1800" loading="lazy" decoding="async">
+        </a>
+        <figcaption>容器 runc 视图隔离与共享内核攻击面</figcaption>
+      </figure>
+
+      <h2 id="gvisor-microvm">4. gVisor 与 MicroVM：把强隔离找回来，同时保持轻快</h2>
+      <p>到了 Serverless 和多租户代码执行场景，尤其是现在要跑 AI Agent 动态生成的任意代码，强隔离成了刚需，但又不能退回传统 VM 的启动速度。工程上分出了两条路：</p>
+      <p>一条是用户态内核（gVisor）。在容器进程和宿主机内核之间插一层用 Go 写的用户态内核 <code>Sentry</code>，把容器发出的大部分 <code>syscall</code> 拦在用户态自己实现，只放行极少数给宿主机，文件 IO 由独立的 <code>Gofer</code> 进程代理。好处是贴合容器生态、不依赖嵌套虚拟化；代价是 syscall 密集型负载有损耗，冷门 Linux 特性兼容度也不如真内核。</p>
+      <p>另一条是 MicroVM（Firecracker / Kata）。回到 KVM 硬件虚拟化，但把传统 QEMU 的历史包袱砍掉：不要 BIOS、不要显卡和传统 PCI，只保留极简的 VirtIO 设备（块设备、网卡、vsock），直接加载精简 Linux 内核。外面再套一层 <code>Jailer</code>（chroot、cgroups、seccomp、非特权 UID），把 VMM 进程本身也关起来。这样既保住了独立 Guest Kernel 的硬件隔离，又把启动压到了百毫秒级。</p>
+      <figure class="fig">
+        <a href="assets/virtualization-to-sandbox/04-gvisor-vs-microvm.png">
+          <img src="assets/virtualization-to-sandbox/04-gvisor-vs-microvm.png" alt="gVisor 与 MicroVM 双路线对比" width="3200" height="1800" loading="lazy" decoding="async">
+        </a>
+        <figcaption>gVisor 与 MicroVM 双路线对比</figcaption>
+      </figure>
+
+      <h2 id="agent-sandbox">5. Agent Sandbox：运行时之外补齐的三层工程能力</h2>
+      <p>容器、gVisor 和 MicroVM 解决的都只是「怎么把进程安全关起来」。AI Agent 的运行模式和传统微服务差别很大：</p>
+      <ul>
+        <li>执行的是模型随时生成的不可信 Shell 或代码，需要强隔离；</li>
+        <li>过程是强状态、多轮连续的，上一轮 <code>cd</code>、装依赖、改文件、起后台服务，下一轮要接着用；</li>
+        <li>Harness 需要的不是 HTTP 80 端口，而是跑命令、流式拿 stdout/stderr、管理前后台任务、PTY 有状态终端和文件读写；</li>
+        <li>空闲比例极高，模型思考或等人回复时环境闲着，一直占算力太贵，销毁重装环境又太慢。</li>
+      </ul>
+      <p>所以 Agent Sandbox 并不是某种新的虚拟化技术，而是在强隔离运行时之上补了三层能力：</p>
+      <ul>
+        <li><strong>Guest Agent（执行面，如 E2B <code>envd</code>、OpenSandbox <code>execd</code>）</strong>：常驻沙箱内，把进程、流式输出、PTY、有状态 Shell 和文件操作封成统一 API；</li>
+        <li><strong>Control Plane（控制面）</strong>：管镜像模板（Template）、预热池（Warm Pool）、配额和网络出口策略；</li>
+        <li><strong>计算与状态解耦（Snapshot / Pause / Resume）</strong>：把内存和磁盘打快照存下来，空闲时 Pause 释放计算节点，下次调用亚秒级 Resume 续上现场。</li>
+      </ul>
+      <p>整条线合起来看其实很顺：进程共享一切，VM 用硬件虚拟化拿到强隔离但太重，容器去掉内核和硬件模拟换来轻量但重新暴露共享内核，gVisor 和 MicroVM 在隔离与启动速度之间重新做平衡，最后 Agent Sandbox 在这套隔离运行时之上，把面向 Agent 的执行接口和快照生命周期补齐。</p>
+      <figure class="fig">
+        <a href="assets/virtualization-to-sandbox/05-agent-sandbox.png">
+          <img src="assets/virtualization-to-sandbox/05-agent-sandbox.png" alt="Agent Sandbox 工程分层与状态解耦" width="3200" height="1800" loading="lazy" decoding="async">
+        </a>
+        <figcaption>Agent Sandbox 工程分层与状态解耦</figcaption>
+      </figure>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="security-sandbox.html"><span class="dir">上一篇</span><span class="ttl">Agent 安全与沙箱：把安全放回系统层</span></a>
+      <a class="next" href="five-year-papers.html"><span class="dir">下一篇</span><span class="ttl">近五年 Agent 论文与方向全景</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 Agent 总览</a></p>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">Agent</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="agent.js"></script>
+</body>
+</html>

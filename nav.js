@@ -136,6 +136,7 @@
       hub: "agent/",
       items: [
         { title: "安全与沙箱", href: "agent/security-sandbox.html" },
+        { title: "从虚拟化到 Agent Sandbox", href: "agent/virtualization-to-sandbox.html" },
         { title: "近五年论文全景", href: "agent/five-year-papers.html" }
       ],
       more: { title: "全部 Agent", href: "agent/" }

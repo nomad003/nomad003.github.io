@@ -58,11 +58,12 @@ window.LEARNING = [
     id: "agent",
     title: "Agent",
     href: "agent/",
-    count: "2 篇 · 1 专题",
+    count: "3 篇 · 1 专题",
     blurb: "运行时、工具调用，以及代码助手。",
     items: [
       { title: "图解 Pi Agent ↗", href: "https://pi-analysis-apv.pages.dev" },
       { title: "安全与沙箱", href: "agent/security-sandbox.html" },
+      { title: "从虚拟化到 Agent Sandbox", href: "agent/virtualization-to-sandbox.html" },
       { title: "近五年论文全景", href: "agent/five-year-papers.html" }
     ]
   }
