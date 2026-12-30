@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="图解 LLM 全景：用可点击的架构图看清分词与输入表示、Decoder-Only 残差流、Prefill / Decode 推理，以及预训练与后训练。">
+  <meta name="theme-color" content="#F4EDE1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="图解 LLM 全景">
+  <meta property="og:description" content="用可点击的 SVG 架构图看清分词、Transformer、推理与后训练如何串成一条线。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/visual/llm-overview.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>图解 LLM 全景 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/visual/llm-overview.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="llm-overview.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#14110F" : "#F4EDE1");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="llm-page">
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <nav class="path-nav" aria-label="路径">
+        <a class="brand" href="../">
+          <span class="av" aria-hidden="true">n</span>
+          <span class="nm">Nomad</span>
+        </a>
+        <span class="path-sep" aria-hidden="true">/</span>
+        <div class="path-switch">
+          <a class="path-current" href="./" data-section="visual" aria-haspopup="true" aria-expanded="false">
+            图解
+            <svg class="path-caret" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M2.4 4.35 6 7.9l3.6-3.55" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </nav>
+      <div class="top-act">
+        <button class="icon-btn cmdk-btn" type="button" aria-label="搜索" aria-haspopup="dialog" aria-expanded="false" aria-controls="cmdk">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.3 10.3 13.4 13.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span class="cmdk-text">搜索</span>
+          <kbd class="cmdk-kbd">⌘K</kbd>
+        </button>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <svg class="when-light" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <svg class="when-dark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10.8 2.4A5.8 5.8 0 1 0 13.6 10 4.6 4.6 0 0 1 10.8 2.4Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </button>
+        <a class="icon-btn" rel="me noreferrer" href="https://github.com/nomad003" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.58c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="toc-mobile" id="toc-mobile">
+    <button class="toc-mobile-btn" type="button" id="toc-toggle" aria-expanded="false" aria-controls="toc-drawer">
+      <span>大纲</span>
+      <span class="toc-mobile-now" id="toc-now">01 分词与输入表示</span>
+    </button>
+    <nav class="toc-drawer" id="toc-drawer" hidden aria-label="本页大纲"></nav>
+  </div>
+
+  <main id="content" class="llm-overview-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">图解</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">图解 LLM 全景</span>
+    </p>
+
+    <section class="llm-hero">
+      <p class="kicker">
+        <span>LLM</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>交互架构图</span>
+      </p>
+      <h1>先看清文本怎么变成下一个 token，再点开每一段在算什么</h1>
+      <p class="lede">一条线串起来：分词把文本收成编号，Transformer 在残差流上反复改写向量，推理把 Prefill 和 Decode 拆成两种瓶颈，后训练再把续写收成对话和可验证推理。下面每张图都是可点击的 SVG：点节点会高亮路径，右侧检查器只补职责、张量形状和工程取舍。</p>
+    </section>
+
+    <div class="llm-shell">
+      <aside class="toc-rail" aria-label="本页大纲">
+        <p class="toc-k">大纲</p>
+        <nav id="toc-desktop"></nav>
+      </aside>
+
+      <div class="llm-canvas">
+        <section class="block" id="token" data-spy="token">
+          <div class="sec-h">
+            <div>
+              <p class="sec-k">01 · Tokenization</p>
+              <h2>分词与输入表示</h2>
+            </div>
+            <p class="sec-s">模型看不见汉字，只看见词表编号，以及编号查出来的向量。位置信息要么加在输入端，要么在每层 Attention 的 Q/K 上旋转注入。</p>
+          </div>
+
+          <figure class="diag" id="fig-tok" data-spy="fig-tok">
+            <figcaption>
+              <span class="diag-k">SVG 1A</span>
+              <strong>文本到张量流向图</strong>
+              <span>点任一阶段，看张量形状和词表、序列长度的取舍。</span>
+            </figcaption>
+            <div class="chip-row" role="tablist" aria-label="位置编码方式">
+              <button class="chip" type="button" role="tab" data-pe="abs" aria-selected="false">绝对位置编码</button>
+              <button class="chip" type="button" role="tab" data-pe="rope" aria-selected="true">RoPE</button>
+            </div>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-tok"></div>
+              <aside class="inspector" id="insp-tok" aria-live="polite"></aside>
+            </div>
+          </figure>
+        </section>
+
+        <section class="block" id="arch" data-spy="arch">
+          <div class="sec-h">
+            <div>
+              <p class="sec-k">02 · Architecture</p>
+              <h2>Transformer 核心架构与现代演进</h2>
+            </div>
+            <p class="sec-s">Decoder-Only 把残差流当成主干。注意力改写 token 之间的信息，前馈网络改写每个位置自己的表示。现代模型主要在 KV 结构和专家路由上动手。</p>
+          </div>
+
+          <figure class="diag" id="fig-dec" data-spy="fig-dec">
+            <figcaption>
+              <span class="diag-k">SVG 2A</span>
+              <strong>Decoder-Only 残差流全景图</strong>
+              <span>点一块，看它在残差流上读什么、写回什么。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-dec"></div>
+              <aside class="inspector" id="insp-dec" aria-live="polite"></aside>
+            </div>
+          </figure>
+
+          <figure class="diag" id="fig-evo" data-spy="fig-evo">
+            <figcaption>
+              <span class="diag-k">SVG 2B</span>
+              <strong>现代演进对比图：KV 压缩与稀疏 MoE</strong>
+              <span>左边比 Attention 的 KV 结构，右边比 Dense 与 Sparse FFN。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-evo"></div>
+              <aside class="inspector" id="insp-evo" aria-live="polite"></aside>
+            </div>
+            <p class="cross-link">想逐矩阵看 GPT-2 / GPT-3 / LLaMA / Qwen 的维度推导 → <a href="../llm/arch-flow.html">查看架构与矩阵数据流</a></p>
+          </figure>
+        </section>
+
+        <section class="block" id="infer" data-spy="infer">
+          <div class="sec-h">
+            <div>
+              <p class="sec-k">03 · Inference</p>
+              <h2>推理全流程</h2>
+            </div>
+            <p class="sec-s">同一套权重，Prefill 和 Decode 的瓶颈不一样。KV Cache 决定历史怎么存，采样管线决定下一个 token 怎么从 Logits 里抽出来。</p>
+          </div>
+
+          <figure class="diag" id="fig-pd" data-spy="fig-pd">
+            <figcaption>
+              <span class="diag-k">SVG 3A</span>
+              <strong>Prefill vs Decode 双阶段瓶颈对比图</strong>
+              <span>点一侧，看它卡在算力还是显存带宽。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-pd"></div>
+              <aside class="inspector" id="insp-pd" aria-live="polite"></aside>
+            </div>
+          </figure>
+
+          <figure class="diag" id="fig-kv" data-spy="fig-kv">
+            <figcaption>
+              <span class="diag-k">SVG 3B</span>
+              <strong>KV Cache 分页管理与采样管线</strong>
+              <span>上半对比连续预分配和 PagedAttention，下半是采样四步。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-kv"></div>
+              <aside class="inspector" id="insp-kv" aria-live="polite"></aside>
+            </div>
+          </figure>
+        </section>
+
+        <section class="block" id="train" data-spy="train">
+          <div class="sec-h">
+            <div>
+              <p class="sec-k">04 · Training</p>
+              <h2>预训练与后训练演进</h2>
+            </div>
+            <p class="sec-s">预训练只做 Next-Token Prediction。SFT 教格式。偏好对齐和可验证强化学习再改「哪种回答更该出现」。</p>
+          </div>
+
+          <figure class="diag" id="fig-stage" data-spy="fig-stage">
+            <figcaption>
+              <span class="diag-k">SVG 4A</span>
+              <strong>三阶段能力跃迁全景图</strong>
+              <span>点一阶段，看数据格式、训练目标、算力占比和常见失败。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-stage"></div>
+              <aside class="inspector" id="insp-stage" aria-live="polite"></aside>
+            </div>
+          </figure>
+
+          <figure class="diag" id="fig-rl" data-spy="fig-rl">
+            <figcaption>
+              <span class="diag-k">SVG 4B</span>
+              <strong>后训练三条路线：PPO-RLHF vs DPO vs GRPO</strong>
+              <span>点一列，看要同时驻留几个模型，以及奖励从哪来。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-rl"></div>
+              <aside class="inspector" id="insp-rl" aria-live="polite"></aside>
+            </div>
+          </figure>
+        </section>
+
+        <aside class="credit">
+          <p>参考与致谢</p>
+          <p>本页图解按工程链路重新组织。矩阵维度与 GPT-2 / GPT-3 / LLaMA / Qwen 对照见 <a href="../llm/arch-flow.html">架构与矩阵数据流</a>。后训练三篇正文见 <a href="../llm/sft.html">监督微调 SFT</a>、<a href="../llm/rlhf-ppo-dpo.html">RLHF / PPO / DPO</a>、<a href="../llm/reasoning-grpo.html">推理模型与 GRPO</a>。Prefill / Decode、GQA、PagedAttention 与前缀缓存的系统层说明见 AI Infra 第 03、06、07、08 课。</p>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">图解</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+  <script src="llm-overview.js"></script>
+</body>
+</html>

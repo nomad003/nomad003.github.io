@@ -9,9 +9,10 @@
       id: "visual",
       label: "图解",
       hub: "visual/",
-      hint: "4 篇",
+      hint: "5 篇",
       items: [
         { title: "全部图解", href: "visual/" },
+        { title: "图解 LLM 全景", href: "visual/llm-overview.html", keywords: "LLM Transformer Prefill Decode GRPO 分词" },
         { title: "LLM 架构与矩阵数据流", href: "llm/arch-flow.html", keywords: "GPT LLaMA Qwen 架构" },
         { title: "图解 Agent Sandbox", href: "visual/agent-sandbox.html", keywords: "sandbox 沙箱" },
         { title: "图解 Pi Agent ↗", href: "https://pi-analysis-apv.pages.dev", external: true },
