@@ -156,7 +156,10 @@
   function color(v) {
     var t = (v + 1) / 2;
     var a = 0.18 + t * 0.78;
-    return "rgba(91,99,211," + a.toFixed(3) + ")";
+    var dark = document.documentElement.getAttribute("data-theme") === "dark";
+    return dark
+      ? "rgba(224,123,79," + a.toFixed(3) + ")"
+      : "rgba(196,90,45," + a.toFixed(3) + ")";
   }
 
   function shapeBTD(d) {

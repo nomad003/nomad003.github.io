@@ -24,7 +24,7 @@
       btn.setAttribute("aria-label", toDark ? "切换到深色" : "切换到浅色");
     }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#101012" : "#F7F6F3");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#14110F" : "#F4EDE1");
   }
 
   var params = new URLSearchParams(location.search);

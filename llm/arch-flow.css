@@ -1,4 +1,4 @@
-/* Two-level architecture explorer. Same paper, type, and indigo as the rest of the site. */
+/* Two-level architecture explorer. Same parchment, type, and terracotta as the rest of the site. */
 
 .arch-page {
   overflow-x: hidden;
@@ -292,7 +292,7 @@
   flex: 1;
   min-height: 72px;
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 40%, #93c5fd));
+  background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 40%, var(--sage)));
 }
 .rail-label {
   font-size: 12px;
@@ -374,10 +374,10 @@
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
-.tok-chip[data-i="0"] { border-color: #c4b5fd; }
-.tok-chip[data-i="1"] { border-color: #93c5fd; }
-.tok-chip[data-i="2"] { border-color: #86efac; }
-.tok-chip[data-i="3"] { border-color: #fcd34d; }
+.tok-chip[data-i="0"] { border-color: #d48962; }
+.tok-chip[data-i="1"] { border-color: #7a9a86; }
+.tok-chip[data-i="2"] { border-color: #c4a574; }
+.tok-chip[data-i="3"] { border-color: #b08968; }
 
 .flow-line {
   display: flex;
