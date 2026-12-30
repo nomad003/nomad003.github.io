@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="顺着一个 4096 × 4096 的 FP16 矩阵乘法，把 NVIDIA H100 从整张卡一直拆到单个乘法器和加法树。">
+  <meta name="theme-color" content="#F4EDE1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="从 4096 × 4096 矩阵乘法，把 GPU 从整张卡拆到单个加法树">
+  <meta property="og:description" content="顺着一个 4096 × 4096 的 FP16 矩阵乘法，把 NVIDIA H100 从整张卡一直拆到单个乘法器和加法树。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/infra/gpu-matmul.html">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:image" content="https://nomad003.github.io/infra/images/gpu-matmul/cover.png">
+  <title>从 4096 × 4096 矩阵乘法，把 GPU 从整张卡拆到单个加法树 · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/infra/gpu-matmul.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#14110F" : "#F4EDE1");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <nav class="path-nav" aria-label="路径">
+        <a class="brand" href="../">
+          <span class="av" aria-hidden="true">n</span>
+          <span class="nm">Nomad</span>
+        </a>
+        <span class="path-sep" aria-hidden="true">/</span>
+        <div class="path-switch">
+          <a class="path-current" href="./" data-section="infra" aria-haspopup="true" aria-expanded="false">
+            AI Infra
+            <svg class="path-caret" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M2.4 4.35 6 7.9l3.6-3.55" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </nav>
+      <div class="top-act">
+        <button class="icon-btn cmdk-btn" type="button" aria-label="搜索" aria-haspopup="dialog" aria-expanded="false" aria-controls="cmdk">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.3 10.3 13.4 13.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span class="cmdk-text">搜索</span>
+          <kbd class="cmdk-kbd">⌘K</kbd>
+        </button>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <svg class="when-light" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <svg class="when-dark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10.8 2.4A5.8 5.8 0 1 0 13.6 10 4.6 4.6 0 0 1 10.8 2.4Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </button>
+        <a class="icon-btn" rel="me noreferrer" href="https://github.com/nomad003" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.58c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="infra-main illustrated">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">AI Infra</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">矩阵乘法拆 GPU</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>单卡与 GPU 结构</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>图解笔记</span>
+      </p>
+      <h1>从 4096 × 4096 矩阵乘法，把 GPU 从整张卡拆到单个加法树</h1>
+      <p class="deck">今天顺着一个 4096 × 4096 的 FP16 矩阵乘法，把 NVIDIA H100 从整张卡一直拆到了单个乘法器和加法树。把每一层的数据量、内存大小和计算拍数全部对上之后，平时看 GPU 架构文档时那些模糊的概念基本都顺通了。下面统一按 H100 SXM5 的 FP16 稠密计算来算。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/cover.png">
+          <img src="images/gpu-matmul/cover.png" alt="从 4096 × 4096 矩阵乘法，把 GPU 从整张卡拆到单个加法树" width="2000" height="800" loading="eager" decoding="async">
+        </a>
+        <figcaption>H100 SXM5 上的 4096 × 4096 FP16 稠密矩阵乘：从整张卡拆到加法树</figcaption>
+      </figure>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+          <li><a href="#blocks">按输出切出 1,024 个 Block</a></li>
+          <li><a href="#shared-memory">为什么 128 × 128 算不全，2 MB 装不进 228 KB</a></li>
+          <li><a href="#k-rounds">沿 K = 4096 拆成 64 轮，每轮只搬 32 KB</a></li>
+          <li><a href="#subcores">SM 把 128 × 128 输出块分给 4 个 Sub-core</a></li>
+          <li><a href="#warp-lanes">32 个线程在硬件里对应 32 条数据通道</a></li>
+          <li><a href="#tensor-core">Tensor Core 内部，每拍 512 次乘加得到 32 个结果</a></li>
+          <li><a href="#peak-math">从 1 个 Tensor Core 反推整张 H100 的算力</a></li>
+          <li><a href="#runtime">从理论下限到实际运行，怎么隐藏等待并定位瓶颈</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="blocks">1. 按输出切出 1,024 个 Block</h2>
+      <p>计算 C = A × B，三个矩阵都是 4096 × 4096，使用 FP16 精度，每个数占 2 字节。输出矩阵 C 一共有 1,677 万个数，每个数都能独立计算，很适合分给不同的计算单元并行处理。</p>
+      <p>A、B、C 三个完整矩阵最初都放在显存 HBM3 里。H100 SXM5 有 80 GB HBM3，带宽 3.35 TB/s。芯片上有 132 个结构相同的 SM（流式多处理器），它们共用一块 50 MB 的 L2 缓存。每个 SM 内部又分成 4 个 Sub-core，这 4 个 Sub-core 共用该 SM 的 Shared Memory。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/01-gpu-overview.png">
+          <img src="images/gpu-matmul/01-gpu-overview.png" alt="GPU 整体结构与输出分块" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>GPU 整体结构与输出分块：C 按 128 × 128 切成 1,024 个 Block，分给 132 个 SM</figcaption>
+      </figure>
+      <p>GPU 把输出矩阵 C 按 128 × 128 切成 32 × 32 = 1,024 个小块（Block），由全局调度器分批派给 132 个 SM。每个 SM 算完手上的 Block，再接新的 Block，大约 8 波就能覆盖整张输出矩阵。</p>
+
+      <h2 id="shared-memory">2. 为什么 128 × 128 算不全，2 MB 装不进 228 KB</h2>
+      <p>C 上的一个 128 × 128 小块看起来很小，但 C 的每个元素都是 A 的一整行和 B 的一整列做点积。所以算完这 128 × 128 个数，需要 A 对应的 128 行（128 × 4096）和 B 对应的 128 列（4096 × 128）。按 FP16 计算，这两部分各占 1 MB，加起来是 2 MB。</p>
+      <p>每个 SM 的 Shared Memory 最多只有 228 KB，装不下这 2 MB。如果数据不放进片上，每算一个输出元素都直接去 HBM 读数据，在不考虑缓存复用的情况下，每个输出要读 16 KB，总共就是 256 GB。按 3.35 TB/s 粗算，这些读取需要约 80 ms，计算单元的时间基本都耗在等显存上。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/02-2mb-vs-228kb.png">
+          <img src="images/gpu-matmul/02-2mb-vs-228kb.png" alt="一个 Block 要读多少输入" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>一个 Block 要读 2 MB 输入，1 个 SM 的 Shared Memory 上限只有 228 KB</figcaption>
+      </figure>
+
+      <h2 id="k-rounds">3. 沿 K = 4096 拆成 64 轮，每轮只搬 32 KB</h2>
+      <p>点积可以分段计算再求和，所以不用一次搬入完整的行和列。沿累加维度 K = 4096 切成 64 轮，每轮只取 K = 64 的一小段。</p>
+      <p>每轮从 HBM 搬入 A 的 128 × 64（16 KB）和 B 的 64 × 128（16 KB），一共 32 KB，放进 Shared Memory。H100 可以用 TMA（张量内存加速器）来完成这种整块搬运。搬进来的数据会被同一个输出块里的多个元素重复使用，比如 A 中的一个数，要参与同一行 128 个输出的计算。</p>
+      <p>这一轮算出的局部乘积直接加到中间结果上，然后换下一轮 32 KB。64 轮全部累加完，才把最终的 128 × 128 结果写回一次 HBM。每个 Block 读取 2 MB，1,024 个 Block 合计读取 2 GB，比逐个输出读取时的 256 GB 少了两个数量级。这里统计的还没扣除不同 Block 之间通过 L2 缓存复用的数据。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/03-k-rounds-32kb.png">
+          <img src="images/gpu-matmul/03-k-rounds-32kb.png" alt="沿 K 分成 64 轮，每轮 32 KB" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>沿 K 分成 64 轮，每轮只搬 32 KB，64 轮累加完才写回 C 一次</figcaption>
+      </figure>
+
+      <h2 id="subcores">4. SM 把 128 × 128 输出块分给 4 个 Sub-core</h2>
+      <p>每轮 32 KB 进入 Shared Memory 后，SM 把自己负责的 128 × 128 输出块再分成 4 份 64 × 64，交给 4 个 Sub-core 并行计算。每个 Sub-core 都有独立的 Warp 调度器、64 KB 寄存器文件、32 个 FP32 CUDA Core 和 1 个 Tensor Core，4 个 Sub-core 共用同一份 Shared Memory 里的输入数据。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/04-sm-subcores.png">
+          <img src="images/gpu-matmul/04-sm-subcores.png" alt="SM 把输出块分给 4 个 Sub-core" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>SM 把 128 × 128 输出块分成 4 份 64 × 64，交给 4 个 Sub-core 并行计算</figcaption>
+      </figure>
+      <p>64 轮跑完之前，中间累加结果一直留在各自 Sub-core 的寄存器里，期间不写 Shared Memory，也不回写 HBM。每个 Sub-core 的 64 × 64 个累加值用 FP32 保存，每个 4 字节，正好 16 KB，分给一个 Warp 的 32 个线程，每个线程保存 128 个累加值。整个 Block 的累加值共占 64 KB，剩下的寄存器用来存输入操作数、循环索引，也可以留给同一个 SM 上的其他 Block。</p>
+      <p>一个 Sub-core 最多可以同时驻留 16 个 Warp，它们的寄存器都留在片上。调度器每个周期挑一个已经就绪的 Warp，从寄存器读出它的操作数，再把指令发给对应的执行单元，矩阵乘加交给 Tensor Core，普通浮点运算交给 CUDA Core，读写数据交给加载和存储单元。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/05-subcore-schedule.png">
+          <img src="images/gpu-matmul/05-subcore-schedule.png" alt="单个 Sub-core 怎么调度 Warp" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>单个 Sub-core 怎么调度 Warp：挑就绪 Warp，读寄存器，再发给对应执行单元</figcaption>
+      </figure>
+
+      <h2 id="warp-lanes">5. 32 个线程在硬件里对应 32 条数据通道</h2>
+      <p>平时说的 32 个线程组成 1 个 Warp，容易让人以为芯片里有 32 个类似 CPU 线程的独立执行单元。CUDA 借用线程这个概念，是为了让程序员能像写 C 语言一样写 GPU 程序。到了硬件里，一个 Warp 就是 32 条并行的数据通道，编号从 Lane 0 到 Lane 31，它们执行同一条指令，各自拿自己的数据。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/06-warp-lanes.png">
+          <img src="images/gpu-matmul/06-warp-lanes.png" alt="Warp 是 32 条数据通道" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>Warp 是 32 条数据通道：走 CUDA Core 时一对一，走 Tensor Core 时合起来送进同一台</figcaption>
+      </figure>
+      <p>按 32 条数据通道来看，CUDA Core 和 Tensor Core 的区别就很清楚。执行普通算术指令时，32 条通道一对一接进 32 个 CUDA Core，各算各的。执行矩阵乘加指令时，32 条通道一起给同一个 Tensor Core 送数据，再一起收回计算结果。</p>
+      <p>到了 H100 的 WGMMA 指令，硬件已经支持直接从 Shared Memory 读取矩阵送进 Tensor Core，Blackwell 的矩阵指令还可以使用专用的 Tensor Memory。这些新指令让一组线程以更直接的方式描述整块矩阵的计算，减少了程序员为每个线程分别安排数据的负担。</p>
+
+      <h2 id="tensor-core">6. Tensor Core 内部，每拍 512 次乘加得到 32 个结果</h2>
+      <p>一个 H100 FP16 稠密 Tensor Core，平均每个时钟周期完成 512 次乘加，相当于同时算 32 组点积，每组长度 16。一次乘加包含一次乘法和一次加法，算 2 次浮点运算，所以每拍是 1,024 FLOPs。注意，FP16 稠密模式下每拍是 512 次乘加，每拍 1,024 次乘加对应的是 FP8 稠密或 FP16 稀疏。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/07-tensor-core-512.png">
+          <img src="images/gpu-matmul/07-tensor-core-512.png" alt="Tensor Core 每拍 512 次乘加" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>Tensor Core 每拍 512 次乘加：32 组长度 16 的点积，连续 8 拍填满一个 16 × 16 小块</figcaption>
+      </figure>
+      <p>512 个乘积分成 32 组，每组 16 个乘积经过一棵 16 合 1 的加法树，得到 1 个点积结果并累加进去。这样每拍输出 32 个结果，一对一写回 32 条数据通道对应的寄存器。连续跑 8 拍，一共输出 32 × 8 = 256 个数，刚好覆盖一个 16 × 16 的小块。</p>
+
+      <h2 id="peak-math">7. 从 1 个 Tensor Core 反推整张 H100 的算力</h2>
+      <p>这里会出现两个数值相同、含义不同的 4,096。一个是 512 × 8 = 4,096，表示算一个 16 × 16 小块（K = 16）需要的乘加次数。另一个是 64 × 64 = 4,096，表示一个 Sub-core 负责的整块输出有多少个元素，这块输出由 4 × 4 = 16 个 16 × 16 小块组成。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/08-h100-peak-math.png">
+          <img src="images/gpu-matmul/08-h100-peak-math.png" alt="从 1 个 Tensor Core 推到整张 H100" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>从 1 个 Tensor Core 推到整张 H100：FP16 稠密峰值约 989.4 TFLOPS</figcaption>
+      </figure>
+      <p>在一轮 K = 64 的计算中，K 方向还要分成 4 段，每段 K = 16。单个 Sub-core 一轮需要 16 个小块 × 4 段 K × 8 拍 = 512 拍。从总乘加次数也能算出同样的结果，64 × 64 × 64 = 262,144 次乘加，除以每拍 512 次，还是 512 拍。</p>
+      <p>现在把单个 Tensor Core 的吞吐量一路乘回整张卡。</p>
+      <ul>
+        <li>1 个 Tensor Core 每拍 512 次乘加 = 1,024 FLOPs</li>
+        <li>每个 SM 有 4 个 Sub-core，整张卡共 132 × 4 = 528 个 Tensor Core，每个 SM 每拍 4,096 FLOPs</li>
+        <li>全卡每拍 1,024 × 4 × 132 = 540,672 FLOPs</li>
+        <li>按 1.83 GHz 计算，540,672 × 1.83 GHz ≈ 989.4 TFLOPS，与官方的 FP16 稠密峰值相符</li>
+      </ul>
+      <p>整个 4096 × 4096 矩阵乘的计算量是 2 × 4096³ ≈ 137.44 GFLOPs。除以全卡每拍的 540,672 FLOPs，得到约 254,200 拍，按 1.83 GHz 换算约为 0.139 ms。</p>
+
+      <h2 id="runtime">8. 从理论下限到实际运行，怎么隐藏等待并定位瓶颈</h2>
+      <p>0.139 ms 假设 528 个 Tensor Core 一直有数据可算。实际访问一次显存要等几百个周期，如果每轮都等 32 KB 搬完再开始算，Tensor Core 就会反复停下来。</p>
+      <p>解决办法是在 Shared Memory 里准备两块缓冲区，每块 32 KB，合计 64 KB，仍在每个 SM 最多 228 KB 的范围内。TMA 先把第一轮数据搬进 Buf 0，Tensor Core 开始计算 Buf 0 时，TMA 同时把第二轮搬进 Buf 1。之后两块缓冲区轮换使用，算一块就搬下一块，除了开头和结尾，搬运时间大多能和计算时间重叠。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/09-double-buffer.png">
+          <img src="images/gpu-matmul/09-double-buffer.png" alt="双缓冲与 Warp 切换" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>双缓冲与 Warp 切换：算这一轮时搬下一轮，某个 Warp 等待时立刻换另一个就绪 Warp</figcaption>
+      </figure>
+      <p>即使提前搬了数据，某个 Warp 仍可能因为等数据而暂停。这时 Sub-core 的调度器会立刻选择另一个就绪的 Warp 发射指令。各个 Warp 的寄存器一直保存在片上，切换时不用保存和恢复上下文，所以切换不需要额外的周期。一个 SM 上驻留的就绪 Warp 越多，越容易找到可以顶上的 Warp，不过每个 Warp 都要占寄存器和 Shared Memory，能同时驻留的数量也受这两种资源限制。</p>
+      <p>把前面各层放到同一条时间线上，可以看到三种并发同时发生。全卡范围内，132 个 SM 分波处理 1,024 个 Block。每个 SM 内部，TMA 一边搬下一轮数据，4 个 Sub-core 一边计算当前这一轮。每个 Sub-core 内部，调度器在不同 Warp 之间切换，每次都由 32 条通道协同推进。每个 Block 在 64 轮结束后，把累加结果转回 FP16，写出 32 KB，整张 C 矩阵最终只写回 32 MB。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/10-full-concurrency.png">
+          <img src="images/gpu-matmul/10-full-concurrency.png" alt="运行时的三层并发" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>运行时的三层并发：全卡分波、SM 内双缓冲、Sub-core 内 Warp 切换</figcaption>
+      </figure>
+      <p>想判断一个任务究竟受算力限制还是受显存带宽限制，可以用 Roofline 模型。先算算术强度，也就是每读写 1 字节能做多少次浮点运算，再和硬件的拐点比较。H100 SXM5 的 FP16 稠密峰值为 989.4 TFLOPS，HBM3 带宽为 3.35 TB/s，两者相除，拐点约为 295 FLOPs/Byte。算术强度低于这个值，性能主要受显存带宽限制，高于这个值，才有机会接近计算峰值。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/11-roofline.png">
+          <img src="images/gpu-matmul/11-roofline.png" alt="Roofline：卡在算力还是带宽" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>Roofline：拐点约 295 FLOPs/Byte，用来判断任务卡在算力还是显存带宽</figcaption>
+      </figure>
+      <p>前面分块后每个 Block 读取 2 MB，算出的算术强度约为 64 FLOPs/Byte，还在拐点左边，因为不同 Block 需要的 A 行和 B 列有重叠。好在这些重复读取有很多会命中全卡共享的 L2 缓存。如果理想情况下 A、B 都只从 HBM 读一次，C 只写回一次，算术强度可以到约 1,365 FLOPs/Byte，大矩阵乘和模型的 Prefill 阶段因此更容易接近算力上限。</p>
+      <p>大模型逐个生成 token 的 Decode 阶段则不同。Batch 为 1 时，每次只是一个向量乘权重矩阵，权重读进来只用一次，算术强度约为 1 FLOP/Byte，可用算力不到峰值的 0.4%。Continuous Batching 把多个请求合在一起算，读一次权重就能供多个请求使用，可以提高算术强度。</p>
+      <p>实际排查时，nvidia-smi 显示利用率高，只能说明 GPU 上有任务在运行。要看具体卡在哪里，还得用 Nsight 检查对应指标。</p>
+      <figure class="fig">
+        <a href="images/gpu-matmul/12-troubleshooting.png">
+          <img src="images/gpu-matmul/12-troubleshooting.png" alt="从现象定位 GPU 瓶颈" width="1600" height="900" loading="lazy" decoding="async">
+        </a>
+        <figcaption>从现象定位 GPU 瓶颈：带宽、Tensor Core、等数据和 Kernel 启动，各看一组指标</figcaption>
+      </figure>
+      <ul>
+        <li>利用率高但吞吐低，DRAM Throughput 接近上限而 SM Compute 较低，说明受显存带宽限制。可以加大 Batch，或者用 FP8、INT8 和量化 KV Cache 来减少搬运的数据量。</li>
+        <li>Tensor Pipe Active 较低，普通 FP32 或 FP16 算术单元反而比较忙，说明计算大多走了 CUDA Core。检查数据类型是否能用 Tensor Core，可以直接调用 cuBLAS，并把矩阵维度对齐到 8 或 16。</li>
+        <li>SM 经常等数据，Long Scoreboard 停顿较多，再结合 Occupancy 看是否缺少就绪的 Warp。可以加异步双缓冲，或者适当减少每个线程的寄存器用量，让 SM 驻留更多 Warp。</li>
+        <li>GPU 频繁空闲，Nsight Systems 时间线上 Kernel 之间有不少空白，说明 CPU 启动 Kernel 的开销可能比 GPU 计算本身还大。可以用 CUDA Graph 合并多次启动，或者用 torch.compile 融合算子。</li>
+      </ul>
+      <p>每次只改其中一项，再用 ncu 或 nsys 重新测量，就能看出这次修改有没有减少对应的等待。</p>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="./"><span class="dir">上一篇</span><span class="ttl">AI Infra 总览</span></a>
+      <a class="next" href="lesson-01.html"><span class="dir">下一篇</span><span class="ttl">推理时，显存去哪儿了？</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回 AI Infra 总览</a></p>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">AI Infra</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+  <script src="../vendor/katex/katex.min.js"></script>
+  <script src="../vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="infra.js"></script>
+</body>
+</html>
