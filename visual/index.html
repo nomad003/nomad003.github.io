@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="图解：LLM 架构矩阵数据流，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
+  <meta name="description" content="图解：LLM 架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
   <meta name="theme-color" content="#F4EDE1">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="图解">
-  <meta property="og:description" content="图解：LLM 架构矩阵数据流，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
+  <meta property="og:description" content="图解：LLM 架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://nomad003.github.io/visual/">
   <meta property="og:locale" content="zh_CN">
@@ -126,6 +126,14 @@
           <p class="pillar-lead">开源项目 pi 的架构图解，发布在独立站点。</p>
           <ul class="chapters">
             <li><a href="https://pi-analysis-apv.pages.dev" rel="noreferrer"><span class="ch-k">专题</span><span class="ch-t">图解 Pi Agent ↗</span><p class="ch-n">Pi CLI / Pi Durable / Pi Roam 三大框架架构与 v1.10.0 源码。</p></a></li>
+          </ul>
+        </article>
+        <article class="pillar live" id="gpu-matmul">
+          <p class="pillar-k">AI Infra · 已发布</p>
+          <h2>图解 GPU</h2>
+          <p class="pillar-lead">从 4096 × 4096 矩阵乘法出发，把 H100 从整张卡一路拆到 Tensor Core 和单个加法树。</p>
+          <ul class="chapters">
+            <li><a href="../infra/gpu-matmul.html"><span class="ch-k">图解</span><span class="ch-t">从 4096 × 4096 矩阵乘法，把 GPU 从整张卡拆到单个加法树</span><p class="ch-n">顺着 Block、Shared Memory、K 轮搬运、Sub-core、Warp、Tensor Core 和 Roofline 一层层对上。</p></a></li>
           </ul>
         </article>
       </div>
