@@ -1,65 +1,65 @@
-/* Agent Sandbox visual guide. Paper, type, indigo, plus zone colors for SVG diagrams. */
+/* Agent Sandbox visual guide. Parchment, terracotta, sage, plus zone colors for SVG diagrams. */
 
 .sandbox-page {
   overflow-x: hidden;
-  --z-access: #e8eafb;
-  --z-infer: #dcefe6;
+  --z-access: #f5e2cc;
+  --z-infer: #e4ece6;
   --z-harness: #f3ead8;
   --z-sandbox: #f6e6d4;
-  --z-runtime: #dce6f2;
-  --z-host: #cfdceb;
-  --z-user: #f4f0e8;
-  --z-guest: #d5eee6;
-  --z-vmm: #e4dcf4;
-  --z-control: #e4e6fb;
+  --z-runtime: #e7efe8;
+  --z-host: #d7e3da;
+  --z-user: #f4ede1;
+  --z-guest: #dce8df;
+  --z-vmm: #ead9c8;
+  --z-control: #ece3d3;
   --z-store: #efe6d8;
-  --wall: #c2410c;
-  --wall-soft: #b45309;
-  --arrow: #5b63d3;
-  --svg-ink: #1c1b19;
-  --svg-muted: #5c5852;
-  --node-stroke: #cfc8bc;
+  --wall: #c45a2d;
+  --wall-soft: #b04d24;
+  --arrow: #c45a2d;
+  --svg-ink: #211c17;
+  --svg-muted: #5e5347;
+  --node-stroke: #cbbca6;
 }
 
 :root[data-theme="dark"] .sandbox-page {
-  --z-access: #23264a;
-  --z-infer: #1b332c;
+  --z-access: #382419;
+  --z-infer: #1d2e24;
   --z-harness: #332c22;
   --z-sandbox: #3a2c22;
-  --z-runtime: #1d2a3a;
-  --z-host: #243446;
-  --z-user: #2a2722;
-  --z-guest: #1c332e;
-  --z-vmm: #2c2640;
-  --z-control: #24264a;
+  --z-runtime: #243028;
+  --z-host: #2a3830;
+  --z-user: #26201c;
+  --z-guest: #1d2e24;
+  --z-vmm: #3a2a22;
+  --z-control: #342c26;
   --z-store: #322a22;
-  --wall: #fb923c;
-  --wall-soft: #fbbf24;
-  --arrow: #8c93f2;
-  --svg-ink: #f1f0ec;
-  --svg-muted: #b4b4ae;
-  --node-stroke: #3a3a42;
+  --wall: #e07b4f;
+  --wall-soft: #f6b89a;
+  --arrow: #e07b4f;
+  --svg-ink: #f3ece2;
+  --svg-muted: #b8aa99;
+  --node-stroke: #483d35;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .sandbox-page {
-    --z-access: #23264a;
-    --z-infer: #1b332c;
+    --z-access: #382419;
+    --z-infer: #1d2e24;
     --z-harness: #332c22;
     --z-sandbox: #3a2c22;
-    --z-runtime: #1d2a3a;
-    --z-host: #243446;
-    --z-user: #2a2722;
-    --z-guest: #1c332e;
-    --z-vmm: #2c2640;
-    --z-control: #24264a;
+    --z-runtime: #243028;
+    --z-host: #2a3830;
+    --z-user: #26201c;
+    --z-guest: #1d2e24;
+    --z-vmm: #3a2a22;
+    --z-control: #342c26;
     --z-store: #322a22;
-    --wall: #fb923c;
-    --wall-soft: #fbbf24;
-    --arrow: #8c93f2;
-    --svg-ink: #f1f0ec;
-    --svg-muted: #b4b4ae;
-    --node-stroke: #3a3a42;
+    --wall: #e07b4f;
+    --wall-soft: #f6b89a;
+    --arrow: #e07b4f;
+    --svg-ink: #f3ece2;
+    --svg-muted: #b8aa99;
+    --node-stroke: #483d35;
   }
 }
 

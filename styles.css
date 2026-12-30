@@ -1,4 +1,4 @@
-/* Nomad homepage. Neutral paper, one indigo, Inter for Latin, system CJK. */
+/* Nomad homepage. Warm parchment, terracotta, muted sage. Inter for Latin, system CJK. */
 
 @font-face {
   font-family: Inter;
@@ -24,23 +24,27 @@
   --s-6: 64px;
   --r-1: 8px;
   --r-2: 14px;
-  --n-0: #fffcf8;
-  --n-25: #f7f6f3;
-  --n-50: #efece6;
-  --n-100: #e4e0d8;
-  --n-200: #d4cfc5;
-  --n-400: #6f6a62;
-  --n-600: #5c5852;
-  --n-900: #1c1b19;
-  --accent: #5b63d3;
-  --accent-soft: #ececfb;
-  --accent-fg: #3e46a8;
-  --accent-fill: #5b63d3;
+  --n-0: #fbf8f1;
+  --n-25: #f4ede1;
+  --n-50: #ece3d3;
+  --n-100: #e0d5c3;
+  --n-200: #cbbca6;
+  --n-400: #6f6254;
+  --n-600: #5e5347;
+  --n-900: #211c17;
+  --accent: #c45a2d;
+  --accent-soft: #f5e2cc;
+  --accent-fg: #8f3b18;
+  --accent-fill: #b04d24;
   --accent-fill-fg: #ffffff;
+  --sage: #526e5c;
+  --sage-soft: #e4ece6;
+  --sage-fg: #2f4a39;
   --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC", sans-serif;
   --mono: "SF Mono", ui-monospace, Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
   --bg: var(--n-25);
   --surface: var(--n-0);
+  --bg-2: var(--n-50);
   --border: var(--n-100);
   --border-2: var(--n-200);
   --text: var(--n-900);
@@ -52,37 +56,43 @@
 }
 
 :root[data-theme="dark"] {
-  --n-0: #17171a;
-  --n-25: #101012;
-  --n-50: #1c1c20;
-  --n-100: #2a2a30;
-  --n-200: #3a3a42;
-  --n-400: #8a8a84;
-  --n-600: #b4b4ae;
-  --n-900: #f1f0ec;
-  --accent: #8c93f2;
-  --accent-soft: #22244a;
-  --accent-fg: #c3c7fa;
-  --accent-fill: #5b63d3;
+  --n-0: #1d1815;
+  --n-25: #14110f;
+  --n-50: #26201c;
+  --n-100: #342c26;
+  --n-200: #483d35;
+  --n-400: #9a8c7c;
+  --n-600: #b8aa99;
+  --n-900: #f3ece2;
+  --accent: #e07b4f;
+  --accent-soft: #382419;
+  --accent-fg: #f6b89a;
+  --accent-fill: #b04d24;
   --accent-fill-fg: #ffffff;
+  --sage: #6ea383;
+  --sage-soft: #1d2e24;
+  --sage-fg: #c5dccb;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --n-0: #17171a;
-    --n-25: #101012;
-    --n-50: #1c1c20;
-    --n-100: #2a2a30;
-    --n-200: #3a3a42;
-    --n-400: #8a8a84;
-    --n-600: #b4b4ae;
-    --n-900: #f1f0ec;
-    --accent: #8c93f2;
-    --accent-soft: #22244a;
-    --accent-fg: #c3c7fa;
-    --accent-fill: #5b63d3;
+    --n-0: #1d1815;
+    --n-25: #14110f;
+    --n-50: #26201c;
+    --n-100: #342c26;
+    --n-200: #483d35;
+    --n-400: #9a8c7c;
+    --n-600: #b8aa99;
+    --n-900: #f3ece2;
+    --accent: #e07b4f;
+    --accent-soft: #382419;
+    --accent-fg: #f6b89a;
+    --accent-fill: #b04d24;
     --accent-fill-fg: #ffffff;
+    --sage: #6ea383;
+    --sage-soft: #1d2e24;
+    --sage-fg: #c5dccb;
     color-scheme: dark;
   }
   :root:not([data-theme]) .when-light { display: none; }
@@ -630,9 +640,9 @@ a.sec-s:hover { color: var(--accent); }
 .note-h .count {
   flex: none;
   font-size: 12px;
-  color: var(--text-3);
+  color: var(--sage-fg);
   letter-spacing: 0.02em;
-  background: var(--n-50);
+  background: var(--sage-soft);
   border-radius: 999px;
   padding: 3px 9px;
 }
@@ -711,12 +721,12 @@ a.note-chip:hover {
 .proj-tag {
   grid-column: 3;
   justify-self: end;
-  color: var(--text-3);
+  color: var(--sage);
   font-size: var(--fs-1);
   text-decoration: none;
   white-space: nowrap;
 }
-.proj-tag:hover { color: var(--accent); }
+.proj-tag:hover { color: var(--sage-fg); }
 
 .foot {
   max-width: var(--page);
@@ -793,7 +803,7 @@ a.note-chip:hover {
   .proj-tag { grid-column: 2; }
 }
 
-/* Math and model notes: overview and article pages. Same paper, type, and indigo. */
+/* Math and model notes: overview and article pages. Same parchment, type, and terracotta. */
 
 .math-main,
 .llm-main,
@@ -1153,7 +1163,7 @@ a.note-chip:hover {
   margin: 16px 0 22px;
   padding: 0;
   max-width: 100%;
-  background: #f7f6f3;
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--r-1);
   overflow: hidden;
@@ -1167,7 +1177,7 @@ a.note-chip:hover {
   width: 100%;
   height: auto;
   max-width: 100%;
-  background: #f7f6f3;
+  background: var(--bg);
 }
 .article .fig figcaption {
   margin: 0;
@@ -1462,13 +1472,15 @@ a.note-chip:hover {
   line-height: 16px;
   padding: 2px 7px;
   border-radius: 6px;
-  border: 1px solid var(--border);
-  color: var(--text-2);
+  border: 1px solid color-mix(in srgb, var(--sage) 28%, var(--border));
+  background: var(--sage-soft);
+  color: var(--sage-fg);
   white-space: nowrap;
 }
 .se-badge.strong {
-  border-color: var(--border-2);
-  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-fg);
 }
 .se-title {
   margin: 2px 0 0;
