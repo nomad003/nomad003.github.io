@@ -101,19 +101,46 @@ jobs:
               raise SystemExit("homepage still has the personal bio hero")
           if "做游戏服务器，也看内核和 Linux。" not in about:
               raise SystemExit("about page missing personal intro")
-          if 'href="about/"' not in index or ">关于我</a>" not in index:
-              raise SystemExit("homepage nav missing 关于我")
-          if 'href="math/">Math</a>' not in index or 'href="se/">SE</a>' not in index:
-              raise SystemExit("homepage nav missing Math/SE labels")
-          if 'href="llm/">LLM</a>' not in index or 'href="infra/">AI Infra</a>' not in index or 'href="agent/">Agent</a>' not in index:
-              raise SystemExit("homepage nav missing LLM/AI Infra/Agent labels")
-          if 'href="systems/">Systems</a>' not in index:
-              raise SystemExit("homepage nav missing Systems label")
+          if 'href="about/"' not in index or ">关于</a>" not in index:
+              raise SystemExit("homepage header missing 关于")
+          if 'class="top-nav"' in index or "上海 · 公开主页" in index:
+              raise SystemExit("homepage still has the old crowded header")
+          if "cmdk-btn" not in index or 'id="theme-toggle"' not in index:
+              raise SystemExit("homepage header missing search or theme toggle")
+          if 'href="math/"' not in index or 'href="se/"' not in index:
+              raise SystemExit("homepage missing Math/SE links")
+          if 'href="llm/"' not in index or 'href="infra/"' not in index or 'href="agent/"' not in index:
+              raise SystemExit("homepage missing LLM/AI Infra/Agent links")
+          if 'href="systems/"' not in index:
+              raise SystemExit("homepage missing Systems link")
+          about_header = Path("about/index.html").read_text(encoding="utf-8")
+          infra_lesson = Path("infra/lesson-30.html").read_text(encoding="utf-8")
+          agent_article = Path("agent/multi-agent-orchestration.html").read_text(encoding="utf-8")
+          for name, page, label in (
+              ("about", about_header, "关于我"),
+              ("infra/lesson-30.html", infra_lesson, "AI Infra"),
+              ("agent/multi-agent-orchestration.html", agent_article, "Agent"),
+          ):
+              if 'class="top-nav"' in page:
+                  raise SystemExit(f"{name} still has the old crowded header")
+              if 'class="path-current"' not in page or label not in page:
+                  raise SystemExit(f"{name} missing path switcher")
           nav_js = Path("nav.js").read_text(encoding="utf-8")
           if 'label: "Math"' not in nav_js or 'label: "SE"' not in nav_js or 'label: "Systems"' not in nav_js:
               raise SystemExit("nav.js missing Math/SE/Systems labels")
+          if "multi-agent-orchestration.html" not in nav_js or "visual/" not in nav_js:
+              raise SystemExit("nav.js missing published Agent/visual pages")
           if 'src="nav.js"' not in index:
               raise SystemExit("homepage missing shared nav.js")
+          leftover = []
+          for html in Path(".").rglob("*.html"):
+              if "vendor" in html.parts:
+                  continue
+              text = html.read_text(encoding="utf-8")
+              if 'class="top-nav"' in text:
+                  leftover.append(str(html))
+          if leftover:
+              raise SystemExit("old top-nav remains in: " + ", ".join(leftover))
           visual_at = index.find('id="visual"')
           learn_at = index.find('id="learn"')
           if visual_at < 0 or learn_at < 0 or visual_at > learn_at:
