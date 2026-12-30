@@ -824,7 +824,8 @@ a.note-chip:hover {
 .visual-main.wide {
   max-width: var(--page);
 }
-.agent-main.illustrated {
+.agent-main.illustrated,
+.infra-main.illustrated {
   max-width: 980px;
 }
 

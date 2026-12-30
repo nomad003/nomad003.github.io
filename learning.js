@@ -44,9 +44,10 @@ window.LEARNING = [
     id: "infra",
     title: "AI Infra",
     href: "infra/",
-    count: "33 课",
+    count: "33 课 · 1 图解",
     blurb: "推理引擎、多卡并行、训练通信、集群调度，以及在线部署。",
     items: [
+      { title: "从 4096 × 4096 矩阵乘法拆开 GPU", href: "infra/gpu-matmul.html" },
       { title: "单卡与引擎", href: "infra/#engine" },
       { title: "多卡并行", href: "infra/#parallel" },
       { title: "训练与通信", href: "infra/#train" },

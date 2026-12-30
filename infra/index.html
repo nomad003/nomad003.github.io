@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="AI Infra 大纲：单卡推理引擎、多卡并行、分布式训练与集合通信、集群调度，以及在线部署与可观测性。33 课已整理。">
+  <meta name="description" content="AI Infra 大纲：单卡推理引擎、多卡并行、分布式训练与集合通信、集群调度，以及在线部署与可观测性。33 课已整理，另有一篇 GPU 矩阵乘图解。">
   <meta name="theme-color" content="#F4EDE1">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="AI Infra：从单卡推理到集群与在线服务">
-  <meta property="og:description" content="AI Infra 大纲：单卡推理引擎、多卡并行、分布式训练与集合通信、集群调度，以及在线部署与可观测性。33 课已整理。">
+  <meta property="og:description" content="AI Infra 大纲：单卡推理引擎、多卡并行、分布式训练与集合通信、集群调度，以及在线部署与可观测性。33 课已整理，另有一篇 GPU 矩阵乘图解。">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://nomad003.github.io/infra/">
   <meta property="og:locale" content="zh_CN">
@@ -81,10 +81,23 @@
       </p>
       <h1>从单卡推理到集群与在线服务</h1>
       <p class="lede">一条线串起来：先看一张卡上显存和带宽被谁卡住，再把同一层或同一模型拆到多张卡，然后进入训练账单、集合通信、集群调度，最后落到在线 SLO、过载保护和可观测性。下面按五个模块排 33 课，都可以直接打开。</p>
-      <p class="infra-count">33 课已整理 · 5 个模块</p>
+      <p class="infra-count">33 课已整理 · 5 个模块 · 1 篇图解</p>
+    </section>
+
+    <section class="block" id="gpu-matmul">
+      <a class="viz-feature" href="gpu-matmul.html">
+        <p class="kicker">
+          <span>图解笔记</span>
+          <span class="dot" aria-hidden="true"></span>
+          <span>H100 SXM5</span>
+        </p>
+        <h2>从 4096 × 4096 矩阵乘法，把 GPU 从整张卡拆到单个加法树</h2>
+        <p class="viz-lead">顺着一个 FP16 矩阵乘，把 Block、Shared Memory、K 轮搬运、Sub-core、Warp、Tensor Core 和 Roofline 一层层对上。</p>
+      </a>
     </section>
 
     <nav class="mod-jump" aria-label="模块">
+      <a href="#gpu-matmul">图解笔记</a>
       <a href="#engine">一、单卡与引擎</a>
       <a href="#parallel">二、多卡并行</a>
       <a href="#train">三、训练与通信</a>

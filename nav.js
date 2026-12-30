@@ -71,8 +71,14 @@
       id: "infra",
       label: "AI Infra",
       hub: "infra/",
-      hint: "33 课",
+      hint: "33 课 · 1 图解",
       groups: [
+        {
+          title: "图解",
+          items: [
+            { title: "从 4096 × 4096 矩阵乘法拆开 GPU", href: "infra/gpu-matmul.html", keywords: "H100 Tensor Core 矩阵乘 SM Warp" }
+          ]
+        },
         {
           title: "一、单卡与引擎",
           items: [
