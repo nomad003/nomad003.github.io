@@ -1,18 +1,19 @@
-/* 顶栏下拉：只给已经有公开子页的栏目加目录。
+/* 顶栏路径切换与 ⌘K 快速跳转。
  * 静态 HTML 里仍是普通链接；本文件负责增强交互。
  * 新增已发布页面时，改下面的 NAV_SECTIONS 即可。
  */
 (function () {
   var NAV_SECTIONS = [
-    { id: "home", label: "首页" },
+    { id: "home", label: "首页", hub: "./", hint: "公开主页" },
     {
       id: "visual",
       label: "图解",
       hub: "visual/",
+      hint: "3 篇",
       items: [
         { title: "全部图解", href: "visual/" },
-        { title: "LLM 架构与矩阵数据流", href: "llm/arch-flow.html" },
-        { title: "图解 Agent Sandbox", href: "visual/agent-sandbox.html" },
+        { title: "LLM 架构与矩阵数据流", href: "llm/arch-flow.html", keywords: "GPT LLaMA Qwen 架构" },
+        { title: "图解 Agent Sandbox", href: "visual/agent-sandbox.html", keywords: "sandbox 沙箱" },
         { title: "图解 Pi Agent ↗", href: "https://pi-analysis-apv.pages.dev", external: true }
       ]
     },
@@ -20,6 +21,7 @@
       id: "math",
       label: "Math",
       hub: "math/",
+      hint: "8 篇",
       groups: [
         {
           title: "微积分与最优化",
@@ -46,11 +48,12 @@
       id: "llm",
       label: "LLM",
       hub: "llm/",
+      hint: "3 篇 · 1 图解",
       groups: [
         {
           title: "图解",
           items: [
-            { title: "架构与矩阵数据流", href: "llm/arch-flow.html" }
+            { title: "架构与矩阵数据流", href: "llm/arch-flow.html", keywords: "GPT LLaMA Qwen" }
           ]
         },
         {
@@ -68,6 +71,7 @@
       id: "infra",
       label: "AI Infra",
       hub: "infra/",
+      hint: "33 课",
       groups: [
         {
           title: "一、单卡与引擎",
@@ -134,11 +138,13 @@
       id: "agent",
       label: "Agent",
       hub: "agent/",
+      hint: "4 篇 · 1 专题",
       items: [
         { title: "安全与沙箱", href: "agent/security-sandbox.html" },
         { title: "从虚拟化到 Agent Sandbox", href: "agent/virtualization-to-sandbox.html" },
         { title: "近五年论文全景", href: "agent/five-year-papers.html" },
-        { title: "多 Agent 编排", href: "agent/multi-agent-orchestration.html" }
+        { title: "多 Agent 编排", href: "agent/multi-agent-orchestration.html", keywords: "Swarm 编排 架构" },
+        { title: "图解 Pi Agent ↗", href: "https://pi-analysis-apv.pages.dev", external: true }
       ],
       more: { title: "全部 Agent", href: "agent/" }
     },
@@ -146,8 +152,9 @@
       id: "se",
       label: "SE",
       hub: "se/",
+      hint: "1 篇",
       items: [
-        { title: "最具影响力论文全景", href: "se/influential-papers.html" }
+        { title: "最具影响力论文全景", href: "se/influential-papers.html", keywords: "软件工程 ICSE FSE ASE" }
       ],
       more: { title: "全部软件工程", href: "se/" }
     },
@@ -155,22 +162,31 @@
       id: "systems",
       label: "Systems",
       hub: "systems/",
+      hint: "1 篇",
       items: [
-        { title: "最具影响力论文全景", href: "systems/influential-papers.html" }
+        { title: "最具影响力论文全景", href: "systems/influential-papers.html", keywords: "操作系统 分布式" }
       ],
       more: { title: "全部 Systems", href: "systems/" }
     },
-    { id: "about", label: "关于我" }
+    { id: "about", label: "关于我", hub: "about/", hint: "介绍" }
   ];
 
-  var nav = document.querySelector(".top-nav");
-  if (!nav) return;
+  var header = document.querySelector("header.top");
+  if (!header) return;
 
-  var hoverMq = window.matchMedia("(hover: hover) and (pointer: fine)");
-  var openItem = null;
-  var pinnedItem = null;
-  var closeTimer = 0;
-  var suppressFocusOpen = false;
+  var prefix = rootPrefix();
+  var switcherBtn = header.querySelector(".path-current");
+  var switcherWrap = header.querySelector(".path-switch");
+  var cmdkButtons = header.querySelectorAll(".cmdk-btn");
+  var switcherOpen = false;
+  var paletteOpen = false;
+  var paletteIndex = 0;
+  var paletteItems = [];
+  var lastFocus = null;
+  var switcherMenu = null;
+  var paletteRoot = null;
+  var paletteInput = null;
+  var paletteList = null;
 
   function esc(value) {
     return String(value == null ? "" : value)
@@ -185,9 +201,9 @@
     if (/\/index\.html$/i.test(path)) path = path.replace(/\/index\.html$/i, "/");
     var parts = path.split("/").filter(Boolean);
     if (parts.length && /\.[a-z0-9]+$/i.test(parts[parts.length - 1])) parts.pop();
-    var prefix = "";
-    for (var i = 0; i < parts.length; i++) prefix += "../";
-    return prefix;
+    var next = "";
+    for (var i = 0; i < parts.length; i++) next += "../";
+    return next;
   }
 
   function absPath(href) {
@@ -206,226 +222,393 @@
     return absPath(href) === absPath(location.href);
   }
 
-  function sectionByLabel(label) {
-    for (var i = 0; i < NAV_SECTIONS.length; i++) {
-      if (NAV_SECTIONS[i].label === label) return NAV_SECTIONS[i];
-    }
-    return null;
-  }
-
-  function sectionByLink(link) {
-    var section = sectionByLabel((link.textContent || "").trim());
-    if (section) return section;
-    var href = (link.getAttribute("href") || "").split("#")[0].split("?")[0];
-    href = href.replace(/^(\.\.\/)+/, "").replace(/^\.\//, "");
-    if (!href || href === "./") return null;
-    for (var i = 0; i < NAV_SECTIONS.length; i++) {
-      var hub = NAV_SECTIONS[i].hub;
-      if (hub && (href === hub || href === hub.replace(/\/$/, "") || href.indexOf(hub) === 0)) {
-        return NAV_SECTIONS[i];
-      }
-    }
-    return null;
-  }
-
-  function hasMenu(section) {
-    if (!section) return false;
-    if (section.items && section.items.length) return true;
-    if (section.groups && section.groups.length) return true;
-    return false;
-  }
-
-  function resolveHref(href, prefix) {
-    if (!href) return prefix || "./";
+  function resolveHref(href) {
+    if (!href || href === "./") return prefix || "./";
     if (/^https?:/i.test(href) || href.charAt(0) === "#") return href;
     return prefix + href;
   }
 
-  function linkHtml(item, prefix) {
-    var href = resolveHref(item.href, prefix);
-    var current = isCurrent(href);
-    var extra = item.external || /^https?:/i.test(item.href) ? ' rel="noreferrer"' : "";
-    var cls = current ? ' class="is-current"' : "";
-    var aria = current ? ' aria-current="page"' : "";
-    return '<a href="' + esc(href) + '"' + extra + cls + aria + ">" + esc(item.title) + "</a>";
+  function currentSectionId() {
+    if (switcherBtn) {
+      var marked = switcherBtn.getAttribute("data-section");
+      if (marked) return marked;
+    }
+    var path = location.pathname || "/";
+    if (/\/index\.html$/i.test(path) || path === "/" || path === "") return "home";
+    var parts = path.split("/").filter(Boolean);
+    if (parts.length && /\.[a-z0-9]+$/i.test(parts[parts.length - 1])) parts.pop();
+    var folder = parts[0] || "home";
+    if (folder === "llm" && /arch-flow\.html$/i.test(path)) return "visual";
+    for (var i = 0; i < NAV_SECTIONS.length; i++) {
+      if (NAV_SECTIONS[i].id === folder) return folder;
+    }
+    return "home";
   }
 
-  function menuHtml(section, prefix) {
-    var html = '<div class="nav-drop" hidden><div class="nav-drop-card" role="menu" aria-label="' + esc(section.label) + '目录">';
+  function sectionItems(section) {
+    var list = [];
+    if (!section) return list;
+    if (section.hub && section.id !== "home") {
+      list.push({ title: section.label, href: section.hub, section: section, group: "" });
+    }
     if (section.items) {
-      html += '<div class="nav-drop-list">';
-      for (var i = 0; i < section.items.length; i++) html += linkHtml(section.items[i], prefix);
-      html += "</div>";
+      for (var i = 0; i < section.items.length; i++) {
+        list.push({
+          title: section.items[i].title,
+          href: section.items[i].href,
+          external: section.items[i].external,
+          keywords: section.items[i].keywords || "",
+          section: section,
+          group: ""
+        });
+      }
     }
     if (section.groups) {
       for (var g = 0; g < section.groups.length; g++) {
         var group = section.groups[g];
-        html += '<div class="nav-drop-group">';
-        html += '<p class="nav-drop-k">' + esc(group.title) + "</p>";
-        html += '<div class="nav-drop-list">';
-        for (var j = 0; j < group.items.length; j++) html += linkHtml(group.items[j], prefix);
-        html += "</div></div>";
+        for (var j = 0; j < group.items.length; j++) {
+          list.push({
+            title: group.items[j].title,
+            href: group.items[j].href,
+            external: group.items[j].external,
+            keywords: group.items[j].keywords || "",
+            section: section,
+            group: group.title
+          });
+        }
       }
     }
     if (section.more) {
-      html += '<div class="nav-drop-more">' + linkHtml(section.more, prefix) + "</div>";
+      list.push({ title: section.more.title, href: section.more.href, section: section, group: "" });
     }
-    html += "</div></div>";
-    return html;
+    return list;
   }
 
-  function closeAll(except) {
-    var items = nav.querySelectorAll(".nav-item.is-open");
-    for (var i = 0; i < items.length; i++) {
-      if (except && items[i] === except) continue;
-      setOpen(items[i], false);
+  function allArticles() {
+    var list = [];
+    for (var i = 0; i < NAV_SECTIONS.length; i++) {
+      var items = sectionItems(NAV_SECTIONS[i]);
+      for (var j = 0; j < items.length; j++) list.push(items[j]);
     }
-    if (!except) {
-      openItem = null;
-      pinnedItem = null;
-    }
+    return list;
   }
 
-  function setOpen(item, open) {
-    if (!item) return;
-    var drop = item.querySelector(".nav-drop");
-    var caret = item.querySelector(".nav-caret");
-    item.classList.toggle("is-open", open);
-    if (drop) drop.hidden = !open;
-    if (caret) caret.setAttribute("aria-expanded", open ? "true" : "false");
+  function haystack(parts) {
+    return parts.join(" ").toLowerCase();
+  }
+
+  function matches(query, text) {
+    if (!query) return true;
+    return haystack([text]).indexOf(query) !== -1;
+  }
+
+  function isTypingTarget(node) {
+    if (!node) return false;
+    var tag = (node.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select") return true;
+    return !!node.isContentEditable;
+  }
+
+  function checkSvg() {
+    return '<svg class="path-check" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3.4 8.2 6.5 11.2 12.6 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  function buildSwitcher() {
+    if (!switcherBtn || !switcherWrap) return;
+    switcherBtn.setAttribute("aria-haspopup", "true");
+    switcherBtn.setAttribute("aria-expanded", "false");
+    switcherBtn.setAttribute("aria-controls", "section-switcher");
+    switcherMenu = document.createElement("div");
+    switcherMenu.className = "path-menu";
+    switcherMenu.id = "section-switcher";
+    switcherMenu.hidden = true;
+    switcherMenu.setAttribute("role", "menu");
+    switcherMenu.setAttribute("aria-label", "切换栏目");
+    var current = currentSectionId();
+    var html = "";
+    for (var i = 0; i < NAV_SECTIONS.length; i++) {
+      var section = NAV_SECTIONS[i];
+      var href = resolveHref(section.hub);
+      var on = section.id === current;
+      html += '<a class="path-menu-item' + (on ? " is-current" : "") + '" role="menuitem" href="' + esc(href) + '"' + (on ? ' aria-current="page"' : "") + ">";
+      html += '<span class="path-menu-label">' + esc(section.label) + "</span>";
+      if (section.hint) html += '<span class="path-menu-hint">' + esc(section.hint) + "</span>";
+      html += on ? checkSvg() : '<span class="path-check-slot" aria-hidden="true"></span>';
+      html += "</a>";
+    }
+    switcherMenu.innerHTML = html;
+    switcherWrap.appendChild(switcherMenu);
+  }
+
+  function setSwitcher(open) {
+    if (!switcherBtn || !switcherMenu) return;
+    switcherOpen = open;
+    switcherMenu.hidden = !open;
+    switcherBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    switcherWrap.classList.toggle("is-open", open);
     if (open) {
-      openItem = item;
-      placeDrop(item);
-      revealCurrent(item);
-    } else if (openItem === item) {
-      openItem = null;
-      if (pinnedItem === item) pinnedItem = null;
+      closePalette(false);
+      var current = switcherMenu.querySelector(".is-current") || switcherMenu.querySelector("a");
+      if (current) current.focus();
     }
   }
 
-  function revealCurrent(item) {
-    var current = item.querySelector(".nav-drop a.is-current");
-    if (current && current.scrollIntoView) {
-      current.scrollIntoView({ block: "nearest" });
+  function buildPalette() {
+    paletteRoot = document.createElement("div");
+    paletteRoot.className = "cmdk";
+    paletteRoot.id = "cmdk";
+    paletteRoot.hidden = true;
+    paletteRoot.innerHTML =
+      '<div class="cmdk-backdrop" data-cmdk-close="true"></div>' +
+      '<div class="cmdk-dialog" role="dialog" aria-modal="true" aria-labelledby="cmdk-title">' +
+      '<h2 class="visually-hidden" id="cmdk-title">快速跳转</h2>' +
+      '<div class="cmdk-search">' +
+      '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.3 10.3 13.4 13.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' +
+      '<input class="cmdk-input" id="cmdk-input" type="search" placeholder="搜索栏目或文章" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="cmdk-list">' +
+      '<kbd class="cmdk-esc">Esc</kbd>' +
+      "</div>" +
+      '<div class="cmdk-list" id="cmdk-list" role="listbox" aria-label="搜索结果"></div>' +
+      '<p class="cmdk-empty" hidden>没有匹配的页面</p>' +
+      "</div>";
+    document.body.appendChild(paletteRoot);
+    paletteInput = paletteRoot.querySelector(".cmdk-input");
+    paletteList = paletteRoot.querySelector(".cmdk-list");
+  }
+
+  function collectResults(raw) {
+    var query = String(raw || "").trim().toLowerCase();
+    var groups = [];
+    var sections = [];
+    for (var i = 0; i < NAV_SECTIONS.length; i++) {
+      var section = NAV_SECTIONS[i];
+      var sectionText = [section.label, section.hint || "", section.id].join(" ");
+      if (!query || matches(query, sectionText)) {
+        sections.push({
+          title: section.label,
+          href: section.hub,
+          section: section,
+          group: "专栏与图解",
+          kind: "section"
+        });
+      }
+    }
+    if (sections.length) groups.push({ title: "专栏与图解", items: sections });
+    if (!query) return groups;
+
+    var articles = allArticles();
+    var bySection = {};
+    var order = [];
+    for (var j = 0; j < articles.length; j++) {
+      var item = articles[j];
+      var text = [item.title, item.group, item.keywords, item.section.label, item.section.hint || ""].join(" ");
+      if (!matches(query, text)) continue;
+      var key = item.section.id;
+      if (!bySection[key]) {
+        bySection[key] = { title: item.section.label, items: [] };
+        order.push(key);
+      }
+      bySection[key].items.push({
+        title: item.title,
+        href: item.href,
+        external: item.external,
+        section: item.section,
+        group: item.group,
+        kind: "article"
+      });
+    }
+    for (var k = 0; k < order.length; k++) groups.push(bySection[order[k]]);
+    return groups;
+  }
+
+  function renderPalette(query) {
+    var groups = collectResults(query);
+    paletteItems = [];
+    var html = "";
+    for (var g = 0; g < groups.length; g++) {
+      var group = groups[g];
+      html += '<div class="cmdk-group"><p class="cmdk-k">' + esc(group.title) + "</p>";
+      for (var i = 0; i < group.items.length; i++) {
+        var item = group.items[i];
+        var href = resolveHref(item.href);
+        var idx = paletteItems.length;
+        paletteItems.push({ href: href, external: item.external || /^https?:/i.test(item.href) });
+        html += '<a class="cmdk-item" role="option" id="cmdk-opt-' + idx + '" data-index="' + idx + '" href="' + esc(href) + '"' + (item.external || /^https?:/i.test(item.href) ? ' rel="noreferrer"' : "") + ">";
+        html += '<span class="cmdk-item-title">' + esc(item.title) + "</span>";
+        html += '<span class="cmdk-badge">' + esc(item.section.label) + "</span>";
+        html += "</a>";
+      }
+      html += "</div>";
+    }
+    paletteList.innerHTML = html;
+    var empty = paletteRoot.querySelector(".cmdk-empty");
+    empty.hidden = paletteItems.length > 0;
+    paletteIndex = 0;
+    highlightPalette();
+  }
+
+  function highlightPalette() {
+    var nodes = paletteList.querySelectorAll(".cmdk-item");
+    for (var i = 0; i < nodes.length; i++) {
+      var on = i === paletteIndex;
+      nodes[i].classList.toggle("is-active", on);
+      nodes[i].setAttribute("aria-selected", on ? "true" : "false");
+    }
+    if (paletteInput) {
+      paletteInput.setAttribute("aria-activedescendant", nodes[paletteIndex] ? nodes[paletteIndex].id : "");
+    }
+    var active = nodes[paletteIndex];
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest" });
+  }
+
+  function setCmdkExpanded(open) {
+    for (var i = 0; i < cmdkButtons.length; i++) {
+      cmdkButtons[i].setAttribute("aria-expanded", open ? "true" : "false");
     }
   }
 
-  function placeDrop(item) {
-    var drop = item.querySelector(".nav-drop");
-    var card = item.querySelector(".nav-drop-card");
-    if (!drop || !card) return;
-    drop.style.left = "";
-    drop.style.right = "";
-    card.style.maxWidth = "";
-    if (window.matchMedia("(max-width: 1100px)").matches) return;
-    var rect = card.getBoundingClientRect();
-    var pad = 12;
-    if (rect.right > window.innerWidth - pad) {
-      drop.style.left = "auto";
-      drop.style.right = "0";
-    }
-    if (rect.left < pad) {
-      drop.style.left = "0";
-      drop.style.right = "auto";
-    }
+  function openPalette() {
+    if (!paletteRoot) return;
+    lastFocus = document.activeElement;
+    closeSwitcher(false);
+    paletteOpen = true;
+    paletteRoot.hidden = false;
+    document.body.classList.add("cmdk-open");
+    setCmdkExpanded(true);
+    paletteInput.value = "";
+    renderPalette("");
+    paletteInput.focus();
   }
 
-  function enhance() {
-    var prefix = rootPrefix();
-    var links = Array.prototype.slice.call(nav.querySelectorAll(":scope > a"));
-    for (var i = 0; i < links.length; i++) {
-      var link = links[i];
-      var section = sectionByLink(link);
-      if (!hasMenu(section)) continue;
-
-      var item = document.createElement("div");
-      item.className = "nav-item has-drop";
-      if (link.classList.contains("on")) item.classList.add("is-active");
-
-      link.classList.add("nav-link");
-      var caret = document.createElement("button");
-      caret.type = "button";
-      caret.className = "nav-caret";
-      caret.setAttribute("aria-expanded", "false");
-      caret.setAttribute("aria-haspopup", "true");
-      caret.setAttribute("aria-label", "打开 " + section.label + " 目录");
-      caret.innerHTML = '<svg aria-hidden="true" viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M2.4 4.35 6 7.9l3.6-3.55" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-      nav.insertBefore(item, link);
-      item.appendChild(link);
-      item.appendChild(caret);
-      item.insertAdjacentHTML("beforeend", menuHtml(section, prefix));
-    }
-    nav.classList.add("is-enhanced");
+  function closePalette(restore) {
+    if (!paletteRoot || !paletteOpen) return;
+    paletteOpen = false;
+    paletteRoot.hidden = true;
+    document.body.classList.remove("cmdk-open");
+    setCmdkExpanded(false);
+    if (restore !== false && lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
-  function itemFromEvent(event) {
-    var node = event.target;
-    if (!node || !node.closest) return null;
-    return node.closest(".nav-item.has-drop");
+  function closeSwitcher(restore) {
+    if (!switcherOpen) return;
+    setSwitcher(false);
+    if (restore !== false && switcherBtn) switcherBtn.focus();
   }
 
-  enhance();
-
-  nav.addEventListener("mouseover", function (event) {
-    if (!hoverMq.matches) return;
-    var item = itemFromEvent(event);
+  function goPalette(index) {
+    var item = paletteItems[index];
     if (!item) return;
-    window.clearTimeout(closeTimer);
-    closeAll(item);
-    setOpen(item, true);
+    location.href = item.href;
+  }
+
+  function movePalette(delta) {
+    if (!paletteItems.length) return;
+    paletteIndex = (paletteIndex + delta + paletteItems.length) % paletteItems.length;
+    highlightPalette();
+  }
+
+  buildSwitcher();
+  buildPalette();
+
+  if (switcherBtn) {
+    switcherBtn.addEventListener("click", function (event) {
+      event.preventDefault();
+      setSwitcher(!switcherOpen);
+    });
+    switcherBtn.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        setSwitcher(true);
+      }
+    });
+  }
+
+  if (switcherMenu) {
+    switcherMenu.addEventListener("keydown", function (event) {
+      var links = Array.prototype.slice.call(switcherMenu.querySelectorAll("a"));
+      var current = links.indexOf(document.activeElement);
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        links[(current + 1 + links.length) % links.length].focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        links[(current - 1 + links.length) % links.length].focus();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        links[0].focus();
+      } else if (event.key === "End") {
+        event.preventDefault();
+        links[links.length - 1].focus();
+      }
+    });
+  }
+
+  for (var b = 0; b < cmdkButtons.length; b++) {
+    cmdkButtons[b].addEventListener("click", function () {
+      if (paletteOpen) closePalette();
+      else openPalette();
+    });
+  }
+
+  paletteRoot.addEventListener("click", function (event) {
+    if (event.target && event.target.getAttribute("data-cmdk-close")) closePalette();
   });
 
-  nav.addEventListener("mouseleave", function () {
-    if (!hoverMq.matches) return;
-    window.clearTimeout(closeTimer);
-    closeTimer = window.setTimeout(function () {
-      if (pinnedItem) return;
-      closeAll();
-    }, 140);
+  paletteInput.addEventListener("input", function () {
+    renderPalette(paletteInput.value);
   });
 
-  nav.addEventListener("click", function (event) {
-    var caret = event.target.closest ? event.target.closest(".nav-caret") : null;
-    if (!caret) return;
-    event.preventDefault();
-    event.stopPropagation();
-    var item = caret.closest(".nav-item");
-    if (pinnedItem === item) {
-      closeAll();
-      return;
-    }
-    closeAll();
-    pinnedItem = item;
-    setOpen(item, true);
-  });
-
-  nav.addEventListener("focusin", function (event) {
-    if (suppressFocusOpen) return;
-    var item = itemFromEvent(event);
+  paletteList.addEventListener("mousemove", function (event) {
+    var item = event.target.closest ? event.target.closest(".cmdk-item") : null;
     if (!item) return;
-    closeAll(item);
-    setOpen(item, true);
+    paletteIndex = Number(item.getAttribute("data-index") || 0);
+    highlightPalette();
   });
 
   document.addEventListener("click", function (event) {
-    if (!openItem) return;
-    if (openItem.contains(event.target)) return;
-    closeAll();
+    if (!switcherOpen) return;
+    if (switcherWrap && switcherWrap.contains(event.target)) return;
+    closeSwitcher(false);
   });
 
   document.addEventListener("keydown", function (event) {
-    if (event.key !== "Escape" || !openItem) return;
-    var caret = openItem.querySelector(".nav-caret");
-    closeAll();
-    if (caret) {
-      suppressFocusOpen = true;
-      caret.focus();
-      suppressFocusOpen = false;
+    var key = event.key;
+    var meta = event.metaKey || event.ctrlKey;
+    if (meta && (key === "k" || key === "K")) {
+      event.preventDefault();
+      if (paletteOpen) closePalette();
+      else openPalette();
+      return;
     }
-  });
-
-  window.addEventListener("resize", function () {
-    if (openItem) placeDrop(openItem);
+    if (!paletteOpen && key === "/" && !isTypingTarget(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      openPalette();
+      return;
+    }
+    if (key === "Escape") {
+      if (paletteOpen) {
+        event.preventDefault();
+        closePalette();
+        return;
+      }
+      if (switcherOpen) {
+        event.preventDefault();
+        closeSwitcher();
+      }
+      return;
+    }
+    if (!paletteOpen) return;
+    if (key === "ArrowDown") {
+      event.preventDefault();
+      movePalette(1);
+    } else if (key === "ArrowUp") {
+      event.preventDefault();
+      movePalette(-1);
+    } else if (key === "Enter") {
+      event.preventDefault();
+      goPalette(paletteIndex);
+    } else if (key === "Tab") {
+      event.preventDefault();
+      paletteInput.focus();
+    }
   });
 })();
