@@ -73,10 +73,11 @@ window.LEARNING = [
     id: "se",
     title: "SE",
     href: "se/",
-    count: "1 篇",
-    blurb: "规格、测试、分析与实证，以及历年最具影响力论文。",
+    count: "2 篇",
+    blurb: "规格、测试、分析与实证，以及历年最具影响力论文和软件测试代表论文。",
     items: [
-      { title: "最具影响力论文全景", href: "se/influential-papers.html" }
+      { title: "最具影响力论文全景", href: "se/influential-papers.html" },
+      { title: "软件测试全景论文", href: "se/testing-papers.html" }
     ]
   },
   {

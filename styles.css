@@ -1265,7 +1265,7 @@ a.note-chip:hover {
 }
 .math-table td { color: var(--text-2); }
 .math-table tr:last-child td { border-bottom: 0; }
-.math-table .num { font-variant-numeric: tabular-nums; text-align: right; }
+.math-table .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
 .article code {
   font-family: var(--mono);
@@ -1514,6 +1514,64 @@ a.note-chip:hover {
   margin: 0;
   color: var(--text-2);
 }
+.se-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 22px;
+}
+.se-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+}
+.se-stat-n {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.se-stat-k {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+.se-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+}
+.se-tag {
+  font-size: 12px;
+  line-height: 16px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-2);
+}
+.se-note-k {
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--accent-fg);
+}
+.se-why {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.se-entry .se-badge {
+  white-space: normal;
+}
 
 @media (max-width: 720px) {
   .math-hero,
@@ -1524,6 +1582,7 @@ a.note-chip:hover {
   .systems-hero { padding-top: 8px; }
   .se-filters { padding: 12px; }
   .se-year-h { font-size: 20px; }
+  .se-stats { grid-template-columns: 1fr 1fr; }
   .article .deck { font-size: var(--fs-3); }
   .pager { grid-template-columns: 1fr; }
   .pager .next { text-align: left; }

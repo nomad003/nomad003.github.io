@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="软件测试全景论文（1975–2026）：80 篇核对过的代表论文，覆盖测试基础、性质测试与模糊测试、符号执行、变异测试、差分与蜕变测试、回归与工业 CI，以及形式化验证与 AI/Agent 时代测试。">
+  <meta name="theme-color" content="#F4EDE1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="软件测试全景论文（1975–2026）">
+  <meta property="og:description" content="软件测试全景论文（1975–2026）：80 篇核对过的代表论文，覆盖 7 大方向，其中 17 篇带核对过的奖项。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/se/testing-papers.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>软件测试全景论文（1975–2026） · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/se/testing-papers.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#14110F" : "#F4EDE1");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <nav class="path-nav" aria-label="路径">
+        <a class="brand" href="../">
+          <span class="av" aria-hidden="true">n</span>
+          <span class="nm">Nomad</span>
+        </a>
+        <span class="path-sep" aria-hidden="true">/</span>
+        <div class="path-switch">
+          <a class="path-current" href="./" data-section="se" aria-haspopup="true" aria-expanded="false">
+            SE
+            <svg class="path-caret" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M2.4 4.35 6 7.9l3.6-3.55" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </nav>
+      <div class="top-act">
+        <button class="icon-btn cmdk-btn" type="button" aria-label="搜索" aria-haspopup="dialog" aria-expanded="false" aria-controls="cmdk">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.3 10.3 13.4 13.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span class="cmdk-text">搜索</span>
+          <kbd class="cmdk-kbd">⌘K</kbd>
+        </button>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <svg class="when-light" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <svg class="when-dark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10.8 2.4A5.8 5.8 0 1 0 13.6 10 4.6 4.6 0 0 1 10.8 2.4Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </button>
+        <a class="icon-btn" rel="me noreferrer" href="https://github.com/nomad003" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.58c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+  <main id="content" class="se-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">SE</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">软件测试全景论文</span>
+    </p>
+    <article class="article">
+      <p class="kicker">
+        <span>软件测试代表论文</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>1975–2026</span>
+      </p>
+      <h1>软件测试全景论文（1975–2026）</h1>
+      <p class="deck">这条线从测试充分性、预言和覆盖准则开始，随后走到随机测试、性质测试与模糊测试，再接到符号执行与混合测试、变异测试、差分与蜕变测试，以及回归测试和工业持续集成。近十年又叠上形式化验证，以及大语言模型和 Agent 时代的测试生成。</p>
+      <div class="se-stats" aria-label="本页统计">
+        <div class="se-stat"><span class="se-stat-n">80</span><span class="se-stat-k">篇论文</span></div>
+        <div class="se-stat"><span class="se-stat-n">7</span><span class="se-stat-k">大方向</span></div>
+        <div class="se-stat"><span class="se-stat-n">17</span><span class="se-stat-k">篇获奖论文</span></div>
+        <div class="se-stat"><span class="se-stat-n">1975–2026</span><span class="se-stat-k">发表年份</span></div>
+      </div>
+      <nav class="toc" aria-label="本篇目录">
+        <p>本篇</p>
+        <ol>
+          <li><a href="#map">七个方向</a></li>
+          <li><a href="#archive">全量论文档案</a></li>
+          <li><a href="#sources">核对来源与说明</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="map">七个方向</h2>
+      <p>80 篇论文按内容分成下面七块。每篇只归一个方向。奖项只在能从会议或 SIGSOFT 官方获奖名单核对到时才标出，本页共 17 篇。</p>
+      <div class="math-table-wrap">
+        <table class="math-table">
+          <thead>
+            <tr><th>方向</th><th class="num">数量</th><th>在解决什么</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>测试基础与自动生成</td><td class="num">14</td><td>充分性、预言、覆盖准则，以及自动生成测试输入和断言</td></tr>
+            <tr><td>基于性质的测试与模糊测试</td><td class="num">12</td><td>用性质、随机输入和覆盖反馈去找崩溃与错误行为</td></tr>
+            <tr><td>符号执行与混合测试</td><td class="num">13</td><td>收集路径条件并求解，或把具体执行和符号执行结合起来</td></tr>
+            <tr><td>变异测试</td><td class="num">9</td><td>用变异体衡量测试能否发现缺陷，并反过来指导测试生成</td></tr>
+            <tr><td>差分测试与蜕变测试</td><td class="num">9</td><td>在缺少标准答案时，用多实现对照或多次执行之间的关系做预言</td></tr>
+            <tr><td>回归测试、Flaky Test 与工业 CI</td><td class="num">10</td><td>改动后选哪些测试、怎样排序，以及不稳定测试和大规模持续集成</td></tr>
+            <tr><td>形式化验证与 AI/Agent 时代测试</td><td class="num">13</td><td>模型检验与证明，以及大语言模型和 Agent 框架上的测试生成</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="archive">全量论文档案</h2>
+      <p>下面按发表年份列出全部 80 篇。可以按方向、年份、是否获奖筛选，也可以按标题、作者、会议、标签、做了什么或为什么重要来搜索。标题指向核对过的原文或书目页。</p>
+
+      <div class="se-filters" id="testing-filters">
+        <div class="se-filter">
+          <p class="se-filter-k">方向</p>
+          <div class="se-pills" role="group" aria-label="按方向筛选">
+            <button type="button" class="se-pill is-on" data-filter="cat" data-value="全部" aria-pressed="true">全部 80</button>
+            <button type="button" class="se-pill" data-filter="cat" data-value="foundations" aria-pressed="false">测试基础与自动生成 14</button>
+            <button type="button" class="se-pill" data-filter="cat" data-value="pbt-fuzzing" aria-pressed="false">基于性质的测试与模糊测试 12</button>
+            <button type="button" class="se-pill" data-filter="cat" data-value="symbolic" aria-pressed="false">符号执行与混合测试 13</button>
+            <button type="button" class="se-pill" data-filter="cat" data-value="mutation" aria-pressed="false">变异测试 9</button>
+            <button type="button" class="se-pill" data-filter="cat" data-value="differential-metamorphic" aria-pressed="false">差分测试与蜕变测试 9</button>
+            <button type="button" class="se-pill" data-filter="cat" data-value="regression-ci" aria-pressed="false">回归测试、Flaky Test 与工业 CI 10</button>
+            <button type="button" class="se-pill" data-filter="cat" data-value="formal-ai" aria-pressed="false">形式化验证与 AI/Agent 时代测试 13</button>
+          </div>
+        </div>
+        <div class="se-filter">
+          <p class="se-filter-k">发表年份</p>
+          <div class="se-pills" role="group" aria-label="按发表年份筛选">
+            <button type="button" class="se-pill is-on" data-filter="era" data-value="全部" aria-pressed="true">全部年份</button>
+            <button type="button" class="se-pill" data-filter="era" data-value="1975" aria-pressed="false">1975–1999</button>
+            <button type="button" class="se-pill" data-filter="era" data-value="2000" aria-pressed="false">2000–2009</button>
+            <button type="button" class="se-pill" data-filter="era" data-value="2010" aria-pressed="false">2010–2019</button>
+            <button type="button" class="se-pill" data-filter="era" data-value="2020" aria-pressed="false">2020–2026</button>
+          </div>
+        </div>
+        <div class="se-filter">
+          <p class="se-filter-k">奖项</p>
+          <div class="se-pills" role="group" aria-label="按是否获奖筛选">
+            <button type="button" class="se-pill is-on" data-filter="award" data-value="全部" aria-pressed="true">全部论文</button>
+            <button type="button" class="se-pill" data-filter="award" data-value="仅看获奖论文" aria-pressed="false">仅看获奖论文</button>
+          </div>
+        </div>
+        <div class="se-filter">
+          <p class="se-filter-k">排序</p>
+          <div class="se-pills" role="group" aria-label="按发表年份排序">
+            <button type="button" class="se-pill is-on" data-filter="sort" data-value="desc" aria-pressed="true">从新到旧</button>
+            <button type="button" class="se-pill" data-filter="sort" data-value="asc" aria-pressed="false">从旧到新</button>
+          </div>
+        </div>
+        <label class="se-search">
+          <span class="se-filter-k">关键词</span>
+          <input id="testing-search" type="search" placeholder="搜索标题、作者、会议、标签或说明" autocomplete="off">
+        </label>
+      </div>
+      <p class="se-count-line" id="testing-count">当前显示 80 篇，按发表年份从新到旧排列。全库共 80 篇。</p>
+      <div id="testing-archive" class="se-archive" aria-live="polite"></div>
+      <noscript>
+        <p>未启用 JavaScript 时，下面仍列出全部 80 篇，筛选、排序和搜索不可用。</p>
+        <div class="se-archive">
+        <section class="se-year" data-year="2026">
+          <h3 class="se-year-h"><span>2026</span><span class="se-year-n">3 篇</span></h3>
+          <article class="se-entry" data-cat="formal-ai" data-year="2026" data-award="0" data-q="how software will get so reliable with proof mark harman, sacha-élie ayoun, maya bechler-speicher, pascal kesseli, ákos hajdu, david pichardie, azalea raad, robert rusch, opale sjöstedt, martin trojer, zheng zhao, peter o&#x27;hearn arxiv 2026 形式化验证与 ai/agent 时代测试 2026 讨论程序证明逐渐普及后测试的角色，用可靠性和完备性的说法对应缺陷检测的精度和召回，指出证明覆盖不到的几类语义缺口仍需要测试。 它讨论了证明和测试如何互补，说明即使有形式化证明，测试仍然不可缺少。 形式化证明 测试 可靠性">
+            <div class="se-badges">
+              <span class="se-badge">2026</span>
+              <span class="se-badge">arXiv 2026</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://arxiv.org/abs/2612.32531" rel="noreferrer">How Software Will Get So Reliable With Proof</a></p>
+            <p class="se-authors">Mark Harman, Sacha-Élie Ayoun, Maya Bechler-Speicher, Pascal Kesseli, Ákos Hajdu, David Pichardie, Azalea Raad, Robert Rusch, Opale Sjöstedt, Martin Trojer, Zheng Zhao, Peter O&#x27;Hearn</p>
+            <p class="se-tags"><span class="se-tag">形式化证明</span><span class="se-tag">测试</span><span class="se-tag">可靠性</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>讨论程序证明逐渐普及后测试的角色，用可靠性和完备性的说法对应缺陷检测的精度和召回，指出证明覆盖不到的几类语义缺口仍需要测试。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它讨论了证明和测试如何互补，说明即使有形式化证明，测试仍然不可缺少。</p>
+          </article>
+          <article class="se-entry" data-cat="formal-ai" data-year="2026" data-award="0" data-q="just-in-time catching test generation at meta matthew becker, yifei chen, nicholas cochran, pouyan ghasemi, abhishek gulati, mark harman, zachary haluza, mehrdad honarkhah, herve robert, jiacheng liu, weini liu, sreeja thummala, xiaoning yang, rui xin, sophie zeng fse 2026 companion 形式化验证与 ai/agent 时代测试 2026 报告 meta 即时生成捕获测试的部署经验，针对代码变更生成应当失败的测试，并用规则和大语言模型评估器过滤误报，减少人工审查量。 它给出了在大型代码库中把即时捕获测试用于变更审查的实际数据和问题。 jittest 捕获测试 meta 误报过滤">
+            <div class="se-badges">
+              <span class="se-badge">2026</span>
+              <span class="se-badge">FSE 2026 Companion</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3803437.3805202" rel="noreferrer">Just-in-Time Catching Test Generation at Meta</a></p>
+            <p class="se-authors">Matthew Becker, Yifei Chen, Nicholas Cochran, Pouyan Ghasemi, Abhishek Gulati, Mark Harman, Zachary Haluza, Mehrdad Honarkhah, Herve Robert, Jiacheng Liu, Weini Liu, Sreeja Thummala, Xiaoning Yang, Rui Xin, Sophie Zeng</p>
+            <p class="se-tags"><span class="se-tag">JiTTest</span><span class="se-tag">捕获测试</span><span class="se-tag">Meta</span><span class="se-tag">误报过滤</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>报告 Meta 即时生成捕获测试的部署经验，针对代码变更生成应当失败的测试，并用规则和大语言模型评估器过滤误报，减少人工审查量。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它给出了在大型代码库中把即时捕获测试用于变更审查的实际数据和问题。</p>
+          </article>
+          <article class="se-entry" data-cat="formal-ai" data-year="2026" data-award="0" data-q="logichunter: testing llm agent frameworks with an agentic oracle minghui long, yanjie zhao, haoyu wang issta 2026 (pacmse) 形式化验证与 ai/agent 时代测试 2026 提出 logichunter，结合类型约束和真实项目中的用法生成合法但语义极端的输入，测试 langchain 等 agent 框架，并让一个能查文档、看源码、检查运行状态的 agent 判断结果是否有错。 它针对 agent 框架缺陷常常表现为普通异常或静默错误的问题，用 agent 充当测试预言。 logichunter agent 框架 agentic oracle 模糊测试">
+            <div class="se-badges">
+              <span class="se-badge">2026</span>
+              <span class="se-badge">ISSTA 2026 (PACMSE)</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3832142" rel="noreferrer">LogicHunter: Testing LLM Agent Frameworks with an Agentic Oracle</a></p>
+            <p class="se-authors">Minghui Long, Yanjie Zhao, Haoyu Wang</p>
+            <p class="se-tags"><span class="se-tag">LogicHunter</span><span class="se-tag">Agent 框架</span><span class="se-tag">Agentic Oracle</span><span class="se-tag">模糊测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 LogicHunter，结合类型约束和真实项目中的用法生成合法但语义极端的输入，测试 LangChain 等 Agent 框架，并让一个能查文档、看源码、检查运行状态的 Agent 判断结果是否有错。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它针对 Agent 框架缺陷常常表现为普通异常或静默错误的问题，用 Agent 充当测试预言。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2025">
+          <h3 class="se-year-h"><span>2025</span><span class="se-year-n">3 篇</span></h3>
+          <article class="se-entry" data-cat="formal-ai" data-year="2025" data-award="0" data-q="harden and catch for just-in-time assured llm-based software testing: open research challenges mark harman, peter o&#x27;hearn, shubho sengupta fse 2025 companion 形式化验证与 ai/agent 时代测试 2025 区分加固测试和捕获测试，前者用于防止将来的回归，后者用于发现当前变更引入的缺陷，并提出即时生成捕获测试的 jittest 问题。 它把测试生成的目标从事后补充回归测试，转向在代码变更合入前发现新缺陷。 jittest 加固测试 捕获测试 大语言模型">
+            <div class="se-badges">
+              <span class="se-badge">2025</span>
+              <span class="se-badge">FSE 2025 Companion</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3696630.3734199" rel="noreferrer">Harden and Catch for Just-in-Time Assured LLM-Based Software Testing: Open Research Challenges</a></p>
+            <p class="se-authors">Mark Harman, Peter O&#x27;Hearn, Shubho Sengupta</p>
+            <p class="se-tags"><span class="se-tag">JiTTest</span><span class="se-tag">加固测试</span><span class="se-tag">捕获测试</span><span class="se-tag">大语言模型</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>区分加固测试和捕获测试，前者用于防止将来的回归，后者用于发现当前变更引入的缺陷，并提出即时生成捕获测试的 JiTTest 问题。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把测试生成的目标从事后补充回归测试，转向在代码变更合入前发现新缺陷。</p>
+          </article>
+          <article class="se-entry" data-cat="mutation" data-year="2025" data-award="0" data-q="llmorpheus: mutation testing using large language models frank tip, jonathan bell, max schäfer ieee transactions on software engineering 变异测试 2025 提出 llmorpheus，让大语言模型在指定位置提出变异，生成传统变异算子难以产生的多样变异体，并在 javascript 项目上评估。 它尝试用大语言模型扩展变异体的种类，补足固定变异算子的局限。 llmorpheus 大语言模型 变异算子">
+            <div class="se-badges">
+              <span class="se-badge">2025</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">变异测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/tse.2025.3562025" rel="noreferrer">LLMorpheus: Mutation Testing Using Large Language Models</a></p>
+            <p class="se-authors">Frank Tip, Jonathan Bell, Max Schäfer</p>
+            <p class="se-tags"><span class="se-tag">LLMorpheus</span><span class="se-tag">大语言模型</span><span class="se-tag">变异算子</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 LLMorpheus，让大语言模型在指定位置提出变异，生成传统变异算子难以产生的多样变异体，并在 JavaScript 项目上评估。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它尝试用大语言模型扩展变异体的种类，补足固定变异算子的局限。</p>
+          </article>
+          <article class="se-entry" data-cat="mutation" data-year="2025" data-award="0" data-q="mutation-guided llm-based test generation at meta mark harman, jillian ritchey, inna harper, shubho sengupta, ke mao, abhishek gulati, christopher foster, hervé robert fse 2025 companion 变异测试 2025 介绍 meta 的 ach 系统，针对特定关注点生成少量当前测试发现不了的变异体，再用大语言模型生成能杀死这些变异体的测试，并用大语言模型辅助判断等价变异体。 它把变异测试从评估工具变成生成测试的目标，用于针对隐私等问题加固代码。 ach 大语言模型 等价变异体 meta">
+            <div class="se-badges">
+              <span class="se-badge">2025</span>
+              <span class="se-badge">FSE 2025 Companion</span>
+              <span class="se-badge">变异测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3696630.3728544" rel="noreferrer">Mutation-Guided LLM-based Test Generation at Meta</a></p>
+            <p class="se-authors">Mark Harman, Jillian Ritchey, Inna Harper, Shubho Sengupta, Ke Mao, Abhishek Gulati, Christopher Foster, Hervé Robert</p>
+            <p class="se-tags"><span class="se-tag">ACH</span><span class="se-tag">大语言模型</span><span class="se-tag">等价变异体</span><span class="se-tag">Meta</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 Meta 的 ACH 系统，针对特定关注点生成少量当前测试发现不了的变异体，再用大语言模型生成能杀死这些变异体的测试，并用大语言模型辅助判断等价变异体。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把变异测试从评估工具变成生成测试的目标，用于针对隐私等问题加固代码。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2024">
+          <h3 class="se-year-h"><span>2024</span><span class="se-year-n">5 篇</span></h3>
+          <article class="se-entry" data-cat="formal-ai" data-year="2024" data-award="0" data-q="an empirical evaluation of using large language models for automated unit test generation max schäfer, sarah nadi, aryaz eghbali, frank tip ieee transactions on software engineering 形式化验证与 ai/agent 时代测试 2024 评估大语言模型为 javascript 自动生成单元测试的效果，分析提示内容、api 调用和模型输出无效等问题对结果的影响。 它较早系统地评估了大语言模型生成单元测试的能力和局限。 大语言模型 单元测试生成 javascript 实证研究">
+            <div class="se-badges">
+              <span class="se-badge">2024</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/tse.2023.3334955" rel="noreferrer">An Empirical Evaluation of Using Large Language Models for Automated Unit Test Generation</a></p>
+            <p class="se-authors">Max Schäfer, Sarah Nadi, Aryaz Eghbali, Frank Tip</p>
+            <p class="se-tags"><span class="se-tag">大语言模型</span><span class="se-tag">单元测试生成</span><span class="se-tag">JavaScript</span><span class="se-tag">实证研究</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>评估大语言模型为 JavaScript 自动生成单元测试的效果，分析提示内容、API 调用和模型输出无效等问题对结果的影响。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它较早系统地评估了大语言模型生成单元测试的能力和局限。</p>
+          </article>
+          <article class="se-entry" data-cat="formal-ai" data-year="2024" data-award="0" data-q="automated unit test improvement using large language models at meta nadia alshahwan, jubin chheda, anastasia finogenova, beliz gokkaya, mark harman, inna harper, alexandru marginean, shubho sengupta, eddy wang fse 2024 companion 形式化验证与 ai/agent 时代测试 2024 介绍 meta 的 testgen-llm，用大语言模型改进已有的人工编写测试，并过滤掉不能构建、不能稳定通过或没有提高覆盖率的生成结果。 它用自动过滤保证生成的测试确实比原来更好，并报告了在 instagram 和 facebook 测试活动中的落地情况。 testgen-llm 大语言模型 meta 测试改进">
+            <div class="se-badges">
+              <span class="se-badge">2024</span>
+              <span class="se-badge">FSE 2024 Companion</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3663529.3663839" rel="noreferrer">Automated Unit Test Improvement using Large Language Models at Meta</a></p>
+            <p class="se-authors">Nadia Alshahwan, Jubin Chheda, Anastasia Finogenova, Beliz Gokkaya, Mark Harman, Inna Harper, Alexandru Marginean, Shubho Sengupta, Eddy Wang</p>
+            <p class="se-tags"><span class="se-tag">TestGen-LLM</span><span class="se-tag">大语言模型</span><span class="se-tag">Meta</span><span class="se-tag">测试改进</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 Meta 的 TestGen-LLM，用大语言模型改进已有的人工编写测试，并过滤掉不能构建、不能稳定通过或没有提高覆盖率的生成结果。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它用自动过滤保证生成的测试确实比原来更好，并报告了在 Instagram 和 Facebook 测试活动中的落地情况。</p>
+          </article>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2024" data-award="0" data-q="fuzz4all: universal fuzzing with large language models chunqiu steven xia, matteo paltenghi, jia le tian, michael pradel, lingming zhang icse 2024 基于性质的测试与模糊测试 2024 提出 fuzz4all，用大语言模型把文档、示例代码等资料整理成提示，再让模型持续生成和变异目标语言的输入，可用于多种编程语言。 它展示了大语言模型可以充当通用的输入生成器，减少为每种语言单独写生成器的工作。 fuzz4all 大语言模型 编译器模糊测试">
+            <div class="se-badges">
+              <span class="se-badge">2024</span>
+              <span class="se-badge">ICSE 2024</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3597503.3639121" rel="noreferrer">Fuzz4All: Universal Fuzzing with Large Language Models</a></p>
+            <p class="se-authors">Chunqiu Steven Xia, Matteo Paltenghi, Jia Le Tian, Michael Pradel, Lingming Zhang</p>
+            <p class="se-tags"><span class="se-tag">Fuzz4All</span><span class="se-tag">大语言模型</span><span class="se-tag">编译器模糊测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 Fuzz4All，用大语言模型把文档、示例代码等资料整理成提示，再让模型持续生成和变异目标语言的输入，可用于多种编程语言。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它展示了大语言模型可以充当通用的输入生成器，减少为每种语言单独写生成器的工作。</p>
+          </article>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2024" data-award="0" data-q="property-based testing in practice harrison goldstein, joseph w. cutler, daniel dickstein, benjamin c. pierce, andrew head icse 2024 基于性质的测试与模糊测试 2024 通过访谈和观察研究开发者在实际项目中如何编写性质、调试失败用例，总结使用基于性质的测试时遇到的困难。 它从使用者角度说明基于性质的测试难点不只在工具，也在怎么想出有用的性质。 基于性质的测试 用户研究 实践经验">
+            <div class="se-badges">
+              <span class="se-badge">2024</span>
+              <span class="se-badge">ICSE 2024</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3597503.3639581" rel="noreferrer">Property-Based Testing in Practice</a></p>
+            <p class="se-authors">Harrison Goldstein, Joseph W. Cutler, Daniel Dickstein, Benjamin C. Pierce, Andrew Head</p>
+            <p class="se-tags"><span class="se-tag">基于性质的测试</span><span class="se-tag">用户研究</span><span class="se-tag">实践经验</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>通过访谈和观察研究开发者在实际项目中如何编写性质、调试失败用例，总结使用基于性质的测试时遇到的困难。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它从使用者角度说明基于性质的测试难点不只在工具，也在怎么想出有用的性质。</p>
+          </article>
+          <article class="se-entry" data-cat="formal-ai" data-year="2024" data-award="0" data-q="software testing with large language models: survey, landscape, and vision junjie wang, yuchao huang, chunyang chen, zhe liu, song wang, qing wang ieee transactions on software engineering 形式化验证与 ai/agent 时代测试 2024 综述大语言模型在软件测试中的应用，包括单元测试生成、测试预言、系统测试等任务，并讨论常用模型和评估方式。 它整理了大语言模型用于测试的主要任务和问题，适合了解这一方向的整体情况。 大语言模型 综述 测试生成">
+            <div class="se-badges">
+              <span class="se-badge">2024</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/tse.2024.3368208" rel="noreferrer">Software Testing with Large Language Models: Survey, Landscape, and Vision</a></p>
+            <p class="se-authors">Junjie Wang, Yuchao Huang, Chunyang Chen, Zhe Liu, Song Wang, Qing Wang</p>
+            <p class="se-tags"><span class="se-tag">大语言模型</span><span class="se-tag">综述</span><span class="se-tag">测试生成</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>综述大语言模型在软件测试中的应用，包括单元测试生成、测试预言、系统测试等任务，并讨论常用模型和评估方式。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它整理了大语言模型用于测试的主要任务和问题，适合了解这一方向的整体情况。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2023">
+          <h3 class="se-year-h"><span>2023</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="formal-ai" data-year="2023" data-award="0" data-q="codamosa: escaping coverage plateaus in test generation with pre-trained large language models caroline lemieux, jeevana priya inala, shuvendu k. lahiri, siddhartha sen icse 2023 形式化验证与 ai/agent 时代测试 2023 提出 codamosa，在搜索式测试生成覆盖率停滞时，让大语言模型根据目标函数生成示例测试，再用这些测试作为新的搜索起点。 它把大语言模型和搜索式测试结合，用来越过单靠搜索难以突破的覆盖率平台。 codamosa 大语言模型 搜索式测试">
+            <div class="se-badges">
+              <span class="se-badge">2023</span>
+              <span class="se-badge">ICSE 2023</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/icse48619.2023.00085" rel="noreferrer">CodaMosa: Escaping Coverage Plateaus in Test Generation with Pre-trained Large Language Models</a></p>
+            <p class="se-authors">Caroline Lemieux, Jeevana Priya Inala, Shuvendu K. Lahiri, Siddhartha Sen</p>
+            <p class="se-tags"><span class="se-tag">CodaMosa</span><span class="se-tag">大语言模型</span><span class="se-tag">搜索式测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 CodaMosa，在搜索式测试生成覆盖率停滞时，让大语言模型根据目标函数生成示例测试，再用这些测试作为新的搜索起点。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把大语言模型和搜索式测试结合，用来越过单靠搜索难以突破的覆盖率平台。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2021">
+          <h3 class="se-year-h"><span>2021</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2021" data-award="0" data-q="the art, science, and engineering of fuzzing: a survey valentin j. m. manès, hyungseok han, choongwoo han, sang kil cha, manuel egele, edward j. schwartz, maverick woo ieee transactions on software engineering 基于性质的测试与模糊测试 2021 把模糊测试流程拆成预处理、调度、输入生成、执行评估等阶段，按各阶段的设计选择整理已有工作。 这套分阶段框架方便比较不同模糊测试工具到底在哪一步做了改进。 模糊测试 综述 分类框架">
+            <div class="se-badges">
+              <span class="se-badge">2021</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/tse.2019.2946563" rel="noreferrer">The Art, Science, and Engineering of Fuzzing: A Survey</a></p>
+            <p class="se-authors">Valentin J. M. Manès, HyungSeok Han, Choongwoo Han, Sang Kil Cha, Manuel Egele, Edward J. Schwartz, Maverick Woo</p>
+            <p class="se-tags"><span class="se-tag">模糊测试</span><span class="se-tag">综述</span><span class="se-tag">分类框架</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>把模糊测试流程拆成预处理、调度、输入生成、执行评估等阶段，按各阶段的设计选择整理已有工作。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>这套分阶段框架方便比较不同模糊测试工具到底在哪一步做了改进。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2020">
+          <h3 class="se-year-h"><span>2020</span><span class="se-year-n">4 篇</span></h3>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2020" data-award="0" data-q="afl++: combining incremental steps of fuzzing research andrea fioraldi, dominik maier, heiko eißfeldt, marc heuse woot 2020 基于性质的测试与模糊测试 2020 介绍 afl++，把多项模糊测试研究中的改进整合进 afl，包括调度、变异、插桩和自定义扩展接口。 afl++ 成为社区维护的主流模糊测试工具，也是很多新方法做比较的基线。 afl++ 灰盒模糊测试 工具集成">
+            <div class="se-badges">
+              <span class="se-badge">2020</span>
+              <span class="se-badge">WOOT 2020</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://www.usenix.org/conference/woot20/presentation/fioraldi" rel="noreferrer">AFL++: Combining Incremental Steps of Fuzzing Research</a></p>
+            <p class="se-authors">Andrea Fioraldi, Dominik Maier, Heiko Eißfeldt, Marc Heuse</p>
+            <p class="se-tags"><span class="se-tag">AFL++</span><span class="se-tag">灰盒模糊测试</span><span class="se-tag">工具集成</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 AFL++，把多项模糊测试研究中的改进整合进 AFL，包括调度、变异、插桩和自定义扩展接口。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>AFL++ 成为社区维护的主流模糊测试工具，也是很多新方法做比较的基线。</p>
+          </article>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="2020" data-award="0" data-q="finding bugs in database systems via query partitioning manuel rigger, zhendong su oopsla 2020 (pacmpl) 差分测试与蜕变测试 2020 提出三元逻辑划分，把一个查询按某个谓词拆成条件为真、为假和为 null 的三个查询，三者结果合并后应与原查询一致，用这一点检查数据库是否返回错误结果。 它不需要知道查询的正确结果，就能发现数据库中的逻辑错误。 tlp 蜕变测试 数据库测试">
+            <div class="se-badges">
+              <span class="se-badge">2020</span>
+              <span class="se-badge">OOPSLA 2020 (PACMPL)</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3428279" rel="noreferrer">Finding Bugs in Database Systems via Query Partitioning</a></p>
+            <p class="se-authors">Manuel Rigger, Zhendong Su</p>
+            <p class="se-tags"><span class="se-tag">TLP</span><span class="se-tag">蜕变测试</span><span class="se-tag">数据库测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出三元逻辑划分，把一个查询按某个谓词拆成条件为真、为假和为 NULL 的三个查询，三者结果合并后应与原查询一致，用这一点检查数据库是否返回错误结果。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它不需要知道查询的正确结果，就能发现数据库中的逻辑错误。</p>
+          </article>
+          <article class="se-entry" data-cat="formal-ai" data-year="2020" data-award="0" data-q="incorrectness logic peter w. o&#x27;hearn popl 2020 (pacmpl) 形式化验证与 ai/agent 时代测试 2020 提出不正确性逻辑，与证明程序正确的 hoare 逻辑相反，它用欠近似推理来证明某些错误确实可达。 它为静态分析报告真实缺陷提供了逻辑基础，和以发现缺陷为目标的测试形成互补。 不正确性逻辑 程序逻辑 缺陷检测">
+            <div class="se-badges">
+              <span class="se-badge">2020</span>
+              <span class="se-badge">POPL 2020 (PACMPL)</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3371078" rel="noreferrer">Incorrectness Logic</a></p>
+            <p class="se-authors">Peter W. O&#x27;Hearn</p>
+            <p class="se-tags"><span class="se-tag">不正确性逻辑</span><span class="se-tag">程序逻辑</span><span class="se-tag">缺陷检测</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出不正确性逻辑，与证明程序正确的 Hoare 逻辑相反，它用欠近似推理来证明某些错误确实可达。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它为静态分析报告真实缺陷提供了逻辑基础，和以发现缺陷为目标的测试形成互补。</p>
+          </article>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="2020" data-award="0" data-q="testing database engines via pivoted query synthesis manuel rigger, zhendong su osdi 2020 差分测试与蜕变测试 2020 提出 pqs，先随机选出一行数据作为基准行，再合成一个保证会取到这一行的查询，如果结果中没有这一行，就说明数据库有错误。 它为单个查询构造了可判断的预期结果，能发现差分测试难以发现的错误结果问题。 pqs 数据库测试 测试预言">
+            <div class="se-badges">
+              <span class="se-badge">2020</span>
+              <span class="se-badge">OSDI 2020</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://www.usenix.org/conference/osdi20/presentation/rigger" rel="noreferrer">Testing Database Engines via Pivoted Query Synthesis</a></p>
+            <p class="se-authors">Manuel Rigger, Zhendong Su</p>
+            <p class="se-tags"><span class="se-tag">PQS</span><span class="se-tag">数据库测试</span><span class="se-tag">测试预言</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 PQS，先随机选出一行数据作为基准行，再合成一个保证会取到这一行的查询，如果结果中没有这一行，就说明数据库有错误。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它为单个查询构造了可判断的预期结果，能发现差分测试难以发现的错误结果问题。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2019">
+          <h3 class="se-year-h"><span>2019</span><span class="se-year-n">5 篇</span></h3>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="2019" data-award="0" data-q="cradle: cross-backend validation to detect and localize bugs in deep learning libraries hung viet pham, thibaud lutellier, weizhen qi, lin tan icse 2019 差分测试与蜕变测试 2019 提出 cradle，把同一个深度学习模型放到 keras 的不同后端上运行，比较输出差异来发现并定位底层库的缺陷。 它把差分测试用于深度学习框架，处理了浮点误差带来的结果差异问题。 cradle 差分测试 深度学习库">
+            <div class="se-badges">
+              <span class="se-badge">2019</span>
+              <span class="se-badge">ICSE 2019</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/icse.2019.00107" rel="noreferrer">CRADLE: Cross-Backend Validation to Detect and Localize Bugs in Deep Learning Libraries</a></p>
+            <p class="se-authors">Hung Viet Pham, Thibaud Lutellier, Weizhen Qi, Lin Tan</p>
+            <p class="se-tags"><span class="se-tag">CRADLE</span><span class="se-tag">差分测试</span><span class="se-tag">深度学习库</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 CRADLE，把同一个深度学习模型放到 Keras 的不同后端上运行，比较输出差异来发现并定位底层库的缺陷。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把差分测试用于深度学习框架，处理了浮点误差带来的结果差异问题。</p>
+          </article>
+          <article class="se-entry" data-cat="regression-ci" data-year="2019" data-award="0" data-q="predictive test selection mateusz machalica, alex samylkin, meredith porth, satish chandra icse seip 2019 回归测试、flaky test 与工业 ci 2019 介绍 facebook 的预测式测试选择，用历史测试结果训练模型，对每次代码变更预测哪些测试可能失败，只运行这部分测试。 它用机器学习做测试选择，在生产环境中降低了测试成本，同时保留了大部分失败信号。 预测式测试选择 机器学习 持续集成 meta">
+            <div class="se-badges">
+              <span class="se-badge">2019</span>
+              <span class="se-badge">ICSE SEIP 2019</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/icse-seip.2019.00018" rel="noreferrer">Predictive Test Selection</a></p>
+            <p class="se-authors">Mateusz Machalica, Alex Samylkin, Meredith Porth, Satish Chandra</p>
+            <p class="se-tags"><span class="se-tag">预测式测试选择</span><span class="se-tag">机器学习</span><span class="se-tag">持续集成</span><span class="se-tag">Meta</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 Facebook 的预测式测试选择，用历史测试结果训练模型，对每次代码变更预测哪些测试可能失败，只运行这部分测试。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它用机器学习做测试选择，在生产环境中降低了测试成本，同时保留了大部分失败信号。</p>
+          </article>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2019" data-award="0" data-q="redqueen: fuzzing with input-to-state correspondence cornelius aschermann, sergej schumilo, tim blazytko, robert gawlik, thorsten holz ndss 2019 基于性质的测试与模糊测试 2019 观察到输入中的字节常常直接出现在程序比较指令的一侧，redqueen 利用这种对应关系直接修补输入，绕过魔术字节和校验和检查。 它用轻量的运行时观察处理魔术字节这类难以随机猜中的检查，不必依赖污点分析或符号执行。 redqueen 输入与状态对应 魔术字节">
+            <div class="se-badges">
+              <span class="se-badge">2019</span>
+              <span class="se-badge">NDSS 2019</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.14722/ndss.2019.23371" rel="noreferrer">REDQUEEN: Fuzzing with Input-to-State Correspondence</a></p>
+            <p class="se-authors">Cornelius Aschermann, Sergej Schumilo, Tim Blazytko, Robert Gawlik, Thorsten Holz</p>
+            <p class="se-tags"><span class="se-tag">REDQUEEN</span><span class="se-tag">输入与状态对应</span><span class="se-tag">魔术字节</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>观察到输入中的字节常常直接出现在程序比较指令的一侧，REDQUEEN 利用这种对应关系直接修补输入，绕过魔术字节和校验和检查。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它用轻量的运行时观察处理魔术字节这类难以随机猜中的检查，不必依赖污点分析或符号执行。</p>
+          </article>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2019" data-award="0" data-q="semantic fuzzing with zest rohan padhye, caroline lemieux, koushik sen, mike papadakis, yves le traon issta 2019 基于性质的测试与模糊测试 2019 提出 zest，把基于性质的测试中的生成器与覆盖率导向的模糊测试结合，在生成器的参数空间里做变异，保证输入语法有效，同时探索语义层面的行为。 它让模糊测试能深入处理结构化输入的程序，而不只停在解析器的语法检查阶段。 zest 基于性质的测试 结构化输入">
+            <div class="se-badges">
+              <span class="se-badge">2019</span>
+              <span class="se-badge">ISSTA 2019</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3293882.3330576" rel="noreferrer">Semantic Fuzzing with Zest</a></p>
+            <p class="se-authors">Rohan Padhye, Caroline Lemieux, Koushik Sen, Mike Papadakis, Yves Le Traon</p>
+            <p class="se-tags"><span class="se-tag">Zest</span><span class="se-tag">基于性质的测试</span><span class="se-tag">结构化输入</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 Zest，把基于性质的测试中的生成器与覆盖率导向的模糊测试结合，在生成器的参数空间里做变异，保证输入语法有效，同时探索语义层面的行为。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它让模糊测试能深入处理结构化输入的程序，而不只停在解析器的语法检查阶段。</p>
+          </article>
+          <article class="se-entry" data-cat="regression-ci" data-year="2019" data-award="0" data-q="idflakies: a framework for detecting and partially classifying flaky tests wing lam, reed oei, august shi, darko marinov, tao xie icst 2019 回归测试、flaky test 与工业 ci 2019 提出 idflakies，通过以不同顺序重复运行测试来检测 flaky test，并区分顺序依赖型和其他类型。 它提供了检测和分类 flaky test 的工具和数据集，后续研究常用它做评估。 idflakies flaky test 测试顺序依赖">
+            <div class="se-badges">
+              <span class="se-badge">2019</span>
+              <span class="se-badge">ICST 2019</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/icst.2019.00038" rel="noreferrer">iDFlakies: A Framework for Detecting and Partially Classifying Flaky Tests</a></p>
+            <p class="se-authors">Wing Lam, Reed Oei, August Shi, Darko Marinov, Tao Xie</p>
+            <p class="se-tags"><span class="se-tag">iDFlakies</span><span class="se-tag">Flaky Test</span><span class="se-tag">测试顺序依赖</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 iDFlakies，通过以不同顺序重复运行测试来检测 flaky test，并区分顺序依赖型和其他类型。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它提供了检测和分类 flaky test 的工具和数据集，后续研究常用它做评估。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2018">
+          <h3 class="se-year-h"><span>2018</span><span class="se-year-n">8 篇</span></h3>
+          <article class="se-entry" data-cat="symbolic" data-year="2018" data-award="0" data-q="a survey of symbolic execution techniques roberto baldoni, emilio coppa, daniele cono d&#x27;elia, camil demetrescu, irene finocchi acm computing surveys 符号执行与混合测试 2018 综述符号执行技术，包括经典符号执行、混合执行、路径选择策略、约束求解和状态合并等方面。 它系统整理了符号执行的各类变体和工程问题，适合作为查阅索引。 符号执行 综述 混合执行">
+            <div class="se-badges">
+              <span class="se-badge">2018</span>
+              <span class="se-badge">ACM Computing Surveys</span>
+              <span class="se-badge">符号执行与混合测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3182657" rel="noreferrer">A Survey of Symbolic Execution Techniques</a></p>
+            <p class="se-authors">Roberto Baldoni, Emilio Coppa, Daniele Cono D&#x27;Elia, Camil Demetrescu, Irene Finocchi</p>
+            <p class="se-tags"><span class="se-tag">符号执行</span><span class="se-tag">综述</span><span class="se-tag">混合执行</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>综述符号执行技术，包括经典符号执行、混合执行、路径选择策略、约束求解和状态合并等方面。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它系统整理了符号执行的各类变体和工程问题，适合作为查阅索引。</p>
+          </article>
+          <article class="se-entry" data-cat="regression-ci" data-year="2018" data-award="0" data-q="deflaker: automatically detecting flaky tests jonathan bell, owolabi legunsen, michael hilton, lamyaa eloussi, tifany yung, darko marinov icse 2018 回归测试、flaky test 与工业 ci 2018 提出 deflaker，如果一个测试在最新版本失败，但它并没有执行到最新变更的代码，就判定它是 flaky test，不需要反复重跑。 它用覆盖信息检测 flaky test，避免了重复运行带来的开销。 deflaker flaky test 覆盖率">
+            <div class="se-badges">
+              <span class="se-badge">2018</span>
+              <span class="se-badge">ICSE 2018</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3180155.3180164" rel="noreferrer">DeFlaker: Automatically Detecting Flaky Tests</a></p>
+            <p class="se-authors">Jonathan Bell, Owolabi Legunsen, Michael Hilton, Lamyaa Eloussi, Tifany Yung, Darko Marinov</p>
+            <p class="se-tags"><span class="se-tag">DeFlaker</span><span class="se-tag">Flaky Test</span><span class="se-tag">覆盖率</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 DeFlaker，如果一个测试在最新版本失败，但它并没有执行到最新变更的代码，就判定它是 flaky test，不需要反复重跑。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它用覆盖信息检测 flaky test，避免了重复运行带来的开销。</p>
+          </article>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="2018" data-award="0" data-q="deeptest: automated testing of deep-neural-network-driven autonomous cars yuchi tian, kexin pei, suman jana, baishakhi ray icse 2018 差分测试与蜕变测试 2018 提出 deeptest，对驾驶场景图像做雨、雾、亮度等变换，利用变换前后方向盘转角应保持一致的关系，检测自动驾驶模型的错误行为。 它把蜕变测试用于深度神经网络，为缺少标准答案的模型测试提供了检查办法。 deeptest 蜕变测试 深度神经网络">
+            <div class="se-badges">
+              <span class="se-badge">2018</span>
+              <span class="se-badge">ICSE 2018</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3180155.3180220" rel="noreferrer">DeepTest: Automated Testing of Deep-Neural-Network-Driven Autonomous Cars</a></p>
+            <p class="se-authors">Yuchi Tian, Kexin Pei, Suman Jana, Baishakhi Ray</p>
+            <p class="se-tags"><span class="se-tag">DeepTest</span><span class="se-tag">蜕变测试</span><span class="se-tag">深度神经网络</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 DeepTest，对驾驶场景图像做雨、雾、亮度等变换，利用变换前后方向盘转角应保持一致的关系，检测自动驾驶模型的错误行为。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把蜕变测试用于深度神经网络，为缺少标准答案的模型测试提供了检查办法。</p>
+          </article>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2018" data-award="0" data-q="evaluating fuzz testing george klees, andrew ruef, benji cooper, shiyi wei, michael hicks ccs 2018 基于性质的测试与模糊测试 2018 调查已发表的模糊测试论文的实验设置，指出运行次数不足、缺少统计检验、基准选择不当等常见问题，并给出评估建议。 它为模糊测试实验立了方法规范，之后的论文普遍开始报告多次运行和统计显著性。 模糊测试评估 实验方法 实证研究">
+            <div class="se-badges">
+              <span class="se-badge">2018</span>
+              <span class="se-badge">CCS 2018</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3243734.3243804" rel="noreferrer">Evaluating Fuzz Testing</a></p>
+            <p class="se-authors">George Klees, Andrew Ruef, Benji Cooper, Shiyi Wei, Michael Hicks</p>
+            <p class="se-tags"><span class="se-tag">模糊测试评估</span><span class="se-tag">实验方法</span><span class="se-tag">实证研究</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>调查已发表的模糊测试论文的实验设置，指出运行次数不足、缺少统计检验、基准选择不当等常见问题，并给出评估建议。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它为模糊测试实验立了方法规范，之后的论文普遍开始报告多次运行和统计显著性。</p>
+          </article>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2018" data-award="0" data-q="fairfuzz: a targeted mutation strategy for increasing greybox fuzz testing coverage caroline lemieux, koushik sen ase 2018 基于性质的测试与模糊测试 2018 提出 fairfuzz，自动找出很少被执行到的分支，在变异时保持这些分支仍被命中，从而更快覆盖难以到达的代码。 针对稀有分支做定向变异，是提升灰盒模糊测试覆盖率的一类有效做法。 fairfuzz 稀有分支 变异策略">
+            <div class="se-badges">
+              <span class="se-badge">2018</span>
+              <span class="se-badge">ASE 2018</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3238147.3238176" rel="noreferrer">FairFuzz: A Targeted Mutation Strategy for Increasing Greybox Fuzz Testing Coverage</a></p>
+            <p class="se-authors">Caroline Lemieux, Koushik Sen</p>
+            <p class="se-tags"><span class="se-tag">FairFuzz</span><span class="se-tag">稀有分支</span><span class="se-tag">变异策略</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 FairFuzz，自动找出很少被执行到的分支，在变异时保持这些分支仍被命中，从而更快覆盖难以到达的代码。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>针对稀有分支做定向变异，是提升灰盒模糊测试覆盖率的一类有效做法。</p>
+          </article>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="2018" data-award="0" data-q="metamorphic testing: a review of challenges and opportunities tsong yueh chen, fei-ching kuo, huai liu, pak-lok poon, dave towey, t. h. tse, zhi quan zhou acm computing surveys 差分测试与蜕变测试 2018 回顾蜕变测试的发展，讨论蜕变关系识别、与其他测试技术结合等挑战，以及在调试、证明和机器学习等领域的应用。 它由蜕变测试的早期提出者参与撰写，适合了解这一方向的问题和后续扩展。 蜕变测试 综述 测试预言">
+            <div class="se-badges">
+              <span class="se-badge">2018</span>
+              <span class="se-badge">ACM Computing Surveys</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3143561" rel="noreferrer">Metamorphic Testing: A Review of Challenges and Opportunities</a></p>
+            <p class="se-authors">Tsong Yueh Chen, Fei-Ching Kuo, Huai Liu, Pak-Lok Poon, Dave Towey, T. H. Tse, Zhi Quan Zhou</p>
+            <p class="se-tags"><span class="se-tag">蜕变测试</span><span class="se-tag">综述</span><span class="se-tag">测试预言</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>回顾蜕变测试的发展，讨论蜕变关系识别、与其他测试技术结合等挑战，以及在调试、证明和机器学习等领域的应用。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它由蜕变测试的早期提出者参与撰写，适合了解这一方向的问题和后续扩展。</p>
+          </article>
+          <article class="se-entry" data-cat="symbolic" data-year="2018" data-award="0" data-q="qsym: a practical concolic execution engine tailored for hybrid fuzzing insu yun, sangho lee, meng xu, yeongjin jang, taesoo kim usenix security 2018 符号执行与混合测试 2018 提出 qsym，通过动态二进制翻译直接在本地执行中收集约束，去掉中间指令翻译和快照等开销，并放宽对求解的要求以配合模糊测试。 它降低了混合执行的性能开销，使混合模糊测试在实际中更可用。 qsym 混合模糊测试 混合执行">
+            <div class="se-badges">
+              <span class="se-badge">2018</span>
+              <span class="se-badge">USENIX Security 2018</span>
+              <span class="se-badge">符号执行与混合测试</span>
+            </div>
+            <p class="se-title"><a href="https://www.usenix.org/conference/usenixsecurity18/presentation/yun" rel="noreferrer">QSYM: A Practical Concolic Execution Engine Tailored for Hybrid Fuzzing</a></p>
+            <p class="se-authors">Insu Yun, Sangho Lee, Meng Xu, Yeongjin Jang, Taesoo Kim</p>
+            <p class="se-tags"><span class="se-tag">QSYM</span><span class="se-tag">混合模糊测试</span><span class="se-tag">混合执行</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 QSYM，通过动态二进制翻译直接在本地执行中收集约束，去掉中间指令翻译和快照等开销，并放宽对求解的要求以配合模糊测试。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它降低了混合执行的性能开销，使混合模糊测试在实际中更可用。</p>
+          </article>
+          <article class="se-entry" data-cat="mutation" data-year="2018" data-award="0" data-q="state of mutation testing at google goran petrović, marko ivanković icse seip 2018 变异测试 2018 介绍 google 在代码评审流程中使用变异测试的做法，只对代码变更部分生成少量变异体，并把存活的变异体作为评审反馈展示给开发者。 它说明通过限制范围和结合评审流程，变异测试可以在大型工业代码库中落地。 变异测试 google 代码评审">
+            <div class="se-badges">
+              <span class="se-badge">2018</span>
+              <span class="se-badge">ICSE SEIP 2018</span>
+              <span class="se-badge">变异测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3183519.3183521" rel="noreferrer">State of Mutation Testing at Google</a></p>
+            <p class="se-authors">Goran Petrović, Marko Ivanković</p>
+            <p class="se-tags"><span class="se-tag">变异测试</span><span class="se-tag">Google</span><span class="se-tag">代码评审</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 Google 在代码评审流程中使用变异测试的做法，只对代码变更部分生成少量变异体，并把存活的变异体作为评审反馈展示给开发者。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它说明通过限制范围和结合评审流程，变异测试可以在大型工业代码库中落地。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2017">
+          <h3 class="se-year-h"><span>2017</span><span class="se-year-n">2 篇</span></h3>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2017" data-award="0" data-q="directed greybox fuzzing marcel böhme, van-thuan pham, manh-dung nguyen, abhik roychoudhury ccs 2017 基于性质的测试与模糊测试 2017 提出定向灰盒模糊测试 aflgo，用种子到目标代码位置的距离来分配能量，让测试集中到指定的可疑代码。 补丁测试和崩溃复现只关心特定位置，定向模糊测试比追求整体覆盖更合适。 定向模糊测试 补丁测试 aflgo">
+            <div class="se-badges">
+              <span class="se-badge">2017</span>
+              <span class="se-badge">CCS 2017</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/3133956.3134020" rel="noreferrer">Directed Greybox Fuzzing</a></p>
+            <p class="se-authors">Marcel Böhme, Van-Thuan Pham, Manh-Dung Nguyen, Abhik Roychoudhury</p>
+            <p class="se-tags"><span class="se-tag">定向模糊测试</span><span class="se-tag">补丁测试</span><span class="se-tag">AFLGo</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出定向灰盒模糊测试 AFLGo，用种子到目标代码位置的距离来分配能量，让测试集中到指定的可疑代码。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>补丁测试和崩溃复现只关心特定位置，定向模糊测试比追求整体覆盖更合适。</p>
+          </article>
+          <article class="se-entry" data-cat="regression-ci" data-year="2017" data-award="0" data-q="taming google-scale continuous testing atif memon, zebao gao, bao nguyen, sanjeev dhanda, eric nickell, rob siemborski, john micco icse seip 2017 回归测试、flaky test 与工业 ci 2017 介绍 google 的持续测试基础设施，分析大规模测试执行数据，讨论如何只运行受变更影响的测试，以及 flaky test 对结果的影响。 它给出了大型工业持续测试系统的规模数据和实际问题。 持续测试 google 测试选择">
+            <div class="se-badges">
+              <span class="se-badge">2017</span>
+              <span class="se-badge">ICSE SEIP 2017</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/icse-seip.2017.16" rel="noreferrer">Taming Google-Scale Continuous Testing</a></p>
+            <p class="se-authors">Atif Memon, Zebao Gao, Bao Nguyen, Sanjeev Dhanda, Eric Nickell, Rob Siemborski, John Micco</p>
+            <p class="se-tags"><span class="se-tag">持续测试</span><span class="se-tag">Google</span><span class="se-tag">测试选择</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 Google 的持续测试基础设施，分析大规模测试执行数据，讨论如何只运行受变更影响的测试，以及 flaky test 对结果的影响。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它给出了大型工业持续测试系统的规模数据和实际问题。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2016">
+          <h3 class="se-year-h"><span>2016</span><span class="se-year-n">2 篇</span></h3>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2016" data-award="0" data-q="coverage-based greybox fuzzing as markov chain marcel böhme, van-thuan pham, abhik roychoudhury ccs 2016 基于性质的测试与模糊测试 2016 把覆盖率导向的灰盒模糊测试建模为马尔可夫链，提出 aflfast，把更多变异机会分给能到达低频路径的种子。 它改进了 afl 的种子调度策略，说明调度本身就能明显提升发现路径和缺陷的速度。 aflfast 灰盒模糊测试 能量调度">
+            <div class="se-badges">
+              <span class="se-badge">2016</span>
+              <span class="se-badge">CCS 2016</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2976749.2978428" rel="noreferrer">Coverage-based Greybox Fuzzing as Markov Chain</a></p>
+            <p class="se-authors">Marcel Böhme, Van-Thuan Pham, Abhik Roychoudhury</p>
+            <p class="se-tags"><span class="se-tag">AFLFast</span><span class="se-tag">灰盒模糊测试</span><span class="se-tag">能量调度</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>把覆盖率导向的灰盒模糊测试建模为马尔可夫链，提出 AFLFast，把更多变异机会分给能到达低频路径的种子。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它改进了 AFL 的种子调度策略，说明调度本身就能明显提升发现路径和缺陷的速度。</p>
+          </article>
+          <article class="se-entry" data-cat="symbolic" data-year="2016" data-award="0" data-q="driller: augmenting fuzzing through selective symbolic execution nick stephens, john grosen, christopher salls, andrew dutcher, ruoyu wang, jacopo corbetta, yan shoshitaishvili, christopher kruegel, giovanni vigna ndss 2016 符号执行与混合测试 2016 提出 driller，平时用模糊测试快速探索，当覆盖率停滞时再用选择性符号执行求解难以通过的条件，生成新输入交回模糊测试。 它是混合模糊测试的代表工作，让两种方法各自处理擅长的部分。 driller 混合模糊测试 选择性符号执行">
+            <div class="se-badges">
+              <span class="se-badge">2016</span>
+              <span class="se-badge">NDSS 2016</span>
+              <span class="se-badge">符号执行与混合测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.14722/ndss.2016.23368" rel="noreferrer">Driller: Augmenting Fuzzing Through Selective Symbolic Execution</a></p>
+            <p class="se-authors">Nick Stephens, John Grosen, Christopher Salls, Andrew Dutcher, Ruoyu Wang, Jacopo Corbetta, Yan Shoshitaishvili, Christopher Kruegel, Giovanni Vigna</p>
+            <p class="se-tags"><span class="se-tag">Driller</span><span class="se-tag">混合模糊测试</span><span class="se-tag">选择性符号执行</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 Driller，平时用模糊测试快速探索，当覆盖率停滞时再用选择性符号执行求解难以通过的条件，生成新输入交回模糊测试。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它是混合模糊测试的代表工作，让两种方法各自处理擅长的部分。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2015">
+          <h3 class="se-year-h"><span>2015</span><span class="se-year-n">2 篇</span></h3>
+          <article class="se-entry" data-cat="formal-ai" data-year="2015" data-award="0" data-q="how amazon web services uses formal methods chris newcombe, tim rath, fan zhang, bogdan munteanu, marc brooker, michael deardeuff communications of the acm 形式化验证与 ai/agent 时代测试 2015 介绍 aws 在 s3、dynamodb 等系统的设计中使用 tla+ 的经验，通过模型检验发现设计中的并发缺陷，并讨论工程师学习和使用的情况。 它说明形式化规格和模型检验可以在工业分布式系统的设计阶段发挥作用。 tla+ aws 分布式系统 工业实践">
+            <div class="se-badges">
+              <span class="se-badge">2015</span>
+              <span class="se-badge">Communications of the ACM</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2699417" rel="noreferrer">How Amazon Web Services Uses Formal Methods</a></p>
+            <p class="se-authors">Chris Newcombe, Tim Rath, Fan Zhang, Bogdan Munteanu, Marc Brooker, Michael Deardeuff</p>
+            <p class="se-tags"><span class="se-tag">TLA+</span><span class="se-tag">AWS</span><span class="se-tag">分布式系统</span><span class="se-tag">工业实践</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 AWS 在 S3、DynamoDB 等系统的设计中使用 TLA+ 的经验，通过模型检验发现设计中的并发缺陷，并讨论工程师学习和使用的情况。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它说明形式化规格和模型检验可以在工业分布式系统的设计阶段发挥作用。</p>
+          </article>
+          <article class="se-entry" data-cat="foundations" data-year="2015" data-award="0" data-q="the oracle problem in software testing: a survey earl t. barr, mark harman, phil mcminn, muzammil shahbaz, shin yoo ieee transactions on software engineering 测试基础与自动生成 2015 系统梳理测试预言问题的研究，包括规格说明预言、隐式预言、人工预言，以及蜕变测试等缓解办法。 它把判断输出对不对这个问题单独拎出来整理，是理解各类测试方法为何存在的入口。 测试预言 综述 蜕变测试">
+            <div class="se-badges">
+              <span class="se-badge">2015</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">测试基础与自动生成</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/tse.2014.2372785" rel="noreferrer">The Oracle Problem in Software Testing: A Survey</a></p>
+            <p class="se-authors">Earl T. Barr, Mark Harman, Phil McMinn, Muzammil Shahbaz, Shin Yoo</p>
+            <p class="se-tags"><span class="se-tag">测试预言</span><span class="se-tag">综述</span><span class="se-tag">蜕变测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>系统梳理测试预言问题的研究，包括规格说明预言、隐式预言、人工预言，以及蜕变测试等缓解办法。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把判断输出对不对这个问题单独拎出来整理，是理解各类测试方法为何存在的入口。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2014">
+          <h3 class="se-year-h"><span>2014</span><span class="se-year-n">6 篇</span></h3>
+          <article class="se-entry" data-cat="regression-ci" data-year="2014" data-award="0" data-q="an empirical analysis of flaky tests qingzhou luo, farah hariri, lamyaa eloussi, darko marinov fse 2014 回归测试、flaky test 与工业 ci 2014 分析开源项目中修复 flaky test 的提交，归纳出异步等待、并发、测试顺序依赖等常见原因，以及常见的修复方式。 它是较早系统研究 flaky test 成因的实证工作，为后续检测和修复研究提供了分类基础。 flaky test 实证研究 根因分析">
+            <div class="se-badges">
+              <span class="se-badge">2014</span>
+              <span class="se-badge">FSE 2014</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2635868.2635920" rel="noreferrer">An Empirical Analysis of Flaky Tests</a></p>
+            <p class="se-authors">Qingzhou Luo, Farah Hariri, Lamyaa Eloussi, Darko Marinov</p>
+            <p class="se-tags"><span class="se-tag">Flaky Test</span><span class="se-tag">实证研究</span><span class="se-tag">根因分析</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>分析开源项目中修复 flaky test 的提交，归纳出异步等待、并发、测试顺序依赖等常见原因，以及常见的修复方式。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它是较早系统研究 flaky test 成因的实证工作，为后续检测和修复研究提供了分类基础。</p>
+          </article>
+          <article class="se-entry" data-cat="mutation" data-year="2014" data-award="1" data-q="are mutants a valid substitute for real faults in software testing? rené just, darioush jalali, laura inozemtseva, michael d. ernst, reid holmes, gordon fraser fse 2014 变异测试 2014 用 defects4j 中的真实缺陷，检验变异得分与真实缺陷检测率之间的关系，并与覆盖率指标比较。 它用真实缺陷数据支持变异得分作为测试有效性指标，是变异测试实证研究的重要依据。 变异体 真实缺陷 defects4j fse test of time award 2024">
+            <div class="se-badges">
+              <span class="se-badge">2014</span>
+              <span class="se-badge">FSE 2014</span>
+              <span class="se-badge">变异测试</span>
+              <span class="se-badge strong">FSE Test of Time Award 2024</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2635868.2635929" rel="noreferrer">Are Mutants a Valid Substitute for Real Faults in Software Testing?</a></p>
+            <p class="se-authors">René Just, Darioush Jalali, Laura Inozemtseva, Michael D. Ernst, Reid Holmes, Gordon Fraser</p>
+            <p class="se-tags"><span class="se-tag">变异体</span><span class="se-tag">真实缺陷</span><span class="se-tag">Defects4J</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>用 Defects4J 中的真实缺陷，检验变异得分与真实缺陷检测率之间的关系，并与覆盖率指标比较。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它用真实缺陷数据支持变异得分作为测试有效性指标，是变异测试实证研究的重要依据。</p>
+          </article>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="2014" data-award="0" data-q="compiler validation via equivalence modulo inputs vu le, mehrdad afshari, zhendong su pldi 2014 差分测试与蜕变测试 2014 提出等价模输入方法，对一个已有程序删改在给定输入下不会执行或没有影响的代码，得到在该输入下等价的程序，再检查编译结果是否一致。 它不需要多个编译器互相比对，只用一个编译器就能发现优化相关的错误。 emi 编译器测试 蜕变测试">
+            <div class="se-badges">
+              <span class="se-badge">2014</span>
+              <span class="se-badge">PLDI 2014</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2594291.2594334" rel="noreferrer">Compiler Validation via Equivalence Modulo Inputs</a></p>
+            <p class="se-authors">Vu Le, Mehrdad Afshari, Zhendong Su</p>
+            <p class="se-tags"><span class="se-tag">EMI</span><span class="se-tag">编译器测试</span><span class="se-tag">蜕变测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出等价模输入方法，对一个已有程序删改在给定输入下不会执行或没有影响的代码，得到在该输入下等价的程序，再检查编译结果是否一致。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它不需要多个编译器互相比对，只用一个编译器就能发现优化相关的错误。</p>
+          </article>
+          <article class="se-entry" data-cat="foundations" data-year="2014" data-award="1" data-q="coverage is not strongly correlated with test suite effectiveness laura inozemtseva, reid holmes icse 2014 测试基础与自动生成 2014 在控制测试套件规模后，测量语句、分支等覆盖率与发现缺陷能力之间的相关性，发现相关性并不强。 它提醒大家覆盖率高不等于测试有效，评估测试质量需要看断言和能否发现真实缺陷。 覆盖率 测试有效性 实证研究 icse most influential paper 2024">
+            <div class="se-badges">
+              <span class="se-badge">2014</span>
+              <span class="se-badge">ICSE 2014</span>
+              <span class="se-badge">测试基础与自动生成</span>
+              <span class="se-badge strong">ICSE Most Influential Paper 2024</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2568225.2568271" rel="noreferrer">Coverage Is Not Strongly Correlated with Test Suite Effectiveness</a></p>
+            <p class="se-authors">Laura Inozemtseva, Reid Holmes</p>
+            <p class="se-tags"><span class="se-tag">覆盖率</span><span class="se-tag">测试有效性</span><span class="se-tag">实证研究</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>在控制测试套件规模后，测量语句、分支等覆盖率与发现缺陷能力之间的相关性，发现相关性并不强。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它提醒大家覆盖率高不等于测试有效，评估测试质量需要看断言和能否发现真实缺陷。</p>
+          </article>
+          <article class="se-entry" data-cat="foundations" data-year="2014" data-award="1" data-q="defects4j: a database of existing faults to enable controlled testing studies for java programs rené just, darioush jalali, michael d. ernst issta 2014 测试基础与自动生成 2014 收集多个 java 开源项目中已修复的真实缺陷，提供可复现的缺陷版本、修复版本和配套测试。 defects4j 成为评估测试生成、缺陷定位和自动修复方法的标准数据集。 defects4j 真实缺陷 基准数据集 issta impact paper award 2024">
+            <div class="se-badges">
+              <span class="se-badge">2014</span>
+              <span class="se-badge">ISSTA 2014</span>
+              <span class="se-badge">测试基础与自动生成</span>
+              <span class="se-badge strong">ISSTA Impact Paper Award 2024</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2610384.2628055" rel="noreferrer">Defects4J: A Database of Existing Faults to Enable Controlled Testing Studies for Java Programs</a></p>
+            <p class="se-authors">René Just, Darioush Jalali, Michael D. Ernst</p>
+            <p class="se-tags"><span class="se-tag">Defects4J</span><span class="se-tag">真实缺陷</span><span class="se-tag">基准数据集</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>收集多个 Java 开源项目中已修复的真实缺陷，提供可复现的缺陷版本、修复版本和配套测试。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>Defects4J 成为评估测试生成、缺陷定位和自动修复方法的标准数据集。</p>
+          </article>
+          <article class="se-entry" data-cat="regression-ci" data-year="2014" data-award="0" data-q="techniques for improving regression testing in continuous integration development environments sebastian elbaum, gregg rothermel, john penix fse 2014 回归测试、flaky test 与工业 ci 2014 结合 google 持续集成环境的数据，研究在频繁提交的情况下如何选择和排序回归测试，并考虑测试执行成本和反馈延迟。 它把回归测试研究放到持续集成的实际约束下，关注开发者多快能拿到结果。 持续集成 回归测试选择 google">
+            <div class="se-badges">
+              <span class="se-badge">2014</span>
+              <span class="se-badge">FSE 2014</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2635868.2635910" rel="noreferrer">Techniques for Improving Regression Testing in Continuous Integration Development Environments</a></p>
+            <p class="se-authors">Sebastian Elbaum, Gregg Rothermel, John Penix</p>
+            <p class="se-tags"><span class="se-tag">持续集成</span><span class="se-tag">回归测试选择</span><span class="se-tag">Google</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>结合 Google 持续集成环境的数据，研究在频繁提交的情况下如何选择和排序回归测试，并考虑测试执行成本和反馈延迟。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把回归测试研究放到持续集成的实际约束下，关注开发者多快能拿到结果。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2013">
+          <h3 class="se-year-h"><span>2013</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="symbolic" data-year="2013" data-award="0" data-q="symbolic execution for software testing: three decades later cristian cadar, koushik sen communications of the acm 符号执行与混合测试 2013 回顾符号执行三十多年的发展，讨论路径爆炸、约束求解、环境建模等主要挑战以及应对方法。 这是了解符号执行现状和难点的简明综述。 符号执行 综述 路径爆炸">
+            <div class="se-badges">
+              <span class="se-badge">2013</span>
+              <span class="se-badge">Communications of the ACM</span>
+              <span class="se-badge">符号执行与混合测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2408776.2408795" rel="noreferrer">Symbolic Execution for Software Testing: Three Decades Later</a></p>
+            <p class="se-authors">Cristian Cadar, Koushik Sen</p>
+            <p class="se-tags"><span class="se-tag">符号执行</span><span class="se-tag">综述</span><span class="se-tag">路径爆炸</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>回顾符号执行三十多年的发展，讨论路径爆炸、约束求解、环境建模等主要挑战以及应对方法。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>这是了解符号执行现状和难点的简明综述。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2012">
+          <h3 class="se-year-h"><span>2012</span><span class="se-year-n">3 篇</span></h3>
+          <article class="se-entry" data-cat="symbolic" data-year="2012" data-award="1" data-q="automated concolic testing of smartphone apps saswat anand, mayur naik, mary jean harrold, hongseok yang fse 2012 符号执行与混合测试 2012 将混合测试用于 android 应用，生成事件序列，并处理 gui 事件和应用框架带来的路径约束。 它展示了混合测试可以扩展到事件驱动的移动应用。 混合测试 android 事件序列 fse test of time award 2022">
+            <div class="se-badges">
+              <span class="se-badge">2012</span>
+              <span class="se-badge">FSE 2012</span>
+              <span class="se-badge">符号执行与混合测试</span>
+              <span class="se-badge strong">FSE Test of Time Award 2022</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2393596.2393666" rel="noreferrer">Automated Concolic Testing of Smartphone Apps</a></p>
+            <p class="se-authors">Saswat Anand, Mayur Naik, Mary Jean Harrold, Hongseok Yang</p>
+            <p class="se-tags"><span class="se-tag">混合测试</span><span class="se-tag">Android</span><span class="se-tag">事件序列</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>将混合测试用于 Android 应用，生成事件序列，并处理 GUI 事件和应用框架带来的路径约束。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它展示了混合测试可以扩展到事件驱动的移动应用。</p>
+          </article>
+          <article class="se-entry" data-cat="symbolic" data-year="2012" data-award="1" data-q="probabilistic symbolic execution jaco geldenhuys, matthew b. dwyer, willem visser issta 2012 符号执行与混合测试 2012 提出概率符号执行，在符号执行得到的路径条件上计算路径被执行的概率，用于估计可靠性或分析信息泄露。 它把符号执行从找路径扩展到量化路径发生的可能性。 概率符号执行 路径概率 可靠性 issta impact paper award 2022">
+            <div class="se-badges">
+              <span class="se-badge">2012</span>
+              <span class="se-badge">ISSTA 2012</span>
+              <span class="se-badge">符号执行与混合测试</span>
+              <span class="se-badge strong">ISSTA Impact Paper Award 2022</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2338965.2336773" rel="noreferrer">Probabilistic Symbolic Execution</a></p>
+            <p class="se-authors">Jaco Geldenhuys, Matthew B. Dwyer, Willem Visser</p>
+            <p class="se-tags"><span class="se-tag">概率符号执行</span><span class="se-tag">路径概率</span><span class="se-tag">可靠性</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出概率符号执行，在符号执行得到的路径条件上计算路径被执行的概率，用于估计可靠性或分析信息泄露。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把符号执行从找路径扩展到量化路径发生的可能性。</p>
+          </article>
+          <article class="se-entry" data-cat="regression-ci" data-year="2012" data-award="0" data-q="regression testing minimization, selection and prioritization: a survey s. yoo, m. harman software testing, verification and reliability 回归测试、flaky test 与工业 ci 2012 综述回归测试中的三类技术，测试套件缩减、回归测试选择和测试用例优先级排序，比较它们的目标和适用条件。 它把回归测试的三类优化问题放在一起梳理，是这一方向的常用综述。 回归测试 综述 测试缩减">
+            <div class="se-badges">
+              <span class="se-badge">2012</span>
+              <span class="se-badge">Software Testing, Verification and Reliability</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1002/stvr.430" rel="noreferrer">Regression Testing Minimization, Selection and Prioritization: A Survey</a></p>
+            <p class="se-authors">S. Yoo, M. Harman</p>
+            <p class="se-tags"><span class="se-tag">回归测试</span><span class="se-tag">综述</span><span class="se-tag">测试缩减</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>综述回归测试中的三类技术，测试套件缩减、回归测试选择和测试用例优先级排序，比较它们的目标和适用条件。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把回归测试的三类优化问题放在一起梳理，是这一方向的常用综述。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2011">
+          <h3 class="se-year-h"><span>2011</span><span class="se-year-n">4 篇</span></h3>
+          <article class="se-entry" data-cat="mutation" data-year="2011" data-award="0" data-q="an analysis and survey of the development of mutation testing yue jia, mark harman ieee transactions on software engineering 变异测试 2011 梳理变异测试从提出到当时的发展，包括变异算子、降低成本的方法、等价变异体问题以及在不同语言和场景中的应用。 这是了解变异测试研究全貌的常用综述。 变异测试 综述 等价变异体">
+            <div class="se-badges">
+              <span class="se-badge">2011</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">变异测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/tse.2010.62" rel="noreferrer">An Analysis and Survey of the Development of Mutation Testing</a></p>
+            <p class="se-authors">Yue Jia, Mark Harman</p>
+            <p class="se-tags"><span class="se-tag">变异测试</span><span class="se-tag">综述</span><span class="se-tag">等价变异体</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>梳理变异测试从提出到当时的发展，包括变异算子、降低成本的方法、等价变异体问题以及在不同语言和场景中的应用。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>这是了解变异测试研究全貌的常用综述。</p>
+          </article>
+          <article class="se-entry" data-cat="foundations" data-year="2011" data-award="1" data-q="evosuite: automatic test suite generation for object-oriented software gordon fraser, andrea arcuri esec/fse 2011 测试基础与自动生成 2011 介绍 evosuite 工具，用遗传算法为 java 类自动生成带断言的 junit 测试套件，以覆盖率为优化目标。 evosuite 成为自动单元测试生成研究中最常用的工具和比较基线之一。 evosuite 搜索式测试 java acm sigsoft impact paper award 2023">
+            <div class="se-badges">
+              <span class="se-badge">2011</span>
+              <span class="se-badge">ESEC/FSE 2011</span>
+              <span class="se-badge">测试基础与自动生成</span>
+              <span class="se-badge strong">ACM SIGSOFT Impact Paper Award 2023</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/2025113.2025179" rel="noreferrer">EvoSuite: Automatic Test Suite Generation for Object-Oriented Software</a></p>
+            <p class="se-authors">Gordon Fraser, Andrea Arcuri</p>
+            <p class="se-tags"><span class="se-tag">EvoSuite</span><span class="se-tag">搜索式测试</span><span class="se-tag">Java</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 EvoSuite 工具，用遗传算法为 Java 类自动生成带断言的 JUnit 测试套件，以覆盖率为优化目标。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>EvoSuite 成为自动单元测试生成研究中最常用的工具和比较基线之一。</p>
+          </article>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="2011" data-award="0" data-q="finding and understanding bugs in c compilers xuejun yang, yang chen, eric eide, john regehr pldi 2011 差分测试与蜕变测试 2011 提出 csmith，随机生成没有未定义行为的 c 程序，交给不同编译器和优化级别编译运行，通过比较输出找出编译器错误。 它在 gcc 和 llvm 中找出了大量缺陷，成为编译器随机差分测试的代表工作。 csmith 差分测试 编译器测试">
+            <div class="se-badges">
+              <span class="se-badge">2011</span>
+              <span class="se-badge">PLDI 2011</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1993498.1993532" rel="noreferrer">Finding and Understanding Bugs in C Compilers</a></p>
+            <p class="se-authors">Xuejun Yang, Yang Chen, Eric Eide, John Regehr</p>
+            <p class="se-tags"><span class="se-tag">Csmith</span><span class="se-tag">差分测试</span><span class="se-tag">编译器测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 Csmith，随机生成没有未定义行为的 C 程序，交给不同编译器和优化级别编译运行，通过比较输出找出编译器错误。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它在 GCC 和 LLVM 中找出了大量缺陷，成为编译器随机差分测试的代表工作。</p>
+          </article>
+          <article class="se-entry" data-cat="symbolic" data-year="2011" data-award="0" data-q="s2e: a platform for in-vivo multi-path analysis of software systems vitaly chipounov, volodymyr kuznetsov, george candea asplos 2011 符号执行与混合测试 2011 提出 s2e，在虚拟机中对整个软件栈做选择性符号执行，只符号化关心的部分，其余部分具体执行，从而分析真实环境下的系统软件。 它让符号执行可以用于包含库、驱动和内核的完整系统，而不需要为环境写模型。 s2e 选择性符号执行 系统软件">
+            <div class="se-badges">
+              <span class="se-badge">2011</span>
+              <span class="se-badge">ASPLOS 2011</span>
+              <span class="se-badge">符号执行与混合测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1961296.1950396" rel="noreferrer">S2E: A Platform for In-Vivo Multi-Path Analysis of Software Systems</a></p>
+            <p class="se-authors">Vitaly Chipounov, Volodymyr Kuznetsov, George Candea</p>
+            <p class="se-tags"><span class="se-tag">S2E</span><span class="se-tag">选择性符号执行</span><span class="se-tag">系统软件</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 S2E，在虚拟机中对整个软件栈做选择性符号执行，只符号化关心的部分，其余部分具体执行，从而分析真实环境下的系统软件。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它让符号执行可以用于包含库、驱动和内核的完整系统，而不需要为环境写模型。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2010">
+          <h3 class="se-year-h"><span>2010</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="mutation" data-year="2010" data-award="1" data-q="mutation-driven generation of unit tests and oracles gordon fraser, andreas zeller issta 2010 变异测试 2010 提出 μtest，以杀死变异体为目标生成单元测试，并挑选能区分原程序和变异体的断言，减少需要人工检查的断言数量。 它把变异测试用于指导测试和断言的生成，而不只是评估测试。 μtest 变异测试 断言生成 issta impact paper award 2020">
+            <div class="se-badges">
+              <span class="se-badge">2010</span>
+              <span class="se-badge">ISSTA 2010</span>
+              <span class="se-badge">变异测试</span>
+              <span class="se-badge strong">ISSTA Impact Paper Award 2020</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1831708.1831728" rel="noreferrer">Mutation-Driven Generation of Unit Tests and Oracles</a></p>
+            <p class="se-authors">Gordon Fraser, Andreas Zeller</p>
+            <p class="se-tags"><span class="se-tag">μTEST</span><span class="se-tag">变异测试</span><span class="se-tag">断言生成</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 μTEST，以杀死变异体为目标生成单元测试，并挑选能区分原程序和变异体的断言，减少需要人工检查的断言数量。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把变异测试用于指导测试和断言的生成，而不只是评估测试。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2009">
+          <h3 class="se-year-h"><span>2009</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="formal-ai" data-year="2009" data-award="0" data-q="formal verification of a realistic compiler xavier leroy communications of the acm 形式化验证与 ai/agent 时代测试 2009 介绍 compcert，一个用 coq 证明了语义保持的 c 编译器，说明编译后的代码与源程序行为一致。 它证明了经过形式化验证的编译器可以用于真实语言，也减少了编译器本身引入错误的可能。 compcert 形式化验证 编译器">
+            <div class="se-badges">
+              <span class="se-badge">2009</span>
+              <span class="se-badge">Communications of the ACM</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1538788.1538814" rel="noreferrer">Formal Verification of a Realistic Compiler</a></p>
+            <p class="se-authors">Xavier Leroy</p>
+            <p class="se-tags"><span class="se-tag">CompCert</span><span class="se-tag">形式化验证</span><span class="se-tag">编译器</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍 CompCert，一个用 Coq 证明了语义保持的 C 编译器，说明编译后的代码与源程序行为一致。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它证明了经过形式化验证的编译器可以用于真实语言，也减少了编译器本身引入错误的可能。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2008">
+          <h3 class="se-year-h"><span>2008</span><span class="se-year-n">3 篇</span></h3>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2008" data-award="0" data-q="automated whitebox fuzz testing patrice godefroid, michael y. levin, david molnar ndss 2008 基于性质的测试与模糊测试 2008 提出 sage，在 x86 指令层面记录程序执行，符号化收集路径约束，逐个取反求解，生成能走新路径的输入文件。 白盒模糊测试在 windows 程序中找到了黑盒模糊测试漏掉的漏洞，微软后来把它用于上线前的安全测试。 sage 白盒模糊测试 动态符号执行">
+            <div class="se-badges">
+              <span class="se-badge">2008</span>
+              <span class="se-badge">NDSS 2008</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://www.ndss-symposium.org/ndss2008/automated-whitebox-fuzz-testing/" rel="noreferrer">Automated Whitebox Fuzz Testing</a></p>
+            <p class="se-authors">Patrice Godefroid, Michael Y. Levin, David Molnar</p>
+            <p class="se-tags"><span class="se-tag">SAGE</span><span class="se-tag">白盒模糊测试</span><span class="se-tag">动态符号执行</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 SAGE，在 x86 指令层面记录程序执行，符号化收集路径约束，逐个取反求解，生成能走新路径的输入文件。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>白盒模糊测试在 Windows 程序中找到了黑盒模糊测试漏掉的漏洞，微软后来把它用于上线前的安全测试。</p>
+          </article>
+          <article class="se-entry" data-cat="symbolic" data-year="2008" data-award="1" data-q="differential symbolic execution suzette person, matthew b. dwyer, sebastian elbaum, corina s. păsăreanu fse 2008 符号执行与混合测试 2008 提出差分符号执行，对程序修改前后的版本做符号执行并比较路径行为，找出修改实际影响了哪些行为。 它把符号执行用于分析代码变更的影响，服务于回归测试。 差分符号执行 程序变更 回归测试 fse test of time award 2018">
+            <div class="se-badges">
+              <span class="se-badge">2008</span>
+              <span class="se-badge">FSE 2008</span>
+              <span class="se-badge">符号执行与混合测试</span>
+              <span class="se-badge strong">FSE Test of Time Award 2018</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1453101.1453131" rel="noreferrer">Differential Symbolic Execution</a></p>
+            <p class="se-authors">Suzette Person, Matthew B. Dwyer, Sebastian Elbaum, Corina S. Păsăreanu</p>
+            <p class="se-tags"><span class="se-tag">差分符号执行</span><span class="se-tag">程序变更</span><span class="se-tag">回归测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出差分符号执行，对程序修改前后的版本做符号执行并比较路径行为，找出修改实际影响了哪些行为。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把符号执行用于分析代码变更的影响，服务于回归测试。</p>
+          </article>
+          <article class="se-entry" data-cat="symbolic" data-year="2008" data-award="0" data-q="klee: unassisted and automatic generation of high-coverage tests for complex systems programs cristian cadar, daniel dunbar, dawson engler osdi 2008 符号执行与混合测试 2008 提出 klee，在 llvm 中间代码上做符号执行，通过紧凑的状态表示和查询优化，为 gnu coreutils 等系统程序生成高覆盖率测试，并找出真实缺陷。 klee 成为符号执行研究和教学中最常用的开源工具之一。 klee 符号执行 高覆盖率">
+            <div class="se-badges">
+              <span class="se-badge">2008</span>
+              <span class="se-badge">OSDI 2008</span>
+              <span class="se-badge">符号执行与混合测试</span>
+            </div>
+            <p class="se-title"><a href="https://www.usenix.org/conference/osdi-08/klee-unassisted-and-automatic-generation-high-coverage-tests-complex-systems" rel="noreferrer">KLEE: Unassisted and Automatic Generation of High-Coverage Tests for Complex Systems Programs</a></p>
+            <p class="se-authors">Cristian Cadar, Daniel Dunbar, Dawson Engler</p>
+            <p class="se-tags"><span class="se-tag">KLEE</span><span class="se-tag">符号执行</span><span class="se-tag">高覆盖率</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 KLEE，在 LLVM 中间代码上做符号执行，通过紧凑的状态表示和查询优化，为 GNU Coreutils 等系统程序生成高覆盖率测试，并找出真实缺陷。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>KLEE 成为符号执行研究和教学中最常用的开源工具之一。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2007">
+          <h3 class="se-year-h"><span>2007</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="2007" data-award="1" data-q="feedback-directed random test generation carlos pacheco, shuvendu k. lahiri, michael d. ernst, thomas ball icse 2007 测试基础与自动生成 2007 提出 randoop，随机拼接方法调用序列，并用之前执行的结果过滤掉冗余或非法的序列，同时把执行结果固化成回归断言。 反馈导向的随机测试能在很少人工投入下找出真实缺陷，成为 java 测试生成的常用基线。 randoop 随机测试 反馈导向 icse most influential paper 2017">
+            <div class="se-badges">
+              <span class="se-badge">2007</span>
+              <span class="se-badge">ICSE 2007</span>
+              <span class="se-badge">测试基础与自动生成</span>
+              <span class="se-badge strong">ICSE Most Influential Paper 2017</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/icse.2007.37" rel="noreferrer">Feedback-Directed Random Test Generation</a></p>
+            <p class="se-authors">Carlos Pacheco, Shuvendu K. Lahiri, Michael D. Ernst, Thomas Ball</p>
+            <p class="se-tags"><span class="se-tag">Randoop</span><span class="se-tag">随机测试</span><span class="se-tag">反馈导向</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 Randoop，随机拼接方法调用序列，并用之前执行的结果过滤掉冗余或非法的序列，同时把执行结果固化成回归断言。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>反馈导向的随机测试能在很少人工投入下找出真实缺陷，成为 Java 测试生成的常用基线。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2005">
+          <h3 class="se-year-h"><span>2005</span><span class="se-year-n">3 篇</span></h3>
+          <article class="se-entry" data-cat="symbolic" data-year="2005" data-award="1" data-q="cute: a concolic unit testing engine for c koushik sen, darko marinov, gul agha esec/fse 2005 符号执行与混合测试 2005 提出 cute，对 c 程序同时做具体执行和符号执行，并处理指针约束和动态数据结构，为单元测试生成输入。 concolic 这个说法由这条路线推广开来，它把混合测试扩展到带指针的 c 程序。 cute 混合测试 指针 acm sigsoft impact paper award 2019">
+            <div class="se-badges">
+              <span class="se-badge">2005</span>
+              <span class="se-badge">ESEC/FSE 2005</span>
+              <span class="se-badge">符号执行与混合测试</span>
+              <span class="se-badge strong">ACM SIGSOFT Impact Paper Award 2019</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1095430.1081750" rel="noreferrer">CUTE: A Concolic Unit Testing Engine for C</a></p>
+            <p class="se-authors">Koushik Sen, Darko Marinov, Gul Agha</p>
+            <p class="se-tags"><span class="se-tag">CUTE</span><span class="se-tag">混合测试</span><span class="se-tag">指针</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 CUTE，对 C 程序同时做具体执行和符号执行，并处理指针约束和动态数据结构，为单元测试生成输入。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>concolic 这个说法由这条路线推广开来，它把混合测试扩展到带指针的 C 程序。</p>
+          </article>
+          <article class="se-entry" data-cat="symbolic" data-year="2005" data-award="0" data-q="dart: directed automated random testing patrice godefroid, nils klarlund, koushik sen pldi 2005 符号执行与混合测试 2005 提出 dart，从随机输入开始具体执行程序，同时收集路径约束，对约束取反求解得到走新路径的输入，从而系统地遍历路径。 具体执行与符号执行结合的混合测试由此开始，缓解了纯符号执行处理外部环境调用的困难。 dart 混合测试 动态测试生成">
+            <div class="se-badges">
+              <span class="se-badge">2005</span>
+              <span class="se-badge">PLDI 2005</span>
+              <span class="se-badge">符号执行与混合测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1065010.1065036" rel="noreferrer">DART: Directed Automated Random Testing</a></p>
+            <p class="se-authors">Patrice Godefroid, Nils Klarlund, Koushik Sen</p>
+            <p class="se-tags"><span class="se-tag">DART</span><span class="se-tag">混合测试</span><span class="se-tag">动态测试生成</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 DART，从随机输入开始具体执行程序，同时收集路径约束，对约束取反求解得到走新路径的输入，从而系统地遍历路径。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>具体执行与符号执行结合的混合测试由此开始，缓解了纯符号执行处理外部环境调用的困难。</p>
+          </article>
+          <article class="se-entry" data-cat="mutation" data-year="2005" data-award="1" data-q="is mutation an appropriate tool for testing experiments? james h. andrews, lionel c. briand, yvan labiche icse 2005 变异测试 2005 比较变异体、人工植入缺陷和真实缺陷在评估测试方法时的表现，考察变异体能否代表真实缺陷。 它为用变异体做测试实验提供了实证依据。 变异体 真实缺陷 实验有效性 icse most influential paper 2015">
+            <div class="se-badges">
+              <span class="se-badge">2005</span>
+              <span class="se-badge">ICSE 2005</span>
+              <span class="se-badge">变异测试</span>
+              <span class="se-badge strong">ICSE Most Influential Paper 2015</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1062455.1062530" rel="noreferrer">Is Mutation an Appropriate Tool for Testing Experiments?</a></p>
+            <p class="se-authors">James H. Andrews, Lionel C. Briand, Yvan Labiche</p>
+            <p class="se-tags"><span class="se-tag">变异体</span><span class="se-tag">真实缺陷</span><span class="se-tag">实验有效性</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>比较变异体、人工植入缺陷和真实缺陷在评估测试方法时的表现，考察变异体能否代表真实缺陷。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它为用变异体做测试实验提供了实证依据。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2004">
+          <h3 class="se-year-h"><span>2004</span><span class="se-year-n">2 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="2004" data-award="0" data-q="search-based software test data generation: a survey phil mcminn software testing, verification and reliability 测试基础与自动生成 2004 综述用爬山法、遗传算法等搜索方法生成测试数据的工作，按结构测试、功能测试等目标分类。 搜索式测试生成后来的代表工具 evosuite 就建立在这条路线上。 搜索式测试 综述 测试数据生成">
+            <div class="se-badges">
+              <span class="se-badge">2004</span>
+              <span class="se-badge">Software Testing, Verification and Reliability</span>
+              <span class="se-badge">测试基础与自动生成</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1002/stvr.294" rel="noreferrer">Search-Based Software Test Data Generation: A Survey</a></p>
+            <p class="se-authors">Phil McMinn</p>
+            <p class="se-tags"><span class="se-tag">搜索式测试</span><span class="se-tag">综述</span><span class="se-tag">测试数据生成</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>综述用爬山法、遗传算法等搜索方法生成测试数据的工作，按结构测试、功能测试等目标分类。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>搜索式测试生成后来的代表工具 EvoSuite 就建立在这条路线上。</p>
+          </article>
+          <article class="se-entry" data-cat="symbolic" data-year="2004" data-award="1" data-q="test input generation with java pathfinder willem visser, corina s. păsăreanu, sarfraz khurshid issta 2004 符号执行与混合测试 2004 在 java pathfinder 模型检验器上加入符号执行，把具体执行和符号执行结合，为带复杂输入结构的 java 程序生成测试输入。 它把模型检验和符号执行结合起来用于测试生成。 java pathfinder 模型检验 符号执行 issta retrospective paper award 2018">
+            <div class="se-badges">
+              <span class="se-badge">2004</span>
+              <span class="se-badge">ISSTA 2004</span>
+              <span class="se-badge">符号执行与混合测试</span>
+              <span class="se-badge strong">ISSTA Retrospective Paper Award 2018</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/1007512.1007526" rel="noreferrer">Test Input Generation with Java PathFinder</a></p>
+            <p class="se-authors">Willem Visser, Corina S. Păsăreanu, Sarfraz Khurshid</p>
+            <p class="se-tags"><span class="se-tag">Java PathFinder</span><span class="se-tag">模型检验</span><span class="se-tag">符号执行</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>在 Java PathFinder 模型检验器上加入符号执行，把具体执行和符号执行结合，为带复杂输入结构的 Java 程序生成测试输入。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把模型检验和符号执行结合起来用于测试生成。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2002">
+          <h3 class="se-year-h"><span>2002</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="2002" data-award="1" data-q="korat: automated testing based on java predicates chandrasekhar boyapati, sarfraz khurshid, darko marinov issta 2002 测试基础与自动生成 2002 给定用 java 谓词写出的输入合法性条件，korat 在给定规模内穷举生成所有满足条件的结构，例如合法的红黑树，再拿来测试方法。 它解决了复杂结构输入难以随机生成的问题，生成的输入天然合法。 korat 结构化输入 有界穷举 acm sigsoft impact paper award 2012">
+            <div class="se-badges">
+              <span class="se-badge">2002</span>
+              <span class="se-badge">ISSTA 2002</span>
+              <span class="se-badge">测试基础与自动生成</span>
+              <span class="se-badge strong">ACM SIGSOFT Impact Paper Award 2012</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/566172.566191" rel="noreferrer">Korat: Automated Testing Based on Java Predicates</a></p>
+            <p class="se-authors">Chandrasekhar Boyapati, Sarfraz Khurshid, Darko Marinov</p>
+            <p class="se-tags"><span class="se-tag">Korat</span><span class="se-tag">结构化输入</span><span class="se-tag">有界穷举</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>给定用 Java 谓词写出的输入合法性条件，Korat 在给定规模内穷举生成所有满足条件的结构，例如合法的红黑树，再拿来测试方法。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它解决了复杂结构输入难以随机生成的问题，生成的输入天然合法。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2001">
+          <h3 class="se-year-h"><span>2001</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="regression-ci" data-year="2001" data-award="0" data-q="prioritizing test cases for regression testing gregg rothermel, roland h. untch, chengyun chu, mary jean harrold ieee transactions on software engineering 回归测试、flaky test 与工业 ci 2001 提出多种测试用例排序方法，例如按语句覆盖或分支覆盖排序，并实验比较它们让缺陷更早被发现的效果。 测试用例优先级排序成为回归测试中的一个独立问题，在测试时间有限时尤其有用。 测试用例优先级 回归测试 覆盖率">
+            <div class="se-badges">
+              <span class="se-badge">2001</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/32.962562" rel="noreferrer">Prioritizing Test Cases for Regression Testing</a></p>
+            <p class="se-authors">Gregg Rothermel, Roland H. Untch, Chengyun Chu, Mary Jean Harrold</p>
+            <p class="se-tags"><span class="se-tag">测试用例优先级</span><span class="se-tag">回归测试</span><span class="se-tag">覆盖率</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出多种测试用例排序方法，例如按语句覆盖或分支覆盖排序，并实验比较它们让缺陷更早被发现的效果。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>测试用例优先级排序成为回归测试中的一个独立问题，在测试时间有限时尤其有用。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="2000">
+          <h3 class="se-year-h"><span>2000</span><span class="se-year-n">2 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="2000" data-award="1" data-q="finding bugs with a constraint solver daniel jackson, mandana vaziri issta 2000 测试基础与自动生成 2000 用 alloy 描述程序的前置条件和后置条件，交给约束求解器找出违反规格的输入，再还原成具体测试用例。 把生成测试输入转成约束求解问题，是后来很多规格驱动测试工具的思路来源。 约束求解 alloy 测试生成 acm sigsoft impact paper award 2016">
+            <div class="se-badges">
+              <span class="se-badge">2000</span>
+              <span class="se-badge">ISSTA 2000</span>
+              <span class="se-badge">测试基础与自动生成</span>
+              <span class="se-badge strong">ACM SIGSOFT Impact Paper Award 2016</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/347324.383378" rel="noreferrer">Finding Bugs with a Constraint Solver</a></p>
+            <p class="se-authors">Daniel Jackson, Mandana Vaziri</p>
+            <p class="se-tags"><span class="se-tag">约束求解</span><span class="se-tag">Alloy</span><span class="se-tag">测试生成</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>用 Alloy 描述程序的前置条件和后置条件，交给约束求解器找出违反规格的输入，再还原成具体测试用例。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>把生成测试输入转成约束求解问题，是后来很多规格驱动测试工具的思路来源。</p>
+          </article>
+          <article class="se-entry" data-cat="pbt-fuzzing" data-year="2000" data-award="0" data-q="quickcheck: a lightweight tool for random testing of haskell programs koen claessen, john hughes icfp 2000 基于性质的测试与模糊测试 2000 提出 quickcheck，开发者写出程序应满足的性质，工具自动生成大量随机输入检查性质是否成立，失败时自动缩小出最小反例。 基于性质的测试由此普及，后来被移植到 erlang、python 等很多语言。 quickcheck 基于性质的测试 随机测试">
+            <div class="se-badges">
+              <span class="se-badge">2000</span>
+              <span class="se-badge">ICFP 2000</span>
+              <span class="se-badge">基于性质的测试与模糊测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/351240.351266" rel="noreferrer">QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs</a></p>
+            <p class="se-authors">Koen Claessen, John Hughes</p>
+            <p class="se-tags"><span class="se-tag">QuickCheck</span><span class="se-tag">基于性质的测试</span><span class="se-tag">随机测试</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 QuickCheck，开发者写出程序应满足的性质，工具自动生成大量随机输入检查性质是否成立，失败时自动缩小出最小反例。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>基于性质的测试由此普及，后来被移植到 Erlang、Python 等很多语言。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1999">
+          <h3 class="se-year-h"><span>1999</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="1999" data-award="1" data-q="dynamically discovering likely program invariants to support program evolution michael d. ernst, jake cockrell, william g. griswold, david notkin icse 1999 测试基础与自动生成 1999 提出 daikon，在程序运行时观察变量取值，推断出可能成立的不变式，例如某个变量始终大于零。 推断出的不变式可以作为候选断言和测试预言，也被用于理解程序行为。 daikon 动态不变式 测试预言 acm sigsoft impact paper award 2013">
+            <div class="se-badges">
+              <span class="se-badge">1999</span>
+              <span class="se-badge">ICSE 1999</span>
+              <span class="se-badge">测试基础与自动生成</span>
+              <span class="se-badge strong">ACM SIGSOFT Impact Paper Award 2013</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/302405.302467" rel="noreferrer">Dynamically Discovering Likely Program Invariants to Support Program Evolution</a></p>
+            <p class="se-authors">Michael D. Ernst, Jake Cockrell, William G. Griswold, David Notkin</p>
+            <p class="se-tags"><span class="se-tag">Daikon</span><span class="se-tag">动态不变式</span><span class="se-tag">测试预言</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出 Daikon，在程序运行时观察变量取值，推断出可能成立的不变式，例如某个变量始终大于零。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>推断出的不变式可以作为候选断言和测试预言，也被用于理解程序行为。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1998">
+          <h3 class="se-year-h"><span>1998</span><span class="se-year-n">2 篇</span></h3>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="1998" data-award="0" data-q="differential testing for software william m. mckeeman digital technical journal 差分测试与蜕变测试 1998 提出差分测试，把随机生成的输入交给多个可比的实现运行，结果不一致就说明至少有一个实现有问题。 差分测试为缺少标准答案的程序提供了一种实用的预言，常用于编译器和虚拟机测试。 差分测试 编译器 测试预言">
+            <div class="se-badges">
+              <span class="se-badge">1998</span>
+              <span class="se-badge">Digital Technical Journal</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://scholar.archive.org/fatcat/release/c555a21e-d303-436c-becd-fc25249f8ba5" rel="noreferrer">Differential Testing for Software</a></p>
+            <p class="se-authors">William M. McKeeman</p>
+            <p class="se-tags"><span class="se-tag">差分测试</span><span class="se-tag">编译器</span><span class="se-tag">测试预言</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出差分测试，把随机生成的输入交给多个可比的实现运行，结果不一致就说明至少有一个实现有问题。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>差分测试为缺少标准答案的程序提供了一种实用的预言，常用于编译器和虚拟机测试。</p>
+          </article>
+          <article class="se-entry" data-cat="differential-metamorphic" data-year="1998" data-award="0" data-q="metamorphic testing: a new approach for generating next test cases t. y. chen, s. c. cheung, s. m. yiu technical report hkust-cs98-01 差分测试与蜕变测试 1998 提出蜕变测试，利用程序多次执行之间应满足的关系来检查结果，例如输入按某种方式变换后输出应如何变化，从而在没有标准答案时也能发现错误。 蜕变关系成为解决测试预言问题的一条主要思路，后来被用于数值程序、编译器和机器学习系统。 蜕变测试 测试预言 蜕变关系">
+            <div class="se-badges">
+              <span class="se-badge">1998</span>
+              <span class="se-badge">Technical Report HKUST-CS98-01</span>
+              <span class="se-badge">差分测试与蜕变测试</span>
+            </div>
+            <p class="se-title"><a href="https://arxiv.org/abs/2002.12543" rel="noreferrer">Metamorphic Testing: A New Approach for Generating Next Test Cases</a></p>
+            <p class="se-authors">T. Y. Chen, S. C. Cheung, S. M. Yiu</p>
+            <p class="se-tags"><span class="se-tag">蜕变测试</span><span class="se-tag">测试预言</span><span class="se-tag">蜕变关系</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出蜕变测试，利用程序多次执行之间应满足的关系来检查结果，例如输入按某种方式变换后输出应如何变化，从而在没有标准答案时也能发现错误。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>蜕变关系成为解决测试预言问题的一条主要思路，后来被用于数值程序、编译器和机器学习系统。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1997">
+          <h3 class="se-year-h"><span>1997</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="regression-ci" data-year="1997" data-award="0" data-q="a safe, efficient regression test selection technique gregg rothermel, mary jean harrold acm transactions on software engineering and methodology 回归测试、flaky test 与工业 ci 1997 提出基于控制流图的回归测试选择技术，在修改后的程序上只选出可能受影响的测试，并保证不会漏掉能暴露缺陷的测试。 它给出了安全回归测试选择的经典算法，后续很多选择技术以它为基础。 回归测试选择 安全性 控制流图">
+            <div class="se-badges">
+              <span class="se-badge">1997</span>
+              <span class="se-badge">ACM Transactions on Software Engineering and Methodology</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/248233.248262" rel="noreferrer">A Safe, Efficient Regression Test Selection Technique</a></p>
+            <p class="se-authors">Gregg Rothermel, Mary Jean Harrold</p>
+            <p class="se-tags"><span class="se-tag">回归测试选择</span><span class="se-tag">安全性</span><span class="se-tag">控制流图</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出基于控制流图的回归测试选择技术，在修改后的程序上只选出可能受影响的测试，并保证不会漏掉能暴露缺陷的测试。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它给出了安全回归测试选择的经典算法，后续很多选择技术以它为基础。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1996">
+          <h3 class="se-year-h"><span>1996</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="mutation" data-year="1996" data-award="0" data-q="an experimental determination of sufficient mutant operators a. jefferson offutt, ammei lee, gregg rothermel, roland h. untch, christian zapf acm transactions on software engineering and methodology 变异测试 1996 通过实验寻找一组足够的变异算子，用较少的变异体达到接近全部变异算子的测试效果，从而降低变异测试成本。 选择性变异是让变异测试在实践中可用的关键一步。 变异算子 选择性变异 成本">
+            <div class="se-badges">
+              <span class="se-badge">1996</span>
+              <span class="se-badge">ACM Transactions on Software Engineering and Methodology</span>
+              <span class="se-badge">变异测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/227607.227610" rel="noreferrer">An Experimental Determination of Sufficient Mutant Operators</a></p>
+            <p class="se-authors">A. Jefferson Offutt, Ammei Lee, Gregg Rothermel, Roland H. Untch, Christian Zapf</p>
+            <p class="se-tags"><span class="se-tag">变异算子</span><span class="se-tag">选择性变异</span><span class="se-tag">成本</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>通过实验寻找一组足够的变异算子，用较少的变异体达到接近全部变异算子的测试效果，从而降低变异测试成本。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>选择性变异是让变异测试在实践中可用的关键一步。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1994">
+          <h3 class="se-year-h"><span>1994</span><span class="se-year-n">2 篇</span></h3>
+          <article class="se-entry" data-cat="regression-ci" data-year="1994" data-award="1" data-q="selecting tests and identifying test coverage requirements for modified software gregg rothermel, mary jean harrold issta 1994 回归测试、flaky test 与工业 ci 1994 提出根据程序修改前后的控制流图差异选择回归测试的方法，同时找出修改后需要补充覆盖的部分。 它是回归测试选择研究的早期代表工作。 回归测试选择 程序变更 覆盖要求 issta retrospective paper award 2020">
+            <div class="se-badges">
+              <span class="se-badge">1994</span>
+              <span class="se-badge">ISSTA 1994</span>
+              <span class="se-badge">回归测试、Flaky Test 与工业 CI</span>
+              <span class="se-badge strong">ISSTA Retrospective Paper Award 2020</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/186258.187171" rel="noreferrer">Selecting Tests and Identifying Test Coverage Requirements for Modified Software</a></p>
+            <p class="se-authors">Gregg Rothermel, Mary Jean Harrold</p>
+            <p class="se-tags"><span class="se-tag">回归测试选择</span><span class="se-tag">程序变更</span><span class="se-tag">覆盖要求</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出根据程序修改前后的控制流图差异选择回归测试的方法，同时找出修改后需要补充覆盖的部分。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它是回归测试选择研究的早期代表工作。</p>
+          </article>
+          <article class="se-entry" data-cat="formal-ai" data-year="1994" data-award="0" data-q="the temporal logic of actions leslie lamport acm transactions on programming languages and systems 形式化验证与 ai/agent 时代测试 1994 提出动作时序逻辑 tla，用状态和动作描述并发与分布式系统的行为，并支持逐步细化的规格说明。 tla 是后来 tla+ 规格语言的逻辑基础，tla+ 被用于检查分布式协议设计。 tla 时序逻辑 规格说明">
+            <div class="se-badges">
+              <span class="se-badge">1994</span>
+              <span class="se-badge">ACM Transactions on Programming Languages and Systems</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/177492.177726" rel="noreferrer">The Temporal Logic of Actions</a></p>
+            <p class="se-authors">Leslie Lamport</p>
+            <p class="se-tags"><span class="se-tag">TLA</span><span class="se-tag">时序逻辑</span><span class="se-tag">规格说明</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出动作时序逻辑 TLA，用状态和动作描述并发与分布式系统的行为，并支持逐步细化的规格说明。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>TLA 是后来 TLA+ 规格语言的逻辑基础，TLA+ 被用于检查分布式协议设计。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1992">
+          <h3 class="se-year-h"><span>1992</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="1992" data-award="1" data-q="specification-based test oracles for reactive systems debra j. richardson, stephanie leif aha, t. owen o&#x27;malley icse 1992 测试基础与自动生成 1992 研究如何从形式化规格说明自动导出测试预言，用来判断反应式系统的输出是否符合规格。 它说明预言可以从规格里生成，不必全靠人工写断言。 测试预言 规格说明 反应式系统 acm sigsoft impact paper award (retrospective, 2012)">
+            <div class="se-badges">
+              <span class="se-badge">1992</span>
+              <span class="se-badge">ICSE 1992</span>
+              <span class="se-badge">测试基础与自动生成</span>
+              <span class="se-badge strong">ACM SIGSOFT Impact Paper Award (Retrospective, 2012)</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/143062.143100" rel="noreferrer">Specification-Based Test Oracles for Reactive Systems</a></p>
+            <p class="se-authors">Debra J. Richardson, Stephanie Leif Aha, T. Owen O&#x27;Malley</p>
+            <p class="se-tags"><span class="se-tag">测试预言</span><span class="se-tag">规格说明</span><span class="se-tag">反应式系统</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>研究如何从形式化规格说明自动导出测试预言，用来判断反应式系统的输出是否符合规格。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它说明预言可以从规格里生成，不必全靠人工写断言。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1990">
+          <h3 class="se-year-h"><span>1990</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="1990" data-award="0" data-q="an empirical study of the reliability of unix utilities barton p. miller, lars fredriksen, bryan so communications of the acm 测试基础与自动生成 1990 向大量 unix 命令行工具输入随机字符流，统计有多少程序崩溃或挂起，并分析崩溃原因。 这种随机输入的做法后来发展成模糊测试。 随机测试 模糊测试起源 unix">
+            <div class="se-badges">
+              <span class="se-badge">1990</span>
+              <span class="se-badge">Communications of the ACM</span>
+              <span class="se-badge">测试基础与自动生成</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/96267.96279" rel="noreferrer">An Empirical Study of the Reliability of UNIX Utilities</a></p>
+            <p class="se-authors">Barton P. Miller, Lars Fredriksen, Bryan So</p>
+            <p class="se-tags"><span class="se-tag">随机测试</span><span class="se-tag">模糊测试起源</span><span class="se-tag">UNIX</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>向大量 UNIX 命令行工具输入随机字符流，统计有多少程序崩溃或挂起，并分析崩溃原因。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>这种随机输入的做法后来发展成模糊测试。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1986">
+          <h3 class="se-year-h"><span>1986</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="formal-ai" data-year="1986" data-award="0" data-q="automatic verification of finite-state concurrent systems using temporal logic specifications e. m. clarke, e. a. emerson, a. p. sistla acm transactions on programming languages and systems 形式化验证与 ai/agent 时代测试 1986 提出用时序逻辑描述有限状态并发系统的性质，并通过遍历状态空间自动检查性质是否成立。 模型检验由此成为验证并发系统的基本方法，可以找出测试难以覆盖的并发错误。 模型检验 时序逻辑 并发系统">
+            <div class="se-badges">
+              <span class="se-badge">1986</span>
+              <span class="se-badge">ACM Transactions on Programming Languages and Systems</span>
+              <span class="se-badge">形式化验证与 AI/Agent 时代测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/5397.5399" rel="noreferrer">Automatic Verification of Finite-State Concurrent Systems Using Temporal Logic Specifications</a></p>
+            <p class="se-authors">E. M. Clarke, E. A. Emerson, A. P. Sistla</p>
+            <p class="se-tags"><span class="se-tag">模型检验</span><span class="se-tag">时序逻辑</span><span class="se-tag">并发系统</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出用时序逻辑描述有限状态并发系统的性质，并通过遍历状态空间自动检查性质是否成立。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>模型检验由此成为验证并发系统的基本方法，可以找出测试难以覆盖的并发错误。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1985">
+          <h3 class="se-year-h"><span>1985</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="1985" data-award="0" data-q="selecting software test data using data flow information s. rapps, e. j. weyuker ieee transactions on software engineering 测试基础与自动生成 1985 根据变量的定义和使用关系定义一族数据流覆盖准则，并分析这些准则之间的包含关系。 数据流覆盖成为语句覆盖、分支覆盖之外常用的结构化测试准则。 数据流测试 覆盖准则 测试充分性">
+            <div class="se-badges">
+              <span class="se-badge">1985</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">测试基础与自动生成</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/tse.1985.232226" rel="noreferrer">Selecting Software Test Data Using Data Flow Information</a></p>
+            <p class="se-authors">S. Rapps, E. J. Weyuker</p>
+            <p class="se-tags"><span class="se-tag">数据流测试</span><span class="se-tag">覆盖准则</span><span class="se-tag">测试充分性</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>根据变量的定义和使用关系定义一族数据流覆盖准则，并分析这些准则之间的包含关系。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>数据流覆盖成为语句覆盖、分支覆盖之外常用的结构化测试准则。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1982">
+          <h3 class="se-year-h"><span>1982</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="1982" data-award="0" data-q="on testing non-testable programs e. j. weyuker the computer journal 测试基础与自动生成 1982 分析没有现成正确答案可比对的程序怎么测试，讨论了用简化版本、多版本或已知性质来充当伪预言的办法。 测试预言问题最早在这里被正面提出，后来的蜕变测试和差分测试都在回应它。 测试预言 不可测程序 伪预言">
+            <div class="se-badges">
+              <span class="se-badge">1982</span>
+              <span class="se-badge">The Computer Journal</span>
+              <span class="se-badge">测试基础与自动生成</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1093/comjnl/25.4.465" rel="noreferrer">On Testing Non-Testable Programs</a></p>
+            <p class="se-authors">E. J. Weyuker</p>
+            <p class="se-tags"><span class="se-tag">测试预言</span><span class="se-tag">不可测程序</span><span class="se-tag">伪预言</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>分析没有现成正确答案可比对的程序怎么测试，讨论了用简化版本、多版本或已知性质来充当伪预言的办法。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>测试预言问题最早在这里被正面提出，后来的蜕变测试和差分测试都在回应它。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1978">
+          <h3 class="se-year-h"><span>1978</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="mutation" data-year="1978" data-award="0" data-q="hints on test data selection: help for the practicing programmer r. a. demillo, r. j. lipton, f. g. sayward computer 变异测试 1978 提出变异测试的基本想法，对程序做小的改动生成变异体，如果测试能区分原程序和变异体，说明测试有发现这类错误的能力。 变异测试由此提出，后来成为衡量测试套件发现缺陷能力的重要方法。 变异测试 耦合效应 称职程序员假设">
+            <div class="se-badges">
+              <span class="se-badge">1978</span>
+              <span class="se-badge">Computer</span>
+              <span class="se-badge">变异测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/c-m.1978.218136" rel="noreferrer">Hints on Test Data Selection: Help for the Practicing Programmer</a></p>
+            <p class="se-authors">R. A. DeMillo, R. J. Lipton, F. G. Sayward</p>
+            <p class="se-tags"><span class="se-tag">变异测试</span><span class="se-tag">耦合效应</span><span class="se-tag">称职程序员假设</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>提出变异测试的基本想法，对程序做小的改动生成变异体，如果测试能区分原程序和变异体，说明测试有发现这类错误的能力。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>变异测试由此提出，后来成为衡量测试套件发现缺陷能力的重要方法。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1976">
+          <h3 class="se-year-h"><span>1976</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="symbolic" data-year="1976" data-award="0" data-q="symbolic execution and program testing james c. king communications of the acm 符号执行与混合测试 1976 介绍符号执行，用符号代替具体输入执行程序，为每条路径收集条件，再求解得到能走到该路径的输入。 符号执行的基本框架在这里确立，后来的 dart、cute、klee 都在这个框架上扩展。 符号执行 路径条件 测试生成">
+            <div class="se-badges">
+              <span class="se-badge">1976</span>
+              <span class="se-badge">Communications of the ACM</span>
+              <span class="se-badge">符号执行与混合测试</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1145/360248.360252" rel="noreferrer">Symbolic Execution and Program Testing</a></p>
+            <p class="se-authors">James C. King</p>
+            <p class="se-tags"><span class="se-tag">符号执行</span><span class="se-tag">路径条件</span><span class="se-tag">测试生成</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>介绍符号执行，用符号代替具体输入执行程序，为每条路径收集条件，再求解得到能走到该路径的输入。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>符号执行的基本框架在这里确立，后来的 DART、CUTE、KLEE 都在这个框架上扩展。</p>
+          </article>
+        </section>
+        <section class="se-year" data-year="1975">
+          <h3 class="se-year-h"><span>1975</span><span class="se-year-n">1 篇</span></h3>
+          <article class="se-entry" data-cat="foundations" data-year="1975" data-award="0" data-q="toward a theory of test data selection john b. goodenough, susan l. gerhart ieee transactions on software engineering 测试基础与自动生成 1975 讨论什么样的测试数据选择准则才算充分，给出了可靠性和有效性两个概念，用来判断一组测试能否说明程序正确。 它把测试从凭经验挑用例，变成可以讨论充分性条件的理论问题。 测试充分性 测试数据选择 可靠性">
+            <div class="se-badges">
+              <span class="se-badge">1975</span>
+              <span class="se-badge">IEEE Transactions on Software Engineering</span>
+              <span class="se-badge">测试基础与自动生成</span>
+            </div>
+            <p class="se-title"><a href="https://doi.org/10.1109/tse.1975.6312836" rel="noreferrer">Toward a Theory of Test Data Selection</a></p>
+            <p class="se-authors">John B. Goodenough, Susan L. Gerhart</p>
+            <p class="se-tags"><span class="se-tag">测试充分性</span><span class="se-tag">测试数据选择</span><span class="se-tag">可靠性</span></p>
+            <p class="se-note"><span class="se-note-k">做了什么</span>讨论什么样的测试数据选择准则才算充分，给出了可靠性和有效性两个概念，用来判断一组测试能否说明程序正确。</p>
+            <p class="se-why"><span class="se-note-k">为什么重要</span>它把测试从凭经验挑用例，变成可以讨论充分性条件的理论问题。</p>
+          </article>
+        </section>
+        </div>
+      </noscript>
+
+      <h2 id="sources">核对来源与说明</h2>
+      <p>数据截至 2026 年 12 月 31 日。标题、作者、会议、年份和链接按下列来源核对。中文「做了什么」和「为什么重要」按核对后的论文内容整理，不另增论文。</p>
+      <ul>
+        <li>Crossref REST API（按 DOI 核对书目信息）</li>
+        <li>USENIX 会议页（KLEE、AFL++、QSYM、PQS）</li>
+        <li>NDSS Symposium 页（Automated Whitebox Fuzz Testing）</li>
+        <li>arXiv（Metamorphic Testing 1998 报告、JiTTest 相关论文、How Software Will Get So Reliable With Proof）</li>
+        <li>本站 <a href="influential-papers.html">软件工程最具影响力论文全景</a> 及其获奖名单（奖项核对）</li>
+      </ul>
+      <ul>
+        <li>award 字段只在能从会议或 SIGSOFT 官方获奖名单核对到时才填写。</li>
+        <li>McKeeman 1998 没有 DOI，原始 PDF 的 Internet Archive 存档当前返回 429，url 使用 Internet Archive Scholar (fatcat) 的书目记录页。</li>
+        <li>Metamorphic Testing 1998 原文是 HKUST 技术报告 HKUST-CS98-01，url 使用 arXiv 上的公开版本。</li>
+        <li>FSE Companion 指 FSE 的 companion proceedings，Crossref 记录如此。</li>
+      </ul>
+
+      <section class="ai-link" id="links">
+        <h2>本站联动</h2>
+        <p>软件工程会议的十年回顾，见 <a href="influential-papers.html">软件工程最具影响力论文全景</a>。编程 Agent 怎样在真实仓库上修问题，见 <a href="../agent/five-year-papers.html">近五年 Agent 论文与方向全景</a>。回到模块列表，见 <a href="./">软件工程总览</a>。</p>
+      </section>
+    </article>
+    <nav class="pager" aria-label="相邻文章">
+      <a href="influential-papers.html"><span class="dir">上一篇</span><span class="ttl">软件工程最具影响力论文全景</span></a>
+      <a class="next" href="./"><span class="dir">下一篇</span><span class="ttl">回到软件工程总览</span></a>
+    </nav>
+    <p class="crumb"><a href="./">返回软件工程总览</a></p>
+  </main>
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">SE</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+  <script src="testing-papers-data.js"></script>
+  <script src="testing-papers.js"></script>
+</body>
+</html>

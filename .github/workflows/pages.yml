@@ -58,6 +58,9 @@ jobs:
           test -f se/influential-papers.html
           test -f se/papers-data.js
           test -f se/se.js
+          test -f se/testing-papers.html
+          test -f se/testing-papers-data.js
+          test -f se/testing-papers.js
           test -f systems/index.html
           test -f systems/influential-papers.html
           test -f systems/papers-data.js
@@ -83,7 +86,7 @@ jobs:
               "llm/arch-flow.html", "visual/agent-sandbox.html", "图解 Agent Sandbox",
               "visual/llm-overview.html", "图解 LLM 全景",
               "infra/gpu-matmul.html", "从 4096 × 4096 矩阵乘法拆开 GPU", "图解 GPU",
-              "安全与沙箱", "从虚拟化到 Agent Sandbox", "近五年论文全景", "多 Agent 编排", "最具影响力论文全景", "data/github-repos.json",
+              "安全与沙箱", "从虚拟化到 Agent Sandbox", "近五年论文全景", "多 Agent 编排", "最具影响力论文全景", "软件测试全景论文", "data/github-repos.json",
               "操作系统与分布式系统",
           ]
           for item in required:

@@ -160,9 +160,10 @@
       id: "se",
       label: "SE",
       hub: "se/",
-      hint: "1 篇",
+      hint: "2 篇",
       items: [
-        { title: "最具影响力论文全景", href: "se/influential-papers.html", keywords: "软件工程 ICSE FSE ASE" }
+        { title: "最具影响力论文全景", href: "se/influential-papers.html", keywords: "软件工程 ICSE FSE ASE" },
+        { title: "软件测试全景论文", href: "se/testing-papers.html", keywords: "软件测试 模糊测试 符号执行 变异测试 回归测试" }
       ],
       more: { title: "全部软件工程", href: "se/" }
     },
