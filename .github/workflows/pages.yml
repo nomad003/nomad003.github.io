@@ -122,8 +122,10 @@ jobs:
               raise SystemExit("homepage still has the old 图解 banner")
           if 'class="hero"' in index:
               raise SystemExit("homepage still has the personal bio hero")
-          if "做游戏服务器，也看内核和 Linux。" not in about:
+          if "做游戏开发，也看系统与软件工程。这里记我拆解底层原理的笔记与图解——从数学、系统到 AI。" not in about:
               raise SystemExit("about page missing personal intro")
+          if "做游戏开发，也看系统与软件工程。这里记我拆解底层原理的笔记与图解——从数学、系统到 AI。" not in index:
+              raise SystemExit("homepage missing personal intro meta")
           if 'href="about/"' not in index or ">关于</a>" not in index:
               raise SystemExit("homepage header missing 关于")
           if 'class="top-nav"' in index or "上海 · 公开主页" in index:
