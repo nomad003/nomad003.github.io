@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="图解：LLM 架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
+  <meta name="description" content="图解：LLM 全景与架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
   <meta name="theme-color" content="#F4EDE1">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="图解">
-  <meta property="og:description" content="图解：LLM 架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
+  <meta property="og:description" content="图解：LLM 全景与架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://nomad003.github.io/visual/">
   <meta property="og:locale" content="zh_CN">
@@ -104,6 +104,14 @@
         </div>
       </div>
       <div class="pillar-grid">
+        <article class="pillar live" id="llm-overview">
+          <p class="pillar-k">LLM · 已发布</p>
+          <h2>图解 LLM 全景</h2>
+          <p class="pillar-lead">一条线看完分词、残差流、推理瓶颈和后训练三条路线。</p>
+          <ul class="chapters">
+            <li><a href="llm-overview.html"><span class="ch-k">图解</span><span class="ch-t">图解 LLM 全景</span><p class="ch-n">文本到张量、Decoder-Only 残差流、KV 压缩与 MoE、Prefill / Decode、PagedAttention 与采样，以及 PPO / DPO / GRPO。</p></a></li>
+          </ul>
+        </article>
         <article class="pillar live" id="llm-arch">
           <p class="pillar-k">LLM · 已发布</p>
           <h2>架构与矩阵数据流</h2>

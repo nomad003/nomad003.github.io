@@ -66,6 +66,9 @@ jobs:
           test -f visual/agent-sandbox.html
           test -f visual/agent-sandbox.js
           test -f visual/agent-sandbox.css
+          test -f visual/llm-overview.html
+          test -f visual/llm-overview.js
+          test -f visual/llm-overview.css
           test -f llm/arch-flow.html
           test -f llm/arch-flow.js
           test -f llm/arch-flow.css
@@ -78,6 +81,7 @@ jobs:
               "#c45a2d", "图解", "数学", "LLM", "AI Infra", "Agent", "软件工程", "关于我",
               "https://pi-analysis-apv.pages.dev", "图解 Pi Agent", "visual/", "infra/", "agent/", "se/", "systems/",
               "llm/arch-flow.html", "visual/agent-sandbox.html", "图解 Agent Sandbox",
+              "visual/llm-overview.html", "图解 LLM 全景",
               "infra/gpu-matmul.html", "从 4096 × 4096 矩阵乘法拆开 GPU", "图解 GPU",
               "安全与沙箱", "从虚拟化到 Agent Sandbox", "近五年论文全景", "多 Agent 编排", "最具影响力论文全景", "data/github-repos.json",
               "操作系统与分布式系统",
@@ -102,11 +106,15 @@ jobs:
               raise SystemExit("homepage missing standalone 图解 section")
           if "图解 GPU" not in index or 'href="infra/gpu-matmul.html"' not in index:
               raise SystemExit("homepage 图解 section missing GPU card")
+          if "图解 LLM 全景" not in index or 'href="visual/llm-overview.html"' not in index:
+              raise SystemExit("homepage 图解 section missing LLM overview card")
           visual_index = Path("visual/index.html").read_text(encoding="utf-8")
           if "图解 GPU" not in visual_index or 'href="../infra/gpu-matmul.html"' not in visual_index:
               raise SystemExit("visual index missing GPU illustrated note")
-          if 'hint: "4 篇"' not in Path("nav.js").read_text(encoding="utf-8"):
-              raise SystemExit("nav.js visual count should be 4 篇")
+          if "图解 LLM 全景" not in visual_index or 'href="llm-overview.html"' not in visual_index:
+              raise SystemExit("visual index missing LLM overview illustrated note")
+          if 'hint: "5 篇"' not in Path("nav.js").read_text(encoding="utf-8"):
+              raise SystemExit("nav.js visual count should be 5 篇")
           if 'class="viz-banner"' in index:
               raise SystemExit("homepage still has the old 图解 banner")
           if 'class="hero"' in index:
