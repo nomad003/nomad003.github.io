@@ -1265,7 +1265,7 @@ a.note-chip:hover {
 }
 .math-table td { color: var(--text-2); }
 .math-table tr:last-child td { border-bottom: 0; }
-.math-table .num { font-variant-numeric: tabular-nums; text-align: right; }
+.math-table .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
 .article code {
   font-family: var(--mono);
