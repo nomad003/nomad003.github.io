@@ -285,6 +285,7 @@
   color: var(--text-2);
   font-size: 13px;
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 .inspector p:last-child { margin-bottom: 0; }
 .inspector .tag {
@@ -363,6 +364,7 @@
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .note-board p:last-child,
 .note-board li:last-child { margin-bottom: 0; }
@@ -414,6 +416,7 @@
   color: var(--text-2);
   font-size: 13px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .credit {

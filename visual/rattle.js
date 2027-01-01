@@ -455,18 +455,16 @@
   function renderBoot() {
     var on = function (id) { return bootId === id; };
     var dim = function (id) { return bootId !== id; };
-    var svg = '<svg viewBox="0 0 940 340" role="img" aria-label="三步自举闭环">';
+    var svg = '<svg viewBox="0 0 940 308" role="img" aria-label="三步自举闭环">';
     svg += defs("m-boot");
     svg += node("cargo", 24, 40, 270, 120, "var(--z-boot)", "1 Cargo 编 AnTT", "Rust 工具链构建检查器", on("cargo"), dim("cargo"));
     svg += edge("M294 100 L338 100", "m-boot", bootId === "cargo" || bootId === "mini", false);
     svg += node("mini", 342, 40, 270, 120, "var(--z-antt)", "2 微型参考编译器", "AnTT 跑出第一代 rattle", on("mini"), dim("mini"));
     svg += edge("M612 100 L656 100", "m-boot", bootId === "mini" || bootId === "selfhost", false);
     svg += node("selfhost", 660, 40, 256, 120, "var(--z-backend)", "3 多轮自举", "最后两轮 O3 字节一致", on("selfhost"), dim("selfhost"));
-    svg += edge("M788 160 L788 196", "m-boot", bootId === "selfhost", false);
-    svg += edge("M788 196 L160 196 L160 160", "m-boot", false, true);
-    svg += '<rect x="24" y="220" width="892" height="96" rx="12" fill="var(--surface)" stroke="var(--node-stroke)"></rect>';
-    svg += label(470, 256, "避免循环信任：后端证明可用 AnTT 独立复验，不必只信 rattle 可执行文件");
-    svg += label(470, 282, "rattle 静态链接 AnTT 与 musl，构建最终二进制时未核对自己的证明");
+    svg += '<rect x="24" y="188" width="892" height="96" rx="12" fill="var(--surface)" stroke="var(--node-stroke)"></rect>';
+    svg += label(470, 224, "避免循环信任：后端证明可用 AnTT 独立复验，不必只信 rattle 可执行文件");
+    svg += label(470, 250, "rattle 静态链接 AnTT 与 musl，构建最终二进制时未核对自己的证明");
     svg += "</svg>";
     $("svg-boot").innerHTML = svg;
     inspect($("insp-boot"), BOOT[bootId]);
