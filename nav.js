@@ -9,12 +9,13 @@
       id: "visual",
       label: "图解",
       hub: "visual/",
-      hint: "5 篇",
+      hint: "6 篇",
       items: [
         { title: "全部图解", href: "visual/" },
         { title: "图解 LLM 全景", href: "visual/llm-overview.html", keywords: "LLM Transformer Prefill Decode GRPO 分词" },
         { title: "LLM 架构与矩阵数据流", href: "llm/arch-flow.html", keywords: "GPT LLaMA Qwen 架构" },
         { title: "图解 Agent Sandbox", href: "visual/agent-sandbox.html", keywords: "sandbox 沙箱" },
+        { title: "图解 Rattle", href: "visual/rattle.html", keywords: "Rattle AnTT 形式化 证明 x86 契约" },
         { title: "图解 Pi Agent ↗", href: "https://pi-analysis-apv.pages.dev", external: true },
         { title: "图解 GPU", href: "infra/gpu-matmul.html", keywords: "H100 Tensor Core 矩阵乘 SM Warp" }
       ]

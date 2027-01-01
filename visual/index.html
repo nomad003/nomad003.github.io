@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="图解：LLM 全景与架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
+  <meta name="description" content="图解：LLM 全景与架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，Agent Sandbox 的位置、隔离边界、执行链路与生命周期，以及 Rattle 如何把形式化证明接到 x86 机器码。">
   <meta name="theme-color" content="#F4EDE1">
   <meta name="color-scheme" content="light dark">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="图解">
-  <meta property="og:description" content="图解：LLM 全景与架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，以及 Agent Sandbox 的位置、隔离边界、执行链路与生命周期。">
+  <meta property="og:description" content="图解：LLM 全景与架构矩阵数据流，H100 上的 4096 × 4096 矩阵乘法，Agent Sandbox 的位置、隔离边界、执行链路与生命周期，以及 Rattle 如何把形式化证明接到 x86 机器码。">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://nomad003.github.io/visual/">
   <meta property="og:locale" content="zh_CN">
@@ -126,6 +126,14 @@
           <p class="pillar-lead">先看它在 Agent Infra 里的位置，再点开隔离、执行和生命周期。</p>
           <ul class="chapters">
             <li><a href="agent-sandbox.html"><span class="ch-k">图解</span><span class="ch-t">图解 Agent Sandbox</span><p class="ch-n">五层栈与两种部署拓扑，四种隔离运行时，Guest Agent 执行链路，以及状态解耦和产品矩阵。</p></a></li>
+          </ul>
+        </article>
+        <article class="pillar live" id="rattle">
+          <p class="pillar-k">Systems · 已发布</p>
+          <h2>图解 Rattle</h2>
+          <p class="pillar-lead">先看契约审什么，再点开证明如何落到 x86 机器码。</p>
+          <ul class="chapters">
+            <li><a href="rattle.html"><span class="ch-k">图解</span><span class="ch-t">图解 Rattle</span><p class="ch-n">仓库三件套与 crate 分层，Vec 契约，五步验证流水线，自举闭环，以及 TCB 与官方演示。</p></a></li>
           </ul>
         </article>
         <article class="pillar live" id="agent-pi">
