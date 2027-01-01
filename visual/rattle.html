@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="图解 Rattle：把形式化证明打穿到 x86 机器码。用可点击的架构图看清仓库三件套、Vec 契约、端到端验证流水线、自举闭环与信任边界。">
+  <meta name="theme-color" content="#F4EDE1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="图解 Rattle">
+  <meta property="og:description" content="用可点击的 SVG 架构图看清 Rattle 如何把契约、证明和自举编译器接到 x86 机器码。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nomad003.github.io/visual/rattle.html">
+  <meta property="og:locale" content="zh_CN">
+  <title>图解 Rattle · Nomad</title>
+  <link rel="canonical" href="https://nomad003.github.io/visual/rattle.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="rattle.css">
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var s = localStorage.getItem("theme");
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var t = q === "light" || q === "dark" ? q : (s === "light" || s === "dark" ? s : (dark ? "dark" : "light"));
+        var el = document.documentElement;
+        el.setAttribute("data-theme", t);
+        el.style.colorScheme = t;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", t === "dark" ? "#14110F" : "#F4EDE1");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="rattle-page">
+  <a class="skip" href="#content">跳到正文</a>
+  <header class="top">
+    <div class="top-in">
+      <nav class="path-nav" aria-label="路径">
+        <a class="brand" href="../">
+          <span class="av" aria-hidden="true">n</span>
+          <span class="nm">Nomad</span>
+        </a>
+        <span class="path-sep" aria-hidden="true">/</span>
+        <div class="path-switch">
+          <a class="path-current" href="./" data-section="visual" aria-haspopup="true" aria-expanded="false">
+            图解
+            <svg class="path-caret" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M2.4 4.35 6 7.9l3.6-3.55" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </nav>
+      <div class="top-act">
+        <button class="icon-btn cmdk-btn" type="button" aria-label="搜索" aria-haspopup="dialog" aria-expanded="false" aria-controls="cmdk">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.3 10.3 13.4 13.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span class="cmdk-text">搜索</span>
+          <kbd class="cmdk-kbd">⌘K</kbd>
+        </button>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色">
+          <svg class="when-light" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <svg class="when-dark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10.8 2.4A5.8 5.8 0 1 0 13.6 10 4.6 4.6 0 0 1 10.8 2.4Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </button>
+        <a class="icon-btn" rel="me noreferrer" href="https://github.com/nomad003" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.58c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="toc-mobile" id="toc-mobile">
+    <button class="toc-mobile-btn" type="button" id="toc-toggle" aria-expanded="false" aria-controls="toc-drawer">
+      <span>大纲</span>
+      <span class="toc-mobile-now" id="toc-now">01 为什么需要 Rattle</span>
+    </button>
+    <nav class="toc-drawer" id="toc-drawer" hidden aria-label="本页大纲"></nav>
+  </div>
+
+  <main id="content" class="rattle-main">
+    <p class="crumb">
+      <a href="../">首页</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">图解</a>
+      <span aria-hidden="true">/</span>
+      <span class="here">图解 Rattle</span>
+    </p>
+
+    <section class="rattle-hero">
+      <p class="kicker">
+        <span>Systems</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>交互架构图</span>
+      </p>
+      <h1>图解 Rattle：把形式化证明打穿到 x86 机器码</h1>
+      <p class="lede">当实现可以由模型批量写出，审阅的对象从逐行代码转到契约。Rattle 把 `requires` / `ensures` 收成证明义务，再经已验证后端落到 x86-64 Linux 可执行文件。下面每张图都是可点击的 SVG：点节点会高亮路径，右侧检查器只补职责、产物和信任边界。</p>
+    </section>
+
+    <div class="rattle-shell">
+      <aside class="toc-rail" aria-label="本页大纲">
+        <p class="toc-k">大纲</p>
+        <nav id="toc-desktop"></nav>
+      </aside>
+
+      <div class="rattle-canvas">
+        <section class="block" id="why" data-spy="why">
+          <div class="sec-h">
+            <div>
+              <p class="sec-k">01 · Why Rattle</p>
+              <h2>为什么需要 Rattle &amp; 仓库三件套</h2>
+            </div>
+            <p class="sec-s">实现接近免费之后，瓶颈变成 Review 与信任。人审契约，机器把证明验到机器码字节。</p>
+          </div>
+
+          <div class="note-board">
+            <h3>从审实现转到审契约</h3>
+            <p>Rattle 是类 Rust、带依赖类型的系统语言。函数用 AnTT 写 `requires` 与 `ensures`。调用方在编译期证明前置条件，运行时不再做对应检查。已验证程序的正确性由机器核对，覆盖到目标处理器上执行的字节。</p>
+            <p>仓库按职责拆成三件：语言与编译器、证明助手、硬件与操作系统模型。每个 crate 再把源码、数学定义和机器检查证明分开放。Review 读 `src/` 里的契约和 `specs/`，不必读 `proofs/`。</p>
+          </div>
+
+          <figure class="diag" id="fig-repo" data-spy="fig-repo">
+            <figcaption>
+              <span class="diag-k">SVG 1</span>
+              <strong>三件套与 Crate 三层分离</strong>
+              <span>点一块，看它的职责、产物，以及为什么单独成层。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-repo"></div>
+              <aside class="inspector" id="insp-repo" aria-live="polite"></aside>
+            </div>
+          </figure>
+        </section>
+
+        <section class="block" id="lang" data-spy="lang">
+          <div class="sec-h">
+            <div>
+              <p class="sec-k">02 · Language</p>
+              <h2>语言、契约与证明写法</h2>
+            </div>
+            <p class="sec-s">契约是 AnTT 命题，从不运行。`&amp;self` 看 `now`，`&amp;mut self` 看 `old` 与 `new`。证明像填一张编译器生成的记录。</p>
+          </div>
+
+          <div class="note-board">
+            <h3>Vec&lt;T&gt; 的三条真实契约</h3>
+            <p>下面摘自 <code>rattle/tests/programs/vec/vec/src/lib.rt</code>。契约里的 `Vec` 被看成元素列表。`push` 保证新列表是旧列表接上 `value`。`at` 要求调用方证明下标合法，函数体用裸指针偏移取值。`at_mut` 把可变借用结束时写回的值收进 `self.new`。</p>
+            <pre>#[total]
+pub fn push(&amp;mut self, value: T)
+    ensures { self.new ≡ self.old ++ [ value ] }
+
+#[total]
+pub fn at(&amp;self, index: usize) -&gt; &amp;T
+    requires { index &lt; length self.now }
+    ensures { specs.IsAt self.now index result.now }
+{
+    unsafe { &amp;*self.buffer.as_ptr().add(index) }
+}
+
+#[total]
+pub fn at_mut(&amp;mut self, index: usize) -&gt; &amp;mut T
+    requires { index &lt; length self.old }
+    ensures is_element { specs.IsAt self.old index result.old }
+    ensures writes_back { self.new ≡ specs.set self.old index result.new }
+{
+    unsafe { &amp;mut *self.buffer.as_ptr().add(index) }
+}</pre>
+            <p>`#[total]` 表示不 panic 且必终止，因此禁止可能阻塞的 IO。`#[never_panics]` 只保证不 panic。`#[unconfined]` 允许退出和任意 IO。类型不变量用 `ghost` 字段表达，例如 `struct Even { n: u8, ghost even: { n % 2 ≡ 0 } }`，运行时零开销；`impl Model` 再规定契约里把这个类型看成什么数学值。</p>
+          </div>
+
+          <figure class="diag" id="fig-contract" data-spy="fig-contract">
+            <figcaption>
+              <span class="diag-k">SVG 2</span>
+              <strong>Vec::at_mut 契约解剖与 Rust 对照</strong>
+              <span>点一块，看代码片段、数学含义和运行时成本差别。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-contract"></div>
+              <aside class="inspector" id="insp-contract" aria-live="polite"></aside>
+            </div>
+          </figure>
+        </section>
+
+        <section class="block" id="pipe" data-spy="pipe">
+          <div class="sec-h">
+            <div>
+              <p class="sec-k">03 · Pipeline</p>
+              <h2>端到端验证流水线与自举闭环</h2>
+            </div>
+            <p class="sec-s">表层语言目前没有独立形式语义，前端降到 MIR 仍在信任基里。借用检查器只产草稿，AnTT 内核才判定对错。</p>
+          </div>
+
+          <figure class="diag" id="fig-flow" data-spy="fig-flow">
+            <figcaption>
+              <span class="diag-k">SVG 3</span>
+              <strong>五步端到端验证流水线</strong>
+              <span>点一阶段，看它做什么、为何放在这里、是否进入 TCB。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-flow"></div>
+              <aside class="inspector" id="insp-flow" aria-live="polite"></aside>
+            </div>
+          </figure>
+
+          <figure class="diag" id="fig-boot" data-spy="fig-boot">
+            <figcaption>
+              <span class="diag-k">SVG 4</span>
+              <strong>三步自举闭环</strong>
+              <span>点一步，看这一环信任什么，以及如何避免编译器自己给自己作证。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-boot"></div>
+              <aside class="inspector" id="insp-boot" aria-live="polite"></aside>
+            </div>
+          </figure>
+
+          <div class="card-grid" id="speed" data-spy="speed">
+            <article class="fact-card">
+              <p class="fact-k">编译速度目标</p>
+              <h3>Debug 目标比 Rust 快 10 倍</h3>
+              <p>仓库把快速编译写成目标：Debug 构建目标比 Rust 快 10 倍，增量模式下从一次编辑到二进制低于 100ms。这是给 Agent 高频写-验迭代准备的闭环，当前 Research Preview 仍以文档中的目标为准。</p>
+            </article>
+            <article class="fact-card">
+              <p class="fact-k">Agent Skills</p>
+              <h3>skills/rattle 与 skills/antt</h3>
+              <p>仓库提供两份 Agent Skills，格式是各工具通用的技能目录。一份覆盖写 Rattle 程序与契约，一份覆盖 AnTT 证明。模型写实现之后，按技能把义务交给检查器。</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="block" id="trust" data-spy="trust">
+          <div class="sec-h">
+            <div>
+              <p class="sec-k">04 · Trust</p>
+              <h2>信任边界（TCB）、局限与官方演示</h2>
+            </div>
+            <p class="sec-s">数学保证、必须信任的部件、以及明确不保证的事项，要分开看。演示程序说明这条链路能接到真实规模的实现。</p>
+          </div>
+
+          <figure class="diag" id="fig-tcb" data-spy="fig-tcb">
+            <figcaption>
+              <span class="diag-k">SVG 5</span>
+              <strong>TCB 信任边界三栏图</strong>
+              <span>点一栏，看保证、信任基，或不在定理范围内的事项。</span>
+            </figcaption>
+            <p class="swipe-hint">左右滑动查看全图</p>
+            <div class="diag-stage">
+              <div class="svg-wrap" id="svg-tcb"></div>
+              <aside class="inspector" id="insp-tcb" aria-live="polite"></aside>
+            </div>
+          </figure>
+
+          <div class="card-grid" id="demos" data-spy="demos">
+            <article class="fact-card">
+              <p class="fact-k">官方演示</p>
+              <h3>验证版 zlib</h3>
+              <p>三套实现满足同一份约 500 行规约：lean-zip 算法移植、更快算法，以及带内联 AVX-512 汇编的版本。汇编同样对照规约证明。初步测试里，高速版整文件解压大约是 libdeflate 的 1.5 倍。</p>
+            </article>
+            <article class="fact-card">
+              <p class="fact-k">官方演示</p>
+              <h3>验证版 exprc 编译器</h3>
+              <p>把小型表达式语言编译到 x86 Linux 可执行文件。规格就是解释器。顶层定理一句话：Linux 装载并运行它发出的字节时，标准输出等于解释器的返回。</p>
+            </article>
+            <article class="fact-card">
+              <p class="fact-k">官方演示</p>
+              <h3>验证版 ray_tracer</h3>
+              <p>从实数上的渲染方程，收到浮点、SIMD 与多线程实现。规格被证明收敛到渲染方程；快速实现对照同一份非确定性规格。</p>
+            </article>
+            <article class="fact-card">
+              <p class="fact-k">官方演示</p>
+              <h3>x86-model 实机演示</h3>
+              <p>可执行模型能从复位启动四核 Linux 并接到 shell，也能跑 GCC、Python、带 JIT 的 Java、nginx、Doom，以及在模型上运行的 Lean 去检查关于该模型的证明。</p>
+            </article>
+          </div>
+        </section>
+
+        <aside class="credit">
+          <p>来源</p>
+          <p>本页按工程链路重写，事实取自 <a rel="noreferrer" href="https://github.com/anthropics/rattle">anthropics/rattle</a> 的 README、语言指南、威胁模型与 <code>Vec</code> 示例。该仓库是 2026-12-17 发布的 Apache 2.0 Research Preview，未做安全审计，不可用于生产，也不应用于验证不可信或恶意代码。</p>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 Nomad</span>
+    <a href="../">首页</a>
+    <a href="./">图解</a>
+    <a rel="me noreferrer" href="https://github.com/nomad003">GitHub</a>
+  </footer>
+
+  <script src="../main.js"></script>
+  <script src="../nav.js"></script>
+  <script src="rattle.js"></script>
+</body>
+</html>
